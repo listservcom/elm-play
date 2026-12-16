@@ -98,7 +98,14 @@ def prompt_texts() -> dict:
 def prompt_options() -> dict:
     """The base prompts and add-ons there are for the steps that ask a model."""
     return {
-        step: {"base": prompts.names(step, "base"), "addons": prompts.names(step, "addons")}
+        step: {
+            "base": prompts.names(step, "base"),
+            "addons": prompts.names(step, "addons"),
+            "versions": {
+                part: {"names": prompts.versions(step, part), "current": prompts.current(step, part)}
+                for part in ("base", "addons")
+            },
+        }
         for step in ("transcribe", "extract")
     }
 
@@ -273,6 +280,19 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("no such prompt")
                 prompts.write(step, part, name, json.loads(data or b"{}")["text"])
                 self.send_json({"saved": name})
+            elif self.path.startswith("/api/prompt-versions/"):
+                rest = unquote(self.path.removeprefix("/api/prompt-versions/")).split("/")
+                if len(rest) < 2 or rest[0] not in ("transcribe", "extract") or rest[1] not in ("base", "addons"):
+                    raise ValueError("no such prompt")
+                step, part, body = rest[0], rest[1], json.loads(data or b"{}")
+                if rest[2:] == ["use"]:
+                    prompts.use_version(step, part, body["name"])
+                    self.send_json({"used": body["name"]})
+                elif len(rest) == 2:
+                    prompts.save_version(step, part, body["name"])
+                    self.send_json({"saved": body["name"].strip()})
+                else:
+                    raise ValueError("no such prompt")
             elif self.path == "/api/samples":
                 name = save_upload(unquote(self.headers.get("X-Filename", "")), data)
                 self.send_json({"sample": name})
@@ -282,6 +302,7 @@ class Handler(BaseHTTPRequestHandler):
             ValueError,
             KeyError,
             FileNotFoundError,
+            FileExistsError,
             json.JSONDecodeError,
         ) as e:  # a pydantic ValidationError is a ValueError
             self.send_json({"error": str(e)}, 400)

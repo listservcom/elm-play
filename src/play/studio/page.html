@@ -218,6 +218,21 @@
   .plab { font-weight: 600; color: var(--ink); }
   .ptabs .controls .pico.on { color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
   .ptabs .controls .pico:disabled { opacity: .35; cursor: default; }
+  .vbtn { display: flex; align-items: center; gap: 7px; border: 0; background: none; color: var(--soft); font: inherit;
+          padding: 4px 6px; margin-left: -6px; border-radius: 6px; }
+  .vbtn:hover:not(:disabled) { color: var(--ink); background: var(--hover); }
+  .vbtn:disabled { cursor: default; }
+  .vdot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+  .vpop { position: absolute; left: var(--in); top: 100%; z-index: 6; margin-top: 4px; min-width: 220px;
+          display: flex; flex-direction: column; gap: 2px; padding: 6px; background: var(--card);
+          border: 1px solid var(--line); border-radius: 8px; }
+  .vitem { text-align: left; border: 0; background: none; color: var(--ink); font: inherit; padding: 7px 10px; border-radius: 6px; }
+  .vitem:hover { background: var(--hover); }
+  .vitem.on { font-weight: 600; }
+  .vrow { display: flex; align-items: center; gap: 6px; }
+  .vname { flex: 1; min-width: 0; border: 0; background: var(--hover); color: var(--ink); font: inherit;
+           padding: 7px 10px; border-radius: 6px; outline: none; }
+  .vpop .pico { width: 30px; height: 30px; }
   .ptabs { position: sticky; top: -18px; z-index: 3; margin: 0 calc(-1 * var(--in)); padding: 0 var(--in);
            min-height: 42px; display: flex; align-items: center; justify-content: space-between;
            background: var(--card); border-bottom: 1px solid var(--line); }
@@ -337,6 +352,8 @@ const ICONS = {
   archive: '<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>',
   trash2: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/>',
   x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  "up-from-line": '<path d="m5 9 7-7 7 7"/><path d="M12 16V2"/><path d="M5 22h14"/>',
   "rotate-ccw": '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
   save: '<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/>',
   info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
@@ -408,6 +425,7 @@ const state = {
   editing: remembered("editing", "") || null,
   settingsTab: remembered("settingsTab", "config"),
   promptPart: remembered("promptPart", "base"),           // base, add, or full
+  vpop: null, vname: "", verror: null,                    // version popups: {mode: use|save, part}
   promptMode: remembered("promptMode", "view"),           // view, edit (pen), or ran (clock)
   drafts: JSON.parse(remembered("drafts", "{}")),         // unsaved prompt text, by draft key
   texts: { transcribe: { base: {}, addons: {} }, extract: { base: {}, addons: {} } }, // saved prompt text
@@ -867,6 +885,14 @@ function composedText(step) {
     .map((s) => s.trim()).join("\n\n") + "\n";
 }
 
+// the popups under a version button: a list to choose from, or a box to name a new version
+function versionPop(part, v) {
+  if (state.vpop.mode === "save") return `<div class="vpop">
+      <div class="vrow"><input class="vname" data-vname maxlength="40" placeholder="version name" value="${esc(state.vname)}"><button class="pico" data-vsubmit>${icon("check")}</button></div>
+      ${state.verror ? `<div class="warn">${esc(state.verror)}</div>` : ""}</div>`;
+  return `<div class="vpop">${v.names.map((n) => `<button class="vitem ${n === v.current ? "on" : ""}" data-vuse="${esc(n)}">${esc(n)}</button>`).join("")}</div>`;
+}
+
 // the prompt: in a step's prompt tab it is read-only until the pen is on; the clock shows the
 // prompt that a run used. Edits are drafts until saved, and a saved edit applies to the next run.
 function promptPanel(step, detail = false) {
@@ -879,9 +905,13 @@ function promptPanel(step, detail = false) {
     .map(([v, name]) => `<button class="tab ${part === v ? "on" : ""}" data-part="${v}">${name}</button>`).join("");
   const pen = detail ? `<button class="pico ${mode === "edit" ? "on" : ""}" data-pmode="edit">${icon("pencil")}</button>` : "";
   const clock = detail ? `<button class="pico ${mode === "ran" ? "on" : ""}" data-pmode="ran" ${ranPrompt == null ? "disabled" : ""}>${icon("clock")}</button>` : "";
-  const bar = `<div class="ptabs"><div class="tabs">${label}${tabs}</div><div class="controls">
+  const vinfo = detail && mode !== "ran" && part !== "full" ? ((state.prompts[step].versions || {})[part] || null) : null;
+  const vbtn = vinfo ? `<button class="vbtn" data-vpop="${part}" ${vinfo.names.length > 1 ? "" : "disabled"}><span class="vdot"></span>${esc(vinfo.current || "no version")}</button>` : "";
+  const vsaveBtn = detail && part !== "full" ? `<button class="pico ${mode === "edit" ? "" : "off"}" data-vsave="${part}">${icon("up-from-line")}</button>` : "";
+  const pop = vinfo && state.vpop && state.vpop.part === part ? versionPop(part, vinfo) : "";
+  const bar = `<div class="ptabs"><div class="tabs">${vbtn}${label}${tabs}</div><div class="controls">${vsaveBtn}
       <button class="pico ${dirty ? "" : "off"}" data-revert>${icon("rotate-ccw")}</button>
-      <button class="pico ${dirty ? "" : "off"}" data-save>${icon("save")}</button>${pen}${clock}</div></div>`;
+      <button class="pico ${dirty ? "" : "off"}" data-save>${icon("save")}</button>${pen}${clock}</div>${pop}</div>`;
   const editable = (k) => mode === "edit"
     ? `<div class="ptext" contenteditable="true" spellcheck="false" data-edit="${esc(k)}">`
     : `<div class="ptext full">`;
@@ -1077,6 +1107,8 @@ function editorHTML(step) {
 $("main").addEventListener("click", (e) => {
   const hit = (sel) => e.target.closest(sel);
   let el;
+  // a version popup closes when you click anywhere else
+  if (state.vpop && !hit(".vpop, [data-vpop], [data-vsave]")) { state.vpop = null; renderAll(); }
   if ((el = hit("[data-theme-toggle]"))) return toggleTheme();
   if ((el = hit("[data-main]"))) { keep("main", el.dataset.main); return renderAll(); }
   if ((el = hit("#fab"))) return emptyArchive();
@@ -1090,6 +1122,19 @@ $("main").addEventListener("click", (e) => {
   }
   if ((el = hit("[data-step]"))) { keep("step", el.dataset.step); keep("editing", null); return renderAll(); }
   if ((el = hit("[data-stab]"))) { keep("settingsTab", el.dataset.stab); return renderAll(); }
+  if ((el = hit("[data-vpop]"))) {
+    const part = el.dataset.vpop;
+    state.vpop = state.vpop && state.vpop.mode === "use" && state.vpop.part === part ? null : { mode: "use", part };
+    return renderAll();
+  }
+  if ((el = hit("[data-vsave]"))) {
+    state.vpop = { mode: "save", part: el.dataset.vsave }; state.vname = ""; state.verror = null;
+    renderAll();
+    requestAnimationFrame(() => { const box = document.querySelector("[data-vname]"); if (box) box.focus(); });
+    return;
+  }
+  if ((el = hit("[data-vsubmit]"))) return saveVersion();
+  if ((el = hit("[data-vuse]"))) return useVersion(el.dataset.vuse);
   if ((el = hit("[data-part]"))) { keep("promptPart", el.dataset.part); return renderAll(); }
   if ((el = hit("[data-pmode]"))) {
     const v = el.dataset.pmode;
@@ -1125,6 +1170,7 @@ $("main").addEventListener("click", (e) => {
   if ((el = hit("#error"))) { state.showError = !state.showError; return renderAll(); }
 });
 $("main").addEventListener("input", (e) => {
+  if (e.target.matches("[data-vname]")) { state.vname = e.target.value; return; }
   if (e.target.matches("[data-range]")) e.target.parentElement.querySelector(".pct").textContent = e.target.value + "%";
   const edit = e.target.closest && e.target.closest("[data-edit]");
   if (edit) {
@@ -1137,6 +1183,12 @@ $("main").addEventListener("input", (e) => {
     const dirty = partDirty(step, part);
     document.querySelectorAll("[data-save], [data-revert]").forEach((b) => b.classList.toggle("off", !dirty));
   }
+});
+$("main").addEventListener("keydown", (e) => {
+  if (e.target.matches && e.target.matches("[data-vname]") && e.key === "Enter") { e.preventDefault(); saveVersion(); }
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && state.vpop) { state.vpop = null; renderAll(); }
 });
 $("main").addEventListener("change", (e) => {
   if (e.target.matches("[data-range]")) setSetting("compress.compression", Number(e.target.value));
@@ -1164,6 +1216,37 @@ function revertPart() {
   for (const name of promptKeys(step, part)) delete state.drafts[draftKey(step, part, name)];
   saveDrafts();
   $("pane")._html = null; // typed text is not in the cache, so redraw the pane
+  renderAll();
+}
+
+// a new version: unsaved edits are saved first, so the version holds what is on the page
+async function saveVersion() {
+  const { part } = state.vpop, step = state.step;
+  if (partDirty(step, part)) await savePart();
+  const res = await fetch(`/api/prompt-versions/${step}/${part}`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: state.vname }) });
+  const got = await res.json();
+  if (!res.ok) {
+    state.verror = got.error; renderAll();
+    requestAnimationFrame(() => { const box = document.querySelector("[data-vname]"); if (box) box.focus(); });
+    return;
+  }
+  state.vpop = null; state.verror = null; state.vname = "";
+  await loadStatus();
+  renderAll();
+}
+
+// the chosen version becomes the live prompt, so the next run uses it
+async function useVersion(name) {
+  const { part } = state.vpop, step = state.step;
+  const res = await fetch(`/api/prompt-versions/${step}/${part}/use`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) });
+  if (!res.ok) return alert((await res.json()).error);
+  for (const k of Object.keys(state.drafts)) if (k.startsWith(`${step}|${part}|`)) delete state.drafts[k];
+  saveDrafts();
+  state.vpop = null;
+  await Promise.all([loadStatus(), loadPromptTexts()]);
+  $("pane")._html = null;
   renderAll();
 }
 
@@ -1248,7 +1331,7 @@ setInterval(async () => {
   await syncMain();
   if (state.info && state.info.summary.running) await loadRun(state.run);
   // a prompt being typed in is not redrawn under the cursor
-  const typing = document.activeElement && document.activeElement.closest && document.activeElement.closest("[data-edit]");
+  const typing = document.activeElement && document.activeElement.closest && document.activeElement.closest("[data-edit], [data-vname]");
   if (!typing) renderAll();
 }, 1500);
 </script>
