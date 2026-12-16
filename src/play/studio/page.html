@@ -503,8 +503,8 @@ const LEVELS = ["none", "low", "medium", "high"];
 const MODELS = ["gpt-6-luna", "claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"];
 const DEFAULT_SETTINGS = {
   compress: { longest_side: 1600, compression: 15 },
-  transcribe: { model: "gpt-6-luna", reasoning: "low", base: "plain", addons: [] },
-  extract: { model: "gpt-6-luna", reasoning: "low", base: "graph-this-document", addons: [], send_images: true },
+  transcribe: { model: "gpt-6-luna", reasoning: "low", base: "plain", addons: [], retry_unclear: 0 },
+  extract: { model: "gpt-6-luna", reasoning: "low", base: "graph-this-document", addons: [], images: "always" },
 };
 function loadSettings() {
   const fresh = structuredClone(DEFAULT_SETTINGS);
@@ -1308,8 +1308,11 @@ function editorHTML(step) {
           + (c.temperature !== null && (c.model.startsWith("claude") || c.reasoning !== "none") ? ` <span class="note">not sent</span>` : ""))
         + row("base prompt", pills(`${step}.base`, "text", state.prompts[step].base.map((b) => [b, b]), c.base))
         + row("add-ons", addonPills(`${step}.addons`, state.prompts[step].addons, c.addons));
+      if (step === "transcribe") {
+        body += row("re-read", pills("transcribe.retry_unclear", "num", [[0, "off"], [1, "1+ unclear"], [3, "3+"], [5, "5+"]], c.retry_unclear ?? 0));
+      }
       if (step === "extract") {
-        body += row("pages", pills("extract.send_images", "bool", [[true, "sent with the text"], [false, "text only"]], c.send_images));
+        body += row("pages", pills("extract.images", "text", [["always", "always"], ["unclear", "when unclear"], ["never", "text only"]], c.images ?? "always"));
       }
     }
   }

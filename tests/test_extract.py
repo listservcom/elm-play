@@ -16,7 +16,18 @@ def test_a_graph_comes_back():
 
 def test_pages_go_along_unless_turned_off():
     assert extract("x", Extract(), [PAGE], ask=fake()).call.images == ["page-1.jpg"]
-    assert extract("x", Extract(send_images=False), [PAGE], ask=fake()).call.images == []
+    assert extract("x", Extract(images="never"), [PAGE], ask=fake()).call.images == []
+
+
+def test_unclear_transcripts_send_the_pages_only_when_asked():
+    clean, unclear = "Maya lent Sam a bike.", "[unclear: smudge]\nMaya lent Sam a bike."
+    assert extract(clean, Extract(images="unclear"), [PAGE], ask=fake()).call.images == []
+    assert extract(unclear, Extract(images="unclear"), [PAGE], ask=fake()).call.images == [
+        "page-1.jpg"
+    ]
+    assert extract(clean, Extract(images="always"), [PAGE], ask=fake()).call.images == [
+        "page-1.jpg"
+    ]
 
 
 def test_a_failed_call_is_an_error_not_a_crash():

@@ -11,6 +11,7 @@ from play.ask import Call, ask
 from play.graph import Graph, read_graph
 from play.pages import Page
 from play.settings import Extract
+from play.steps.transcribe import unclear_count
 
 
 class Extracted(BaseModel):
@@ -20,9 +21,12 @@ class Extracted(BaseModel):
 
 
 def extract(text: str, settings: Extract, pages: list[Page] | None = None, ask=ask) -> Extracted:
-    """pages: the shrunk pages, sent along when settings.send_images is on."""
+    """pages: the pages the transcript came from, sent along as settings.images says."""
     instructions = prompts.compose("extract", settings.base, settings.addons)
-    sent = pages if (pages and settings.send_images) else []
+    wanted = settings.images == "always" or (
+        settings.images == "unclear" and unclear_count(text) > 0
+    )
+    sent = pages if (pages and wanted) else []
     message = f"The document:\n\n{text}"
     if sent:
         message += "\n\nThe document's pages are attached; the text above was read from them."

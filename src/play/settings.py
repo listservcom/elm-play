@@ -4,7 +4,7 @@
   "compress":     {"longest_side": 1600, "compression": 15},
   "transcribe": {"model": "gpt-6-luna", "reasoning": "low", "base": "plain", "addons": []},
   "extract":    {"model": "gpt-6-luna", "reasoning": "low", "base": "graph-this-document",
-                 "addons": [], "send_images": true}
+                 "addons": [], "images": "always"}
 }
 """
 
@@ -40,12 +40,16 @@ class AskSettings(BaseModel):
 
 class Transcribe(AskSettings):
     base: str = "plain"
+    retry_unclear: int = Field(default=0, ge=0, le=50)
+    """Read the sample again at its original size when the first reading has at least this many
+    '[unclear' lines. 0 never reads again."""
 
 
 class Extract(AskSettings):
     base: str = "graph-this-document"
-    send_images: bool = True
-    """For a sample with pages, also send the compressed pages along with the text."""
+    images: Literal["always", "unclear", "never"] = "always"
+    """Which pages go along with the text. always: every sample with pages. unclear: only when the
+    transcript still has unclear lines. never: text only."""
 
 
 class Settings(BaseModel):

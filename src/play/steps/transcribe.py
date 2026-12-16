@@ -17,6 +17,11 @@ class Transcribed(BaseModel):
     error: str = ""
 
 
+def unclear_count(text: str | None) -> int:
+    """How many lines the model marked as unclear: lines like '[unclear: smudge over the total]'."""
+    return sum(1 for line in (text or "").splitlines() if line.strip().startswith("[unclear"))
+
+
 def transcribe(pages: list[Page], settings: Transcribe, ask=ask) -> Transcribed:
     instructions = prompts.compose("transcribe", settings.base, settings.addons)
     n = len(pages)

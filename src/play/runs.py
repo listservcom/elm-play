@@ -39,7 +39,7 @@ from play.settings import Settings
 from play.steps.compress import compress
 from play.steps.extract import extract
 from play.steps.read import read
-from play.steps.transcribe import transcribe
+from play.steps.transcribe import transcribe, unclear_count
 
 RUNS = Path("work/runs")
 ARCHIVE = Path("work/archive")  # archived runs wait here until deleted for good
@@ -77,6 +77,8 @@ class Summary(BaseModel):
     error: str = ""
     running: bool = False
     """True while the steps are still going."""
+    reread: bool = False
+    """True when the transcription was read again at its original size."""
 
     def add(self, call: Call) -> None:
         self.seconds = round(self.seconds + call.seconds, 2)
@@ -272,6 +274,7 @@ def go(
         save(here / "sizes.json", sizes)
 
     # 3 transcribe
+    used = pages  # the pages the text came from; a re-read changes them to the originals
     if pages and start in ("read", "compress", "transcribe"):
         begin("transcribe")
         here = folder / FOLDERS["transcribe"]
@@ -281,13 +284,30 @@ def go(
         summary.add(done.call)
         if done.error:
             return failed("transcribe", done.error)
-        save(here / "text.txt", done.text + "\n")
         text = done.text
+        again_at = settings.transcribe.retry_unclear
+        if again_at and unclear_count(text) >= again_at:
+            # read it again from the original pages, which are bigger and sharper than the compressed ones
+            originals = (
+                pages_in(origin / FOLDERS["read"])
+                if origin is not None and (origin / FOLDERS["read"]).is_dir()
+                else raw
+            ) or raw
+            again = transcribe(originals, settings.transcribe, ask)
+            save(here / "reread-call.json", again.call)
+            summary.add(again.call)
+            if again.error:
+                summary.problems.append(f"re-read failed, kept the first reading: {again.error}")
+            else:
+                save(here / "first.txt", text + "\n")
+                text, used = again.text, originals
+                summary.reread = True
+        save(here / "text.txt", text + "\n")
 
     # 4 extract
     begin("extract")
     here = folder / FOLDERS["extract"]
-    done = extract(text or "", settings.extract, pages, ask)
+    done = extract(text or "", settings.extract, used, ask)
     save(here / "prompt.md", done.call.instructions)
     save(here / "call.json", done.call)
     summary.add(done.call)

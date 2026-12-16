@@ -40,7 +40,7 @@ def settings_from(args: argparse.Namespace) -> Settings:
         if addons := getattr(args, prefix + "addon"):
             step.addons = addons
     if args.no_images:
-        s.extract.send_images = False
+        s.extract.images = "never"
     return s
 
 

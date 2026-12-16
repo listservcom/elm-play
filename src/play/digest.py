@@ -167,7 +167,7 @@ def run_digest(name: str) -> str:
     lines.append(
         "prompts: "
         + prompt_line(c.model_dump(), None, set(s.steps) | {"extract"})
-        + (f" · images {'sent' if c.extract.send_images else 'not sent'}" if s.pages else "")
+        + (f" · images {c.extract.images}" if s.pages else "")
     )
     if s.problems:
         lines.append("problems: " + " · ".join(s.problems))
