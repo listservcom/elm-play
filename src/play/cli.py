@@ -65,6 +65,8 @@ def describe(s: runs.Summary) -> str:
 def print_run(folder: Path, view: str) -> None:
     s = runs.Summary.model_validate_json((folder / "summary.json").read_text())
     print(f"# {describe(s)}")
+    if s.reused_from:
+        print(f"# steps {', '.join(s.reused)} reused from {s.reused_from}")
     graph = runs.graph_of(folder)
     if graph:
         print(graph.show(view))
@@ -78,7 +80,17 @@ def print_run(folder: Path, view: str) -> None:
 
 
 def run(args: argparse.Namespace) -> int:
-    folder = runs.run_sample(Path(args.sample), settings_from(args))
+    if args.from_run:
+        origin = runs.find(args.from_run)
+        sample = Path(
+            runs.Summary.model_validate_json((origin / "summary.json").read_text()).sample
+        )
+        start = args.from_step or "extract"
+    elif args.sample:
+        origin, sample, start = None, Path(args.sample), "read"
+    else:
+        raise ValueError("give a sample, or --from-run to start from an earlier run")
+    folder = runs.run_sample(sample, settings_from(args), origin=origin, start=start)
     print_run(folder, args.view)
     return 1 if (folder / "error.txt").exists() else 0
 
@@ -153,7 +165,9 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--view", choices=["compact", "full"], default="compact")
 
     p = commands.add_parser("run", help="run the steps on a sample and save the run")
-    p.add_argument("sample")
+    p.add_argument("sample", nargs="?")
+    p.add_argument("--from-run", help="start from an earlier run's outputs (a folder name)")
+    p.add_argument("--from-step", choices=["shrink", "transcribe", "extract"])
     add_settings(p)
     add_view(p)
     p.set_defaults(go=run)

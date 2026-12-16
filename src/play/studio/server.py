@@ -129,9 +129,16 @@ def save_upload(filename: str, data: bytes) -> str:
 
 
 def start_run(body: dict) -> str:
-    """Start the steps on a sample in the background. Returns the run's folder name as soon as
-    the folder exists. The run keeps going, and its summary says when it is done."""
-    sample = find_sample(str(body.get("sample", "")))
+    """Start the steps in the background. Returns the run's folder name as soon as the folder
+    exists. With from_run, the steps before from_step are copied from that run. The run keeps
+    going, and its summary says when it is done."""
+    if body.get("from_run"):
+        origin = runs.find(str(body["from_run"]))
+        sample = Path(json.loads((origin / "summary.json").read_text())["sample"])
+        start = str(body.get("from_step") or "extract")
+    else:
+        origin, start = None, "read"
+        sample = find_sample(str(body.get("sample", "")))
     settings = Settings.model_validate(body.get("settings") or {})
     started = threading.Event()
     result: dict = {}
@@ -142,7 +149,9 @@ def start_run(body: dict) -> str:
 
     def work() -> None:
         try:
-            runs.run_sample(sample, settings, ask=ASK, on_folder=on_folder)
+            runs.run_sample(
+                sample, settings, ask=ASK, on_folder=on_folder, origin=origin, start=start
+            )
         except Exception as e:  # shown to the page, not lost in a thread
             result["error"] = f"{type(e).__name__}: {e}"
         finally:

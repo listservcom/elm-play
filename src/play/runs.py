@@ -59,6 +59,9 @@ class Summary(BaseModel):
     settings: Settings
     steps: list[str] = []
     """The steps that ran, in order."""
+    reused: list[str] = []
+    """Steps copied from an earlier run instead of being run again."""
+    reused_from: str = ""
     pages: int = 0
     nodes: int | None = None
     edges: int | None = None
@@ -97,8 +100,9 @@ def save_pages(folder: Path, pages: list[Page]) -> None:
         save(folder / p.name, p.data)
 
 
-def new_folder(sample: Path, root: Path = RUNS) -> Path:
+def new_folder(sample: Path, root: Path | None = None) -> Path:
     """work/runs/<date>-<time>-<sample name>, with -2, -3 ... if that name is taken."""
+    root = RUNS if root is None else root
     slug = re.sub(r"[^a-z0-9]+", "-", sample.stem.lower()).strip("-") or "sample"
     base = f"{datetime.now():%Y-%m-%d-%H%M}-{slug}"
     folder, n = root / base, 1
@@ -109,24 +113,92 @@ def new_folder(sample: Path, root: Path = RUNS) -> Path:
     return folder
 
 
+ORDER = ["read", "shrink", "transcribe", "extract"]
+"""The steps, in the order they run."""
+
+
+def pages_in(folder: Path) -> list[Page]:
+    """The pages saved in a step's folder, ready to send on."""
+    if not folder.is_dir():
+        return []
+    return [
+        Page(f.name, "image/png" if f.suffix == ".png" else "image/jpeg", f.read_bytes())
+        for f in sorted(folder.glob("page-*"))
+    ]
+
+
+def from_origin(origin: Path, start: str) -> tuple[str | None, list[Page]]:
+    """What an earlier run left for the step `start` to use: its text, and its pages."""
+    read_dir = origin / FOLDERS["read"]
+    if start == "shrink":
+        return None, pages_in(read_dir)
+    if start == "transcribe":
+        return None, pages_in(origin / FOLDERS["shrink"])
+    transcript = origin / FOLDERS["transcribe"] / "text.txt"
+    text_file = transcript if transcript.exists() else read_dir / "text.txt"
+    text = text_file.read_text().strip() if text_file.exists() else None
+    return text, pages_in(origin / FOLDERS["shrink"])
+
+
+def check_origin(origin: Path, start: str) -> None:
+    """Refuse a start the earlier run can't support. Checked before any folder is made."""
+    if start not in ORDER or start == "read":
+        raise ValueError(f"start from shrink, transcribe or extract, not {start!r}")
+    text, pages = from_origin(origin, start)
+    if start in ("shrink", "transcribe") and not pages:
+        raise ValueError(f"run {origin.name} has no pages to {start}")
+    if start == "extract" and text is None:
+        raise ValueError(f"run {origin.name} has no text to extract from")
+
+
+def reuse(origin: Path, folder: Path, start: str, settings: Settings) -> list[str]:
+    """Copy the steps before `start` from an earlier run. A reused shrink or transcribe keeps
+    the settings it ran with, so the new run's settings show what really happened."""
+    origin_settings = Settings.model_validate_json((origin / "settings.json").read_text())
+    copied = []
+    for step in ORDER[: ORDER.index(start)]:
+        src = origin / FOLDERS[step]
+        if src.is_dir():
+            shutil.copytree(src, folder / FOLDERS[step])
+            copied.append(step)
+            if step in ("shrink", "transcribe"):
+                setattr(settings, step, getattr(origin_settings, step))
+    return copied
+
+
 def run_sample(
     sample: Path,
     settings: Settings,
     root: Path | None = None,
     ask=ask,
     on_folder: Callable[[Path], None] | None = None,
+    origin: Path | None = None,
+    start: str = "read",
 ) -> Path:
     """Run the steps on one sample and save everything. Returns the run's folder.
 
+    With origin and start (shrink, transcribe or extract), the steps before start are copied
+    from the earlier run at origin, and only the steps from start on are run.
     on_folder is called as soon as the folder exists, so a caller can point at the run while it
     goes. The summary is saved after each step, with running set until the end.
     """
+    if origin is not None:
+        check_origin(origin, start)
     folder = new_folder(sample, RUNS if root is None else root)
+    settings = settings.model_copy(deep=True)
+    copied = reuse(origin, folder, start, settings) if origin is not None else []
+    earlier_pages = (
+        Summary.model_validate_json((origin / "summary.json").read_text()).pages if origin else 0
+    )
     summary = Summary(
         run=folder.name,
         sample=str(sample),
         started=datetime.now().isoformat(timespec="seconds"),
         settings=settings,
+        steps=copied,
+        reused=copied,
+        reused_from=origin.name if origin else "",
+        pages=earlier_pages,
         running=True,
     )
     save(folder / "settings.json", settings)
@@ -134,7 +206,7 @@ def run_sample(
     if on_folder:
         on_folder(folder)
     try:
-        go(sample, settings, folder, summary, ask)
+        go(sample, settings, folder, summary, ask, start, origin)
     except Exception as e:  # anything unexpected still ends up in the run, not a crash
         summary.error = summary.error or f"{type(e).__name__}: {e}"
     summary.running = False
@@ -144,8 +216,16 @@ def run_sample(
     return folder
 
 
-def go(sample: Path, settings: Settings, folder: Path, summary: Summary, ask) -> None:
-    """The steps in order. Each saves what it made; a failure stops the run there."""
+def go(
+    sample: Path,
+    settings: Settings,
+    folder: Path,
+    summary: Summary,
+    ask,
+    start: str = "read",
+    origin: Path | None = None,
+) -> None:
+    """The steps in order, from `start`. Each saves what it made; a failure stops the run there."""
 
     def begin(step: str) -> None:
         summary.steps.append(step)
@@ -154,33 +234,38 @@ def go(sample: Path, settings: Settings, folder: Path, summary: Summary, ask) ->
     def failed(step: str, message: str) -> None:
         summary.error = f"{step}: {message}"
 
-    # 1 read
-    begin("read")
-    here = folder / FOLDERS["read"]
-    try:
-        got = read(sample)
-    except (OSError, ValueError) as e:
-        return failed("read", str(e))
-    save(here / f"original{sample.suffix.lower()}", sample.read_bytes())
-    if got.text is not None:
-        save(here / "text.txt", got.text + "\n")
-    save_pages(here, got.pages)
-    text, pages = got.text, []
-    summary.pages = len(got.pages)
+    # 1 read: from the sample, or what the earlier run left
+    if start == "read":
+        begin("read")
+        here = folder / FOLDERS["read"]
+        try:
+            got = read(sample)
+        except (OSError, ValueError) as e:
+            return failed("read", str(e))
+        save(here / f"original{sample.suffix.lower()}", sample.read_bytes())
+        if got.text is not None:
+            save(here / "text.txt", got.text + "\n")
+        save_pages(here, got.pages)
+        text, pages = got.text, got.pages
+        summary.pages = len(pages)
+    else:
+        text, pages = from_origin(origin, start)
 
-    if got.pages:
-        # 2 shrink
+    # 2 shrink
+    raw = pages
+    if pages and start in ("read", "shrink"):
         begin("shrink")
         here = folder / FOLDERS["shrink"]
-        pages = shrink(got.pages, settings.shrink)
+        pages = shrink(raw, settings.shrink)
         save_pages(here, pages)
         sizes = [
             {"page": a.name, "before": a.size(), "after": b.size()}
-            for a, b in zip(got.pages, pages, strict=True)
+            for a, b in zip(raw, pages, strict=True)
         ]
         save(here / "sizes.json", sizes)
 
-        # 3 transcribe
+    # 3 transcribe
+    if pages and start in ("read", "shrink", "transcribe"):
         begin("transcribe")
         here = folder / FOLDERS["transcribe"]
         done = transcribe(pages, settings.transcribe, ask)
@@ -207,8 +292,9 @@ def go(sample: Path, settings: Settings, folder: Path, summary: Summary, ask) ->
         failed("extract", done.error)
 
 
-def all_runs(root: Path = RUNS) -> list[Summary]:
+def all_runs(root: Path | None = None) -> list[Summary]:
     """Every saved run, newest first. Runs saved in an older shape are left out."""
+    root = RUNS if root is None else root
     found = []
     for f in root.glob("*/summary.json"):
         try:
@@ -218,14 +304,16 @@ def all_runs(root: Path = RUNS) -> list[Summary]:
     return sorted(found, key=lambda s: (s.started, s.run), reverse=True)
 
 
-def old_runs(root: Path = RUNS) -> list[Path]:
+def old_runs(root: Path | None = None) -> list[Path]:
     """Run folders saved in an older shape, which `play runs` can't show."""
+    root = RUNS if root is None else root
     shown = {s.run for s in all_runs(root)}
     return [f.parent for f in root.glob("*/summary.json") if f.parent.name not in shown]
 
 
-def find(name: str, root: Path = RUNS) -> Path:
+def find(name: str, root: Path | None = None) -> Path:
     """A run's folder from its name, or 'last' for the newest run."""
+    root = RUNS if root is None else root
     if name == "last":
         runs = all_runs(root)
         if not runs:

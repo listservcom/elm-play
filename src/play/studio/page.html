@@ -324,6 +324,7 @@ function drawMain() {
       <h2>${esc(sampleName(s))}</h2>
       <div class="when">${esc(when(s))} · ${esc(s.run)}${cost}</div>
       <div class="chips">${settingChips(s)}</div>
+      ${s.reused_from ? `<div class="when">Steps ${s.reused.map(esc).join(", ")} reused from run ${esc(s.reused_from)}, with the settings they ran with.</div>` : ""}
       ${s.error ? `<div class="error" id="error"><span class="dot"></span>Something failed in ${esc(failedAt)}.
         <span class="label">${state.showError ? "Hide" : "Show"}</span>
         ${state.showError ? `<pre>${esc(s.error)}</pre>` : ""}</div>` : ""}
@@ -481,6 +482,12 @@ function drawNewRun() {
         ${field("or upload one", `<input type="file" id="f-upload" accept=".txt,.md,.jpg,.jpeg,.png,.webp,.pdf">`)}
       </section>
       <section>
+        <h3>Start from</h3>
+        ${field("an earlier run (optional)", `<select id="f-from">${[`<option value="">none: all steps, from the sample</option>`, ...state.runs.filter((r) => !r.running).map((r) => `<option value="${esc(r.run)}">${esc(r.run)}</option>`)].join("")}</select>`)}
+        ${field("step to run from", choose("f-step", ["shrink", "transcribe", "extract"], f.from_step || "extract"))}
+        <span class="what">The steps before it are copied from that run, with the settings they ran with.</span>
+      </section>
+      <section>
         <h3>Shrink</h3>
         ${field("longest side, px", text("f-longest", f.shrink.longest_side))}
         ${field("JPEG quality, 1 to 100", text("f-quality", f.shrink.quality))}
@@ -503,6 +510,7 @@ function drawNewRun() {
       <div class="actions"><button id="go">Run</button><span id="why" class="what"></span></div>
     </div>`;
   $("go").onclick = startRun;
+  $("f-from").onchange = () => { $("f-sample").disabled = !!$("f-from").value; };
 }
 
 function readForm() {
@@ -510,30 +518,34 @@ function readForm() {
   const list = (id) => v(id).split(",").map((s) => s.trim()).filter(Boolean);
   const form = {
     sample: $("f-sample") ? v("f-sample") : "",
+    from_run: $("f-from").value,
+    from_step: v("f-step"),
     shrink: { longest_side: Number(v("f-longest")), quality: Number(v("f-quality")) },
     transcribe: { model: v("f-tm"), reasoning: v("f-tr"), base: v("f-tb"), addons: list("f-ta") },
     extract: { model: v("f-em"), reasoning: v("f-er"), base: v("f-eb"), addons: list("f-ea"),
                send_images: $("f-pages").checked },
   };
-  state.form = form; remember("form", JSON.stringify(form));
+  const { from_run, ...kept } = form;  // which run to start from is not remembered
+  state.form = kept; remember("form", JSON.stringify(kept));
   return form;
 }
 
 async function startRun() {
   const why = (message) => { $("why").textContent = message; };
-  const { sample, ...settings } = readForm();
+  const { sample, from_run, from_step, ...settings } = readForm();
   let chosen = sample;
   const file = $("f-upload").files[0];
-  if (file) {
+  if (!from_run && file) {
     const up = await fetch("/api/samples", { method: "POST", headers: { "X-Filename": encodeURIComponent(file.name) }, body: file });
     const got = await up.json();
     if (!up.ok) return why(got.error);
     chosen = got.sample;
   }
-  if (!chosen) return why("Pick or upload a sample first.");
+  if (!from_run && !chosen) return why("Pick or upload a sample first.");
   why("Starting…");
+  const body = from_run ? { from_run, from_step, settings } : { sample: chosen, settings };
   const res = await fetch("/api/runs", { method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ sample: chosen, settings }) });
+    body: JSON.stringify(body) });
   const got = await res.json();
   if (!res.ok) return why(got.error);
   state.newRun = false;

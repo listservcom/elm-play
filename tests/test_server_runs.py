@@ -72,3 +72,11 @@ def test_keys_say_set_or_not_never_the_value(monkeypatch):
     status = server.keys_status()
     assert status == {"anthropic": False, "openai": True}
     assert "sk-not-real" not in json.dumps(status)
+
+
+def test_a_run_can_start_from_an_earlier_run(studio):
+    first = server.start_run({"sample": "receipt.jpg", "settings": {}})
+    wait_done(studio / "runs" / first)
+    again = server.start_run({"from_run": first, "from_step": "extract", "settings": {}})
+    summary = wait_done(studio / "runs" / again)
+    assert summary["reused_from"] == first and summary["reused"] == ["read", "shrink", "transcribe"]
