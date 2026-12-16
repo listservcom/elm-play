@@ -12,6 +12,7 @@
     --orange: #d9822b; --green: #3f9a5a;
     --side: #fbfaf7; --hover: #f1eee7; --warn: #9a6a2c; --edge: #b8b2a8; --on-ink: #ffffff;
     --tile: #ebe7de; --tile-hover: #ddd7ca; --tile-press: #cfc8ba; --glyph: #4d4942; --warn-soft: #f6ecd8;
+    --tipbg: rgba(255, 255, 255, .6);
     --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
     --in: 24px;
     color-scheme: light;
@@ -22,6 +23,7 @@
     --orange: #e8973f; --green: #5fb878;
     --side: #1f1e1b; --hover: #2a2824; --warn: #d6a564; --edge: #5c5750; --on-ink: #1b1a18;
     --tile: #302d28; --tile-hover: #3c3931; --tile-press: #48443c; --glyph: #d9d4cb; --warn-soft: #3a3024;
+    --tipbg: rgba(34, 32, 29, .6);
     color-scheme: dark;
   }
   * { box-sizing: border-box; scrollbar-width: none; }
@@ -267,7 +269,11 @@
   .issues .hl { background: var(--warn-soft); border-radius: 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
   .col pre { margin: 0; padding: 14px var(--in) 30px; font: 12.5px/1.55 var(--mono); white-space: pre-wrap;
              overflow: auto; flex: 1; }
-  #graph { flex: 1; min-height: 0; }
+  #graph { flex: 1; min-height: 0; position: relative; }
+  .gtip { position: absolute; z-index: 2; pointer-events: none; transform: translate(-50%, -100%);
+          max-width: 260px; padding: 1px 6px; border-radius: 4px; background: var(--tipbg); color: var(--soft);
+          font: 11px/1.4 var(--mono); white-space: pre-wrap; word-break: break-word; }
+  .gtip[hidden] { display: none; }
   .tabbar .slot.on { color: var(--ink); background: var(--tile-press); }
   .list { flex: 1; min-height: 0; overflow-y: auto; }
   .item { padding: 12px var(--in); border-bottom: 1px solid var(--line); font-size: 13px; line-height: 1.5; }
@@ -1592,16 +1598,22 @@ function supportOf(x) {
   return m && Number(m[2]) ? Number(m[1]) / Number(m[2]) : 1;
 }
 
+// labels on the drawing are cut to LABEL_MAX characters; the full caption shows on hover
+const LABEL_MAX = 24;
+const shortLabel = (s) => (s && s.length > LABEL_MAX ? s.slice(0, LABEL_MAX - 1) + "…" : s || "");
 function drawGraph(g) {
   if (!window.cytoscape) { $("graph").innerHTML = `<div class="nothing">The drawing library didn't load (no internet?). Switch to json to see the graph.</div>`; return; }
   const css = getComputedStyle(document.documentElement), v = (name) => css.getPropertyValue(name).trim();
   const ids = new Set(g.nodes.map((n) => n.id));
   const elements = [
-    ...g.nodes.map((n) => ({ data: { id: "node:" + n.id, label: caption(n, ["id"]), support: supportOf(n) } })),
+    ...g.nodes.map((n) => ({ data: { id: "node:" + n.id, label: shortLabel(n.label ?? n.id), full: caption(n, []), support: supportOf(n) } })),
     ...g.edges.filter((e) => ids.has(e.source) && ids.has(e.target)).map((e) => ({
-      data: { id: "edge:" + e.id, source: "node:" + e.source, target: "node:" + e.target, label: caption(e, ["id", "source", "target"]), support: supportOf(e) },
+      data: { id: "edge:" + e.id, source: "node:" + e.source, target: "node:" + e.target, label: shortLabel(e.label), full: caption(e, []), support: supportOf(e) },
     })),
   ];
+  const tip = document.createElement("div");
+  tip.className = "gtip"; tip.hidden = true;
+  $("graph").appendChild(tip);
   const cy = cytoscape({
     container: $("graph"), elements, wheelSensitivity: 0.3, maxZoom: 1.3,
     layout: { name: "cose", animate: false, padding: 40, randomize: true, gravity: 0.2,
@@ -1623,6 +1635,14 @@ function drawGraph(g) {
     state.sel = t === cy ? null : { kind: t.isNode() ? "node" : "edge", id: t.id().slice(5) };
     renderAll();
   });
+  // a small, see-through note above the item under the pointer: the full label
+  cy.on("mouseover", "node, edge", (e) => {
+    tip.textContent = e.target.data("full");
+    const p = e.renderedPosition;
+    tip.style.left = p.x + "px"; tip.style.top = (p.y - 12) + "px";
+    tip.hidden = false;
+  });
+  cy.on("mouseout", "node, edge", () => { tip.hidden = true; });
 }
 
 /* sets mode: a set of files, run several times, with progress per file */
