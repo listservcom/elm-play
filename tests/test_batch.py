@@ -145,3 +145,11 @@ def test_a_failed_call_is_an_error_event(roots):
     wait(roots, bid)
     errors = [e for e in batch.read_log([bid], roots / "batches") if e["level"] == "error"]
     assert errors and errors[0]["step"] == "transcribe" and errors[0]["msg"] == "boom"
+
+
+def test_batch_runs_carry_the_batch_id(roots):
+    bid = begin(roots, ["a.txt"], repeats=2)
+    got = wait(roots, bid)
+    for r in got["files"]["a.txt"]["runs"]:
+        s = runs.Summary.model_validate_json((runs.find(r["run"]) / "summary.json").read_text())
+        assert s.batch == bid

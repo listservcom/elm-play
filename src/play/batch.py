@@ -230,7 +230,13 @@ def work(folder: Path, data: dict, samples: dict[str, Path], settings: Settings,
             note("info", "started" + (f" from {start}" if start != "read" else ""), file, mine["n"])
 
         done = runs.run_sample(
-            samples[file], settings, ask=ask_fn, on_folder=noted, origin=origin, start=start
+            samples[file],
+            settings,
+            ask=ask_fn,
+            on_folder=noted,
+            origin=origin,
+            start=start,
+            batch=data["id"],
         )
         report(done, file, mine.get("n"))
         return done

@@ -603,7 +603,10 @@ async function loadRun(name) {
 
 /* the rail: files, or runs filtered to the chosen file */
 
-function runsOf(file) { return state.runs.filter((s) => sampleName(s) === file); }
+// batch runs stay out of the list, unless one of them is the run picked for the file
+function runsOf(file) {
+  return state.runs.filter((s) => sampleName(s) === file && (!s.batch || state.selectedRuns[file] === s.run));
+}
 
 // the run shown for a file: the one picked for it, or else its newest run
 function runForFile(file) {

@@ -63,6 +63,8 @@ class Summary(BaseModel):
     reused: list[str] = []
     """Steps copied from an earlier run instead of being run again."""
     reused_from: str = ""
+    batch: str = ""
+    """The batch that made this run, if any. Batch runs stay out of the normal runs list."""
     pages: int = 0
     nodes: int | None = None
     edges: int | None = None
@@ -177,6 +179,7 @@ def run_sample(
     on_folder: Callable[[Path], None] | None = None,
     origin: Path | None = None,
     start: str = "read",
+    batch: str = "",
 ) -> Path:
     """Run the steps on one sample and save everything. Returns the run's folder.
 
@@ -201,6 +204,7 @@ def run_sample(
         steps=copied,
         reused=copied,
         reused_from=origin.name if origin else "",
+        batch=batch,
         pages=earlier_pages,
         running=True,
     )
