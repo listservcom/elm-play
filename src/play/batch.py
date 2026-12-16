@@ -20,7 +20,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 
-from play import runs, stability
+from play import prompts, runs, stability
 from play.ask import ask
 from play.settings import Settings
 
@@ -111,6 +111,14 @@ def read_log(batch_ids: list[str], root: Path | None = None) -> list[dict]:
     return found[::-1]
 
 
+def latest(file: str, root: Path | None = None) -> str | None:
+    """The newest batch that ran this file."""
+    for batch_id in batch_ids(root):
+        if file in read_batch(batch_id, root)["files"]:
+            return batch_id
+    return None
+
+
 def batch_ids(root: Path | None = None) -> list[str]:
     root = BATCHES if root is None else root
     return sorted((p.parent.name for p in root.glob("*/batch.json")), reverse=True)
@@ -160,6 +168,10 @@ def start(
         "repeats": repeats,
         "repeat_from": repeat_from,
         "concurrency": concurrency,
+        "prompt_versions": {
+            step: {part: prompts.current(step, part) for part in ("base", "addons")}
+            for step in ("transcribe", "extract")
+        },
         "running": True,
         "files": {f: {"runs": [], "skipped": 0} for f in files},
     }

@@ -432,6 +432,7 @@ const ICONS = {
   x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
   minus: '<path d="M5 12h14"/>',
+  "brush-cleaning": '<path d="m16 22-1-4"/><path d="M19 13.99a1 1 0 0 0 1-1V12a2 2 0 0 0-2-2h-3a1 1 0 0 1-1-1V4a2 2 0 0 0-4 0v5a1 1 0 0 1-1 1H6a2 2 0 0 0-2 2v.99a1 1 0 0 0 1 1"/><path d="M5 14h14l1.973 6.767A1 1 0 0 1 20 22H4a1 1 0 0 1-.973-1.233z"/><path d="m8 22 1-4"/>',
   "circle-alert": '<circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/>',
   "triangle-alert": '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
   "scroll-text": '<path d="M15 12h-5"/><path d="M15 8h-5"/><path d="M19 17V5a2 2 0 0 0-2-2H4"/><path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"/>',
@@ -520,6 +521,7 @@ const state = {
   setFile: remembered("setFile", ""),         // sets: the file whose combined graph is open
   stable: {},                                 // sets: the combined graph per file, with the key it was loaded for
   spop: null,                                 // an open sets popup: gear or list
+  sweepArmed: false,                          // the sweep button was clicked once
   file: remembered("file", ""),               // the selected file
   selectedRuns: JSON.parse(remembered("selectedRuns", "{}")), // the run picked for each file
   showInfo: remembered("showInfo", "no") === "yes",
@@ -916,7 +918,8 @@ function archiveButton(mode) {
 function headBar(title, mode, infoHTML = "", failed = false) {
   const info = infoHTML ? `<button class="ibtn ${state.showInfo ? "on" : ""}" data-info>${icon("info")}${failed ? `<span class="dot"></span>` : ""}</button>` : "";
   const pop = infoHTML && state.showInfo ? `<div class="infopop">${infoHTML}</div>` : "";
-  return `<header><div class="head">${title}<div class="hbtns">${info}${archiveButton(mode)}${themeButton()}</div></div>${pop}</header>`;
+  const copy = mode === "run" && state.run ? `<button class="ibtn" data-digest="run">${icon("copy")}</button>` : "";
+  return `<header><div class="head">${title}<div class="hbtns">${info}${copy}${sweepButton()}${archiveButton(mode)}${themeButton()}</div></div>${pop}</header>`;
 }
 
 function runHead() {
@@ -1293,6 +1296,8 @@ $("main").addEventListener("click", async (e) => {
   // a version popup closes when you click anywhere else
   if (state.vpop && !hit(".vpop, [data-vpop], [data-vsave]")) { state.vpop = null; renderAll(); }
   if ((el = hit("[data-theme-toggle]"))) return toggleTheme();
+  if ((el = hit("[data-sweep]"))) return sweepClick();
+  if ((el = hit("[data-digest]"))) return copyDigest(el, el.dataset.digest);
   if (state.appMode === "sets") {
     if (state.spop && !hit(".infopop, [data-bgear]")) { state.spop = null; renderAll(); }
     if ((el = hit("[data-brun]"))) { const set = currentSet(); return startBatch(set.files); }
@@ -1732,6 +1737,7 @@ function setsHead() {
   const progress = stat.planned ? `<span class="progress">${stat.done} / ${stat.planned}</span>` : "";
   return `<header><div class="head"><span class="ctrls">${play}${stepper}${chips}</span>
     <div class="hbtns">${progress}
+      <button class="ibtn" data-digest="set" ${set ? "" : "disabled"}>${icon("copy")}</button>${sweepButton()}
       <button class="ibtn ${state.logOpen ? "on" : ""}" data-blog>${icon("scroll-text")}${state.logs.some((e) => e.level === "error") ? `<span class="edot"></span>` : ""}</button>
       <button class="ibtn" data-bview>${icon(state.setView === "compact" ? "minimize" : "maximize")}</button>
       <button class="ibtn ${state.spop === "gear" ? "on" : ""}" data-bgear>${icon("gear")}</button>${themeButton()}</div></div>${pop}</header>`;
@@ -1749,7 +1755,7 @@ function fileRow(file) {
   const nums = runs.length ? `${held}nodes ${span(done.map((r) => r.nodes))} · edges ${span(done.map((r) => r.edges))} · ${tok(sum("input_tokens") + sum("output_tokens"))} tok · ${Math.round(sum("seconds"))} s` : "";
   const dots = runs.map(dotFor).join("") + `<span class="rd q"></span>`.repeat(queued);
   let html = `<div class="srow ${state.setFile === file ? "sel" : ""}" data-selfile="${esc(file)}"><span class="sname">${esc(file)}</span><span class="dots">${dots}</span>
-    <span class="snum">${nums}</span><button class="ibtn" data-frun="${esc(file)}">${icon("play")}</button></div>`;
+    <span class="snum">${nums}</span><button class="ibtn" data-digest="file:${esc(file)}" ${e ? "" : "disabled"}>${icon("copy")}</button><button class="ibtn" data-frun="${esc(file)}">${icon("play")}</button></div>`;
   if (state.setView === "detailed") {
     html += runs.map((r, i) => `<div class="sline" data-openrun="${esc(r.run)}" data-openfile="${esc(file)}">${dotFor(r)}
       <span>r${i + 1}</span><span>${esc(r.steps.length ? r.steps[r.steps.length - 1] : "")}</span>
@@ -1794,6 +1800,45 @@ async function startBatch(files) {
   await loadBatches();
   renderAll();
 }
+/* copying results as text, and sweeping the slate */
+
+function digestUrl(kind) {
+  if (kind === "run") return "/api/digest?run=" + encodeURIComponent(state.run);
+  if (kind === "set") return "/api/digest?set=" + encodeURIComponent(state.setName);
+  const file = kind.slice(5), b = latestBatch(file);
+  return b ? `/api/digest?batch=${encodeURIComponent(b.id)}&file=${encodeURIComponent(file)}` : null;
+}
+async function copyDigest(el, kind) {
+  const url = digestUrl(kind);
+  if (!url) return;
+  const res = await fetch(url);
+  if (!res.ok) return;
+  try { await navigator.clipboard.writeText((await res.json()).text); } catch {}
+  const before = el.innerHTML;
+  el.innerHTML = icon("check");
+  setTimeout(() => { el.innerHTML = before; }, 900);
+}
+const sweepButton = () => `<button class="ibtn ${state.sweepArmed ? "on" : ""}" data-sweep>${icon(state.sweepArmed ? "check" : "brush-cleaning")}</button>`;
+let sweepTimer = null;
+// the first click arms it (the icon turns into a check), the second one sweeps; it disarms by itself
+async function sweepClick() {
+  if (!state.sweepArmed) {
+    state.sweepArmed = true;
+    clearTimeout(sweepTimer);
+    sweepTimer = setTimeout(() => { state.sweepArmed = false; renderAll(); }, 4000);
+    return renderAll();
+  }
+  clearTimeout(sweepTimer);
+  state.sweepArmed = false;
+  await fetch("/api/sweep", { method: "POST" });
+  state.binfo = {}; state.stable = {}; state.logs = []; state.selectedRuns = {}; remember_selected();
+  state.run = null; state.info = null;
+  await Promise.all([loadRuns(), loadArchive(), loadStatus()]);
+  await loadBatches();
+  await syncMain();
+  renderAll();
+}
+
 function setBset(key, value) {
   state.bset[key] = value;
   remember("bset", JSON.stringify(state.bset));

@@ -17,7 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
-from play import batch, prompts, runs
+from play import batch, digest, prompts, runs, sweep
 from play.ask import ask
 from play.settings import Settings
 from play.steps.read import IMAGE_FILES, TEXT_FILES
@@ -277,6 +277,15 @@ class Handler(BaseHTTPRequestHandler):
                         for i in batch.batch_ids()
                     ]
                 )
+            elif self.path.startswith("/api/digest"):
+                q = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
+                if "run" in q:
+                    text = digest.run_digest(q["run"])
+                elif "file" in q:
+                    text = digest.file_digest(q["batch"], q["file"])
+                else:
+                    text = digest.set_digest(q["set"], batch.read_set(q["set"]))
+                self.send_json({"text": text})
             elif self.path.startswith("/api/logs"):
                 ids = parse_qs(urlparse(self.path).query).get("ids", [""])[0].split(",")
                 self.send_json(batch.read_log([i for i in ids if i]))
@@ -333,6 +342,8 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json({"saved": body["name"].strip()})
                 else:
                     raise ValueError("no such prompt")
+            elif self.path == "/api/sweep":
+                self.send_json(sweep.sweep())
             elif self.path.startswith("/api/sets/"):
                 name = unquote(self.path.removeprefix("/api/sets/"))
                 batch.write_set(name, json.loads(data or b"{}").get("files", []))
