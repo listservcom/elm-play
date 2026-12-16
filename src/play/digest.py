@@ -131,6 +131,11 @@ def file_digest(
     if graph and union["runs"]:
         lines.append("combined graph (compact; seen = runs it appeared in):")
         lines += graph_lines(union["compact"])
+    if done:
+        try:
+            lines += source_lines(runs.find(done[0]["run"]))
+        except FileNotFoundError:
+            pass  # the run was moved or removed: the digest still has the results
     return "\n".join(lines)
 
 
@@ -148,6 +153,21 @@ def set_digest(set_name: str, files: list[str], batches: Path | None = None) -> 
     if bad:
         lines.append(f"\nlog: {bad['error']} errors · {bad['warn']} warnings")
     return "\n".join(lines)
+
+
+def source_lines(folder: Path) -> list[str]:
+    """The source, so the results can be checked against it: a text sample as it was, or for an
+    image or PDF the transcription (the image itself does not go in text)."""
+    read_dir = folder / runs.FOLDERS["read"]
+    originals = sorted(read_dir.glob("original.*")) if read_dir.exists() else []
+    text_file = next((o for o in originals if o.suffix in (".txt", ".md")), None)
+    if text_file:
+        return ["original text:", text_file.read_text().rstrip()]
+    lines = [f"original: {originals[0].name if originals else 'none'} (transcription below)"]
+    spoken = folder / runs.FOLDERS["transcribe"] / "text.txt"
+    if spoken.exists():
+        lines += ["transcription:", spoken.read_text().rstrip()]
+    return lines
 
 
 def run_digest(name: str) -> str:
@@ -177,18 +197,5 @@ def run_digest(name: str) -> str:
     if graph.exists():
         lines.append("graph (compact):")
         lines.append(graph.read_text().rstrip())
-    # the source, so the results can be checked against it: a text sample as it was, or for an
-    # image or PDF the transcription (the image itself does not go in text)
-    read_dir = folder / runs.FOLDERS["read"]
-    originals = sorted(read_dir.glob("original.*")) if read_dir.exists() else []
-    text_file = next((o for o in originals if o.suffix in (".txt", ".md")), None)
-    if text_file:
-        lines += ["original text:", text_file.read_text().rstrip()]
-    else:
-        lines.append(
-            f"original: {originals[0].name if originals else 'none'} (transcription below)"
-        )
-        spoken = folder / runs.FOLDERS["transcribe"] / "text.txt"
-        if spoken.exists():
-            lines += ["transcription:", spoken.read_text().rstrip()]
+    lines += source_lines(folder)
     return "\n".join(lines)

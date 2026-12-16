@@ -73,6 +73,7 @@ def test_file_digest_has_the_numbers_and_no_bytes(work):
     assert "nodes 2–3 · edges 1" in text
     assert 'unstable: "Zed" 2/4' in text
     assert "combined graph" in text and '"seen": "4/4"' in text
+    assert "original text:" in text  # the source goes with the results
     assert "base64" not in text and len(text) < 3000
 
 

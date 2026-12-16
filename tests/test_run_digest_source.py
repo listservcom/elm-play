@@ -11,3 +11,14 @@ def test_run_copy_includes_the_original_text(tmp_path, monkeypatch):
     text = digest.run_digest(folder.name)
     assert "original text:\nMaya lent Sam a bike." in text
     assert "graph (compact):" in text
+
+
+def test_source_lines_for_a_photo_use_the_transcription(tmp_path):
+    folder = tmp_path / "run"
+    (folder / "1-read").mkdir(parents=True)
+    (folder / "1-read" / "original.png").write_bytes(b"x")
+    (folder / "3-transcribe").mkdir()
+    (folder / "3-transcribe" / "text.txt").write_text("Order total $15.81\n")
+    lines = digest.source_lines(folder)
+    assert lines[0] == "original: original.png (transcription below)"
+    assert lines[-1] == "Order total $15.81"
