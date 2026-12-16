@@ -9,7 +9,17 @@
   :root {
     --paper: #f7f5f0; --card: #ffffff; --ink: #24221f; --soft: #77716a; --line: #e4dfd6;
     --accent: #2f6f62; --accent-soft: #e3efeb; --red: #c2413a; --red-soft: #fbeceb;
+    --side: #fbfaf7; --hover: #f1eee7; --warn: #fdf5ea; --warn-line: #e6c9a8;
+    --extra-line: #b9d6cd; --edge: #b8b2a8; --on-ink: #ffffff;
     --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    color-scheme: light;
+  }
+  :root[data-theme="dark"] {
+    --paper: #1b1a18; --card: #24221f; --ink: #ece8e1; --soft: #9a948b; --line: #3a3732;
+    --accent: #6fb3a3; --accent-soft: #23352f; --red: #e57068; --red-soft: #3a2422;
+    --side: #201f1c; --hover: #2c2a26; --warn: #3a2f20; --warn-line: #6b5435;
+    --extra-line: #3d5e55; --edge: #5c5750; --on-ink: #1b1a18;
+    color-scheme: dark;
   }
   * { box-sizing: border-box; }
   body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -18,14 +28,20 @@
 
   /* runs, on the left */
   aside { width: 290px; flex: none; border-right: 1px solid var(--line); display: flex;
-          flex-direction: column; background: #fbfaf7; }
-  aside h1 { font-size: 15px; margin: 18px 18px 10px; letter-spacing: .02em; }
+          flex-direction: column; background: var(--side); }
+  aside h1 { font-size: 15px; margin: 14px 12px 10px 18px; letter-spacing: .02em; display: flex;
+             align-items: center; justify-content: space-between; }
+  #theme { border: 0; background: none; color: var(--soft); padding: 6px; border-radius: 8px;
+           display: flex; }
+  #theme:hover { background: var(--hover); color: var(--ink); }
+  #theme svg { width: 18px; height: 18px; }
+  #filter { color: var(--ink); }
   aside h1 span { color: var(--soft); font-weight: 400; }
   #filter { margin: 0 14px 10px; padding: 7px 10px; border: 1px solid var(--line);
             border-radius: 8px; background: var(--card); font: inherit; }
   #runs { overflow-y: auto; flex: 1; padding: 0 8px 16px; }
   .run { position: relative; padding: 9px 10px; border-radius: 8px; cursor: pointer; }
-  .run:hover { background: #f1eee7; }
+  .run:hover { background: var(--hover); }
   .run.on { background: var(--accent-soft); }
   .run .name { font-weight: 600; }
   .run .when { color: var(--soft); font-weight: 400; margin-left: 6px; font-size: 12px; }
@@ -48,8 +64,8 @@
   .chip { background: var(--card); border: 1px solid var(--line); border-radius: 99px;
           padding: 2px 10px; font-size: 12px; }
   .chip b { font-weight: 600; }
-  .chip.warn { border-color: #e6c9a8; background: #fdf5ea; }
-  .chip.extra { border-color: #b9d6cd; background: var(--accent-soft); }
+  .chip.warn { border-color: var(--warn-line); background: var(--warn); }
+  .chip.extra { border-color: var(--extra-line); background: var(--accent-soft); }
 
   .error { margin-top: 12px; background: var(--red-soft); border-radius: 8px; padding: 7px 12px;
            color: var(--red); font-size: 13px; cursor: pointer; }
@@ -70,7 +86,7 @@
   /* what a step shows */
   .tabs { display: flex; gap: 4px; margin-bottom: 10px; }
   .tab { border: 0; background: none; padding: 5px 12px; border-radius: 99px; color: var(--soft); }
-  .tab.on { background: var(--ink); color: #fff; }
+  .tab.on { background: var(--ink); color: var(--on-ink); }
   .panes { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
   .pane { background: var(--card); border: 1px solid var(--line); border-radius: 10px;
           min-width: 0; display: flex; flex-direction: column; }
@@ -83,20 +99,43 @@
   #graph { height: 62vh; }
   .views button { border: 1px solid var(--line); background: none; border-radius: 6px;
                   padding: 1px 8px; font-size: 11px; color: var(--soft); }
-  .views button.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .views button.on { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
   .nothing { color: var(--soft); padding: 40px 0; }
   .label { color: var(--soft); }
 </style>
 </head>
 <body>
 <aside>
-  <h1>play <span>studio</span></h1>
+  <h1><div>play <span>studio</span></div>
+    <button id="theme" title="Switch light and dark">
+      <!-- lucide: sun -->
+      <svg class="sun" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+      <!-- lucide: moon -->
+      <svg class="moon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+    </button>
+  </h1>
   <input id="filter" placeholder="Filter runs" autocomplete="off">
   <div id="runs"></div>
 </aside>
 <main id="main"><div class="nothing">Pick a run on the left. Make one with <code>play run examples/bike.txt</code>.</div></main>
 
 <script>
+/* light and dark: follows your system until you click the toggle, then remembers */
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  // the icon shows where a click takes you: the moon in light, the sun in dark
+  document.querySelector("#theme .sun").style.display = theme === "dark" ? "" : "none";
+  document.querySelector("#theme .moon").style.display = theme === "dark" ? "none" : "";
+}
+function savedTheme() { try { return localStorage.getItem("theme"); } catch { return null; } }
+setTheme(savedTheme() || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+document.getElementById("theme").onclick = () => {
+  const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  try { localStorage.setItem("theme", next); } catch {}
+  setTheme(next);
+  if (state.info) drawStep();  // redraw the graph in the new colors
+};
+
 const STEPS = [
   { key: "read", n: 1, t: "read", d: "file → text" },
   { key: "shrink", n: 2, t: "shrink", d: "images → smaller images" },
@@ -269,6 +308,7 @@ function caption(thing, skip) {
 }
 
 function drawGraph(g) {
+  const css = getComputedStyle(document.documentElement), v = (name) => css.getPropertyValue(name).trim();
   if (!window.cytoscape) { $("graph").innerHTML = `<div class="nothing" style="padding:20px">The drawing library didn't load (no internet?). The JSON is beside it.</div>`; return; }
   const ids = new Set(g.nodes.map((n) => n.id));
   const elements = [
@@ -284,12 +324,12 @@ function drawGraph(g) {
     style: [
       { selector: "node", style: {
         "label": "data(label)", "text-wrap": "wrap", "text-max-width": 160, "font-size": 11,
-        "text-valign": "bottom", "text-margin-y": 5, "color": "#24221f",
-        "background-color": "#2f6f62", "width": 16, "height": 16 } },
+        "text-valign": "bottom", "text-margin-y": 5, "color": v("--ink"),
+        "background-color": v("--accent"), "width": 16, "height": 16 } },
       { selector: "edge", style: {
-        "label": "data(label)", "text-wrap": "wrap", "font-size": 9, "color": "#77716a",
-        "text-background-color": "#fff", "text-background-opacity": 1, "text-background-padding": 2,
-        "width": 1.5, "line-color": "#b8b2a8", "target-arrow-color": "#b8b2a8",
+        "label": "data(label)", "text-wrap": "wrap", "font-size": 9, "color": v("--soft"),
+        "text-background-color": v("--card"), "text-background-opacity": 1, "text-background-padding": 2,
+        "width": 1.5, "line-color": v("--edge"), "target-arrow-color": v("--edge"),
         "target-arrow-shape": "triangle", "curve-style": "bezier" } },
     ],
   });
