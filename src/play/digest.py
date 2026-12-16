@@ -163,10 +163,13 @@ def source_lines(folder: Path) -> list[str]:
     text_file = next((o for o in originals if o.suffix in (".txt", ".md")), None)
     if text_file:
         return ["original text:", text_file.read_text().rstrip()]
-    lines = [f"original: {originals[0].name if originals else 'none'} (transcription below)"]
-    spoken = folder / runs.FOLDERS["transcribe"] / "text.txt"
+    # a PDF with its own text is read without transcription: the text then comes from the read step
+    spoken, label = folder / runs.FOLDERS["transcribe"] / "text.txt", "transcription"
+    if not spoken.exists():
+        spoken, label = folder / runs.FOLDERS["read"] / "text.txt", "text read from the file"
+    lines = [f"original: {originals[0].name if originals else 'none'} ({label} below)"]
     if spoken.exists():
-        lines += ["transcription:", spoken.read_text().rstrip()]
+        lines += [f"{label}:", spoken.read_text().rstrip()]
     return lines
 
 
