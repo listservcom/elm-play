@@ -455,6 +455,8 @@ const ICONS = {
   archive: '<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>',
   trash2: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/>',
   x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  hash: '<line x1="4" x2="20" y1="9" y2="9"/><line x1="4" x2="20" y1="15" y2="15"/><line x1="10" x2="8" y1="3" y2="21"/><line x1="16" x2="14" y1="3" y2="21"/>',
+  target: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
   copy: '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
   'rotate-ccw': '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
   'scroll-text': '<path d="M15 12h-5"/><path d="M15 8h-5"/><path d="M19 17V5a2 2 0 0 0-2-2H4"/><path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"/>',
@@ -574,6 +576,8 @@ const state = {
   tabs: { transcribe: remembered("tab-transcribe", "text"), extract: remembered("tab-extract", "graph") },
   show: remembered("show", "json"),    // the graph: json or drawn
   view: remembered("view", "compact"), // json keys: compact or full
+  idsOnly: remembered("idsOnly", "no") === "yes", // drawn: show ids instead of labels
+  focus: remembered("focus", "no") === "yes", // drawn: dim everything but the selection's neighbours
 };
 function keep(key, value) { state[key] = value; remember(key, value ?? ""); }
 
@@ -1174,7 +1178,12 @@ function graphControls(on) {
   const modes = [["json", "braces"], ["drawn", "network"], ["panes", "columns"]];
   const a = on ? modes.map(([m, ic]) => `<button class="slot ${state.show === m ? "on" : ""}" data-show="${m}">${icon(ic)}</button>`).join("") : ghost.repeat(3);
   const b = on ? `<button class="slot" data-toggleview>${icon(state.view === "compact" ? "minimize" : "maximize")}</button>` : ghost;
-  return a + b;
+  // the drawing's own switches; the slots stay in place in the other views
+  const c = on && state.show === "drawn"
+    ? `<button class="slot ${state.idsOnly ? "on" : ""}" data-ids title="ids only">${icon("hash")}</button>`
+      + `<button class="slot ${state.focus ? "on" : ""}" data-focus title="highlight neighbours">${icon("target")}</button>`
+    : ghost.repeat(2);
+  return a + b + c;
 }
 
 // one pane: a header with a title, a value on the right, and optionally a text/json button
@@ -1280,7 +1289,7 @@ function stepHTML() {
     body = !d.graph ? one(`<div class="nothing">No graph: the extract step did not finish. The call tab shows what came back.</div>`)
       : state.show === "json" ? one(pane("Graph", "", pre(rows(d.graph[state.view]))))
       : state.show === "panes" ? graphPanes(d.graph.full)
-      : one(pane("Graph", "", `<div id="graph" data-for="${esc(state.run)}"></div>`));
+      : one(pane("Graph", "", `<div id="graph" data-for="${esc(state.run)}" data-ids="${state.idsOnly}" data-focus="${state.focus}"></div>`));
   } else {
     body = one(`<div class="nothing">Nothing to show here.</div>`);
   }
@@ -1455,6 +1464,8 @@ $("main").addEventListener("click", async (e) => {
     return renderAll();
   }
   if ((el = hit("[data-toggleview]"))) { keep("view", state.view === "compact" ? "full" : "compact"); return renderAll(); }
+  if ((el = hit("[data-ids]"))) { remember("idsOnly", state.idsOnly ? "no" : "yes"); state.idsOnly = !state.idsOnly; return renderAll(); }
+  if ((el = hit("[data-focus]"))) { remember("focus", state.focus ? "no" : "yes"); state.focus = !state.focus; return renderAll(); }
   if ((el = hit("[data-json]"))) {
     const key = "json:" + el.dataset.json;
     remember(key, remembered(key, "text") === "json" ? "text" : "json");
@@ -1606,11 +1617,12 @@ function drawGraph(g) {
   const css = getComputedStyle(document.documentElement), v = (name) => css.getPropertyValue(name).trim();
   const ids = new Set(g.nodes.map((n) => n.id));
   const elements = [
-    ...g.nodes.map((n) => ({ data: { id: "node:" + n.id, label: shortLabel(n.label ?? n.id), full: caption(n, []), support: supportOf(n) } })),
+    ...g.nodes.map((n) => ({ data: { id: "node:" + n.id, label: shortLabel(n.label ?? n.id), idText: n.id, full: caption(n, []), support: supportOf(n) } })),
     ...g.edges.filter((e) => ids.has(e.source) && ids.has(e.target)).map((e) => ({
-      data: { id: "edge:" + e.id, source: "node:" + e.source, target: "node:" + e.target, label: shortLabel(e.label), full: caption(e, []), support: supportOf(e) },
+      data: { id: "edge:" + e.id, source: "node:" + e.source, target: "node:" + e.target, label: shortLabel(e.label), idText: e.id, full: caption(e, []), support: supportOf(e) },
     })),
   ];
+
   const tip = document.createElement("div");
   tip.className = "gtip"; tip.hidden = true;
   $("graph").appendChild(tip);
@@ -1620,11 +1632,12 @@ function drawGraph(g) {
               nodeRepulsion: () => 250000, idealEdgeLength: () => 80, nodeOverlap: 40 },
     style: [
       { selector: "node", style: {
-        "label": "data(label)", "text-wrap": "wrap", "text-max-width": 180, "font-size": 13,
+        "label": (ele) => (state.idsOnly ? ele.data("idText") : ele.data("label")), "text-wrap": "wrap", "text-max-width": 180, "font-size": 13,
         "text-valign": "bottom", "text-margin-y": 5, "color": v("--ink"),
         "background-color": v("--accent"), "width": 16, "height": 16, "opacity": "mapData(support, 0, 1, 0.3, 1)" } },
+      { selector: ".dim", style: { "opacity": 0.12 } },
       { selector: "edge", style: {
-        "label": "data(label)", "text-wrap": "wrap", "font-size": 11, "color": v("--soft"),
+        "label": (ele) => (state.idsOnly ? ele.data("idText") : ele.data("label")), "text-wrap": "wrap", "font-size": 11, "color": v("--soft"),
         "text-background-color": v("--card"), "text-background-opacity": 1, "text-background-padding": 2,
         "width": 1.5, "line-color": v("--edge"), "target-arrow-color": v("--edge"),
         "target-arrow-shape": "triangle", "curve-style": "bezier", "opacity": "mapData(support, 0, 1, 0.3, 1)" } },
@@ -1633,8 +1646,19 @@ function drawGraph(g) {
   cy.on("tap", (e) => {
     const t = e.target;
     state.sel = t === cy ? null : { kind: t.isNode() ? "node" : "edge", id: t.id().slice(5) };
+    focusOn();
     renderAll();
   });
+  // focus: with a node or edge selected, everything but it and its neighbours is dimmed (no redraw)
+  const focusOn = () => {
+    cy.elements().removeClass("dim");
+    if (!state.focus || !state.sel) return;
+    const el = state.sel.kind === "node" ? cy.getElementById("node:" + state.sel.id) : cy.getElementById("edge:" + state.sel.id);
+    if (!el.length) return;
+    const near = el.isNode() ? el.closedNeighborhood() : el.union(el.connectedNodes());
+    cy.elements().not(near).addClass("dim");
+  };
+  focusOn();
   // a small, see-through note above the item under the pointer: the full label
   cy.on("mouseover", "node, edge", (e) => {
     tip.textContent = e.target.data("full");
@@ -1870,7 +1894,7 @@ function stableHTML(file) {
   const bar = `<div class="tabbar"><div class="tabs"></div><div class="controls">${graphControls(true)}</div></div>`;
   if (state.show === "json") return bar + one(pane("Graph", `${d.runs} runs`, pre(rows(d[state.view]))));
   if (state.show === "panes") return bar + graphPanes(g);
-  return bar + one(pane("Graph", `${d.runs} runs`, `<div id="graph" data-for="stable|${esc(file)}|${esc(got.key)}"></div>`));
+  return bar + one(pane("Graph", `${d.runs} runs`, `<div id="graph" data-for="stable|${esc(file)}|${esc(got.key)}" data-ids="${state.idsOnly}" data-focus="${state.focus}"></div>`));
 }
 function postSets() {
   const got = state.setFile && state.stable[state.setFile];
