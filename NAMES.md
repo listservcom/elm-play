@@ -11,7 +11,8 @@ in code yet. When a word changes, change it here first.
 | shrink | step 2 (later): page images become smaller images |
 | transcribe | step 3 (later): images become text, by asking a model |
 | extract | step 4: text becomes a graph, by asking a model |
-| run | one pass of steps over one sample (saved to disk in stage 1) |
+| run | one pass of the steps over one sample, saved as a folder in `work/runs/` |
+| summary | a run at a glance: settings, counts, problems, error (`summary.json`) |
 | settings | what you choose for a run: model, reasoning, base, add-ons |
 | model | the AI model we ask, like gpt-6-luna or claude-sonnet-5-5 |
 | reasoning | how hard the model thinks first: none, low, medium, high |
@@ -25,4 +26,5 @@ in code yet. When a word changes, change it here first.
 | compact / full | two views of a graph: short keys (s, t) or clear names (source, target) |
 | extras | keys the model added that our graph doesn't have yet |
 | problem | something in a graph that looks wrong, like an edge to a missing node |
+| work | the folder for everything runs make; git ignores it; delete it to start fresh |
 | note | what we tried and saw at a stage, in `notes/` |
