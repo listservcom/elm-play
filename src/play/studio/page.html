@@ -9,6 +9,7 @@
   :root {
     --paper: #f7f5f0; --card: #ffffff; --ink: #24221f; --soft: #77716a; --line: #e4dfd6;
     --accent: #2f6f62; --accent-soft: #e3efeb; --red: #c2413a; --red-soft: #fbeceb;
+    --orange: #d9822b; --green: #3f9a5a;
     --side: #fbfaf7; --hover: #f1eee7; --warn: #9a6a2c; --edge: #b8b2a8; --on-ink: #ffffff;
     --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
     --in: 24px;
@@ -17,6 +18,7 @@
   :root[data-theme="dark"] {
     --paper: #1b1a18; --card: #22201d; --ink: #ece8e1; --soft: #9a948b; --line: #35322d;
     --accent: #6fb3a3; --accent-soft: #23352f; --red: #e57068; --red-soft: #3a2422;
+    --orange: #e8973f; --green: #5fb878;
     --side: #1f1e1b; --hover: #2a2824; --warn: #d6a564; --edge: #5c5750; --on-ink: #1b1a18;
     color-scheme: dark;
   }
@@ -110,7 +112,7 @@
   aside.collapsed { width: 64px; }
   aside.collapsed .bar { flex-direction: column; justify-content: center; gap: 12px; padding: 12px 0; }
   aside.collapsed .bar { justify-content: center; padding: 0; }
-  aside.collapsed .bar h1, aside.collapsed .bar #add, aside.collapsed .bar #mode, aside.collapsed .bar #appmode,
+  aside.collapsed .bar #add, aside.collapsed .bar #mode, aside.collapsed .bar #appmode,
   aside.collapsed .filterrow, aside.collapsed #runs { display: none; }
 
   /* the main area */
@@ -172,7 +174,9 @@
   .rd.ok { background: var(--accent); }
   .rd.bad { background: var(--red); }
   .rd.q { border: 1.5px solid var(--edge); }
-  .rd.run { border: 1.5px solid var(--accent); border-top-color: transparent; animation: spin .8s linear infinite; }
+  .rd.live { background: var(--orange); animation: pulse 1.6s ease-in-out infinite; }
+  .rd.done { background: var(--green); }
+  @keyframes pulse { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
   .snum { color: var(--soft); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .srow { cursor: pointer; }
   .srow.sel { background: var(--accent-soft); }
@@ -397,11 +401,12 @@
 <body>
 <aside id="rail">
   <div class="bar">
-    <h1>studio</h1>
+    <span class="ends">
+      <button class="ibtn" id="panel" data-icon="panel"></button>
+    </span>
     <span class="ends">
       <button class="ibtn" id="appmode"></button>
       <button class="ibtn" id="add" data-icon="plus"></button>
-      <button class="ibtn" id="panel" data-icon="panel"></button>
     </span>
   </div>
   <div class="filterrow"><input id="filter" placeholder="filter" autocomplete="off"><button class="ibtn" id="mode"></button></div>
@@ -1764,7 +1769,7 @@ function setsHead() {
 }
 
 function dotFor(r) {
-  return `<span class="rd ${r.running ? "run" : r.error ? "bad" : "ok"}"></span>`;
+  return `<span class="rd ${r.running ? "live" : r.error ? "bad" : "done"}"></span>`;
 }
 function fileRow(file) {
   const e = entryFor(file), runs = e ? e.runs : [];
