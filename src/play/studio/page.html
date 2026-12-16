@@ -203,9 +203,11 @@
   .eid { border: 0; background: none; padding: 0; font: inherit; cursor: pointer; }
   .item.sel { background: var(--hover); }
   /* the header: details on the left, step cards on the right; a fixed height */
-  .hsplit { display: grid; grid-template-columns: 1fr 1fr; height: 260px; border-bottom: 1px solid var(--line); }
-  .hleft { min-width: 0; overflow-y: auto; border-right: 1px solid var(--line); padding: 10px var(--in); }
-  .hright { min-width: 0; overflow-y: auto; }
+  .hsplit { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--line); }
+  /* the row is as tall as the step cards; the details scroll inside it */
+  .hleft { min-width: 0; position: relative; border-right: 1px solid var(--line); }
+  .hscroll { position: absolute; inset: 0; overflow-y: auto; padding: 10px var(--in); }
+  .hright { min-width: 0; }
   .dtl { font: 12px/1.25 var(--mono); }
   .dtl .dh { color: var(--soft); margin-bottom: 4px; }
   .dtl .dl { white-space: pre-wrap; word-break: break-word; }
@@ -882,7 +884,7 @@ function card(p, s, failedAt, compact) {
 function cardsHTML() {
   const s = state.info.summary;
   const failedAt = s.error ? s.error.split(":")[0] : null;
-  return `<div class="hsplit"><div class="hleft" data-scroll="detail">${detailHTML()}</div>
+  return `<div class="hsplit"><div class="hleft"><div class="hscroll" data-scroll="detail">${detailHTML()}</div></div>
     <div class="hright" data-scroll="cards"><div class="prep">${STEPS.slice(0, 3).map((p) => card(p, s, failedAt, true)).join("")}</div>
     <div class="full-row">${card(STEPS[3], s, failedAt, false)}</div></div></div>`;
 }
