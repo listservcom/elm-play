@@ -253,7 +253,7 @@ async function openRun(name) {
 function stepRan(key) { return key in state.info.steps; }
 
 function settingChips(s) {
-  const st = s.settings, ran = s.steps, chips = [];
+  const st = s.settings, ran = s.steps || [], chips = [];
   const prompt = (x) => esc(x.base) + x.addons.map((a) => ` + ${esc(a)}`).join("");
   if (ran.includes("shrink")) chips.push(`<span class="chip"><span class="what">shrink</span> <b>${st.shrink.longest_side}px</b> · quality ${st.shrink.quality}</span>`);
   if (ran.includes("transcribe")) chips.push(`<span class="chip"><span class="what">transcribe</span> <b>${esc(st.transcribe.model)}</b> · ${st.transcribe.reasoning} · ${prompt(st.transcribe)}</span>`);

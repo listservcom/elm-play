@@ -1,3 +1,5 @@
+import json
+
 from play import runs
 from play.settings import Settings
 from play.studio.server import run_info
@@ -33,3 +35,19 @@ def test_run_info_after_a_failed_call(tmp_path):
     info = run_info(folder)
     assert info["steps"]["extract"]["graph"] is None
     assert info["steps"]["extract"]["call"]["error"] == "no key"
+
+
+def test_a_run_saved_before_steps_existed_still_shows(tmp_path):
+    folder = tmp_path / "runs" / "2026-01-01-0000-old"
+    folder.mkdir(parents=True)
+    old = {
+        "run": "2026-01-01-0000-old",
+        "sample": "old.txt",
+        "started": "2026-01-01T00:00:00",
+        "settings": Settings().model_dump(),
+        "nodes": 1,
+        "edges": 0,
+    }
+    (folder / "summary.json").write_text(json.dumps(old))
+    info = run_info(folder)
+    assert info["summary"]["steps"] == [] and info["summary"]["pages"] == 0

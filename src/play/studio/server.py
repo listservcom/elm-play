@@ -31,7 +31,10 @@ def pages_in(folder: Path) -> list[str]:
 
 def run_info(folder: Path) -> dict:
     """Everything the page shows for one run. Files (pages, the original) are fetched by name."""
-    summary = json.loads((folder / "summary.json").read_text())
+    # validated, so runs saved before a field existed get its default (steps, pages, ...)
+    summary = runs.Summary.model_validate_json((folder / "summary.json").read_text()).model_dump(
+        mode="json"
+    )
     f = {step: folder / name for step, name in runs.FOLDERS.items()}
     info: dict = {"summary": summary, "steps": {}}
     if f["read"].exists():
