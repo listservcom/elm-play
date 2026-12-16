@@ -204,6 +204,9 @@
   /* the settings view for a step */
   .editor { flex: 1; overflow: auto; padding: 18px var(--in) 40px; display: flex; flex-direction: column; gap: 16px; }
   .pwrap { display: flex; flex-direction: column; gap: 6px; }
+  .pwrap.detail { flex: 1; min-height: 0; overflow: auto; gap: 6px; padding: 0 var(--in) 30px; }
+  .pwrap.detail .ptabs { top: 0; }
+  .plab { font-weight: 600; color: var(--ink); }
   .ptabs { position: sticky; top: -18px; z-index: 3; margin: 0 calc(-1 * var(--in)); padding: 0 var(--in);
            min-height: 42px; display: flex; align-items: center; justify-content: space-between;
            background: var(--card); border-bottom: 1px solid var(--line); }
@@ -843,12 +846,13 @@ function composedText(step) {
     .map((s) => s.trim()).join("\n\n") + "\n";
 }
 
-function promptPanel(step) {
+function promptPanel(step, detail = false) {
   const part = state.promptPart;
   const dirty = part !== "full" && partDirty(step, part);
+  const label = detail ? `<span class="plab">prompt</span>` : "";
   const tabs = [["base", "base"], ["addons", "add"], ["full", "full"]]
-    .map(([v, label]) => `<button class="tab ${part === v ? "on" : ""}" data-part="${v}">${label}</button>`).join("");
-  const bar = `<div class="ptabs"><div class="tabs">${tabs}</div><div class="controls">
+    .map(([v, name]) => `<button class="tab ${part === v ? "on" : ""}" data-part="${v}">${name}</button>`).join("");
+  const bar = `<div class="ptabs"><div class="tabs">${label}${tabs}</div><div class="controls">
       <button class="pico ${dirty ? "" : "off"}" data-revert>${icon("rotate-ccw")}</button>
       <button class="pico ${dirty ? "" : "off"}" data-save>${icon("save")}</button></div></div>`;
   let text;
@@ -861,7 +865,7 @@ function promptPanel(step) {
     text = state.settings[step].addons.map((n) => `<div class="plabel">${esc(n)}</div>
       <div class="ptext" contenteditable="true" spellcheck="false" data-edit="${esc(draftKey(step, "addons", n))}">${esc(shownText(step, "addons", n))}</div>`).join("");
   }
-  return `<div class="pwrap">${bar}${text}</div>`;
+  return `<div class="pwrap ${detail ? "detail" : ""}">${bar}${text}</div>`;
 }
 
 // the pane is replaced only when its html changes, so the PDF is loaded once
@@ -944,7 +948,7 @@ function stepHTML() {
   const c = d.call || {};
   let notes = "", body;
   if (tab === "prompt") {
-    body = one(pane("Prompt", "", pre(d.prompt)));
+    body = promptPanel(step, true);
   } else if (tab === "call") {
     const sentImages = c.images && c.images.length ? images("compress", c.images) : "";
     body = split(`${step}:call`,
@@ -1083,7 +1087,7 @@ $("main").addEventListener("change", (e) => {
 });
 
 async function savePart() {
-  const step = state.editing, part = state.promptPart;
+  const step = state.editing || state.step, part = state.promptPart;
   for (const name of promptKeys(step, part)) {
     if (!isDirty(step, part, name)) continue;
     const res = await fetch(`/api/prompts/${step}/${part}/${encodeURIComponent(name)}`, {
@@ -1095,13 +1099,15 @@ async function savePart() {
   for (const name of promptKeys(step, part)) delete state.drafts[draftKey(step, part, name)];
   saveDrafts();
   await loadPromptTexts();
+  $("pane")._html = null;
   renderAll();
 }
 
 function revertPart() {
-  const step = state.editing, part = state.promptPart;
+  const step = state.editing || state.step, part = state.promptPart;
   for (const name of promptKeys(step, part)) delete state.drafts[draftKey(step, part, name)];
   saveDrafts();
+  $("pane")._html = null; // typed text is not in the cache, so redraw the pane
   renderAll();
 }
 
