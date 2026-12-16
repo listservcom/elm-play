@@ -81,8 +81,11 @@
   .viewer[hidden] { display: none; }
   .vframe { width: min(88vw, 1100px); height: min(88vh, 920px); background: var(--card);
             border: 1px solid var(--line); overflow: auto; }
-  .vframe img { display: block; width: 100%; height: auto; }
-  .vframe iframe { display: block; width: calc(100% + 24px); height: 100%; border: 0; }
+  .vframe img { display: block; width: 100%; max-width: 760px; height: auto; margin: 0 auto; }
+  /* pages: as wide as the column allows, up to 760px; height follows the page's proportions */
+  .pdfpages { max-width: 760px; margin: 0 auto; padding: 14px var(--in) 30px; box-sizing: border-box;
+              display: flex; flex-direction: column; gap: 14px; }
+  .pdfpages canvas { display: block; width: 100%; height: auto; border: 1px solid var(--line); background: #fff; }
   .vframe pre { margin: 0; padding: 16px; font: 13px/1.6 var(--mono); white-space: pre-wrap; }
   .file-play .ic { width: 16px; height: 16px; }
   .swipe .face { position: relative; background: var(--side); transition: transform .18s ease; touch-action: pan-y; }
@@ -202,13 +205,12 @@
   .ref.on { color: var(--ink); font-weight: 700; }
   .imgs { overflow: auto; flex: 1; padding: 14px var(--in) 30px; display: flex; flex-direction: column; gap: 18px; }
   .pbody pre + .imgs { flex: none; padding-top: 0; }
-  figure { margin: 0; }
-  figure img { display: block; max-width: 100%; max-height: 70vh; border: 1px solid var(--line); background: var(--side); }
+  figure { margin: 0 auto; width: 100%; max-width: 760px; }
+  figure img { display: block; width: 100%; max-width: 760px; height: auto; border: 1px solid var(--line); background: var(--side); }
   figcaption { margin-top: 5px; font-size: 12px; color: var(--soft); }
 
   /* the original PDF: a plain sheet, no viewer controls, no scroll bar */
-  .paper { flex: 1; min-width: 0; min-height: 0; position: relative; overflow: hidden; background: var(--card); }
-  .paper iframe { position: absolute; top: 0; left: 0; width: calc(100% + 24px); height: 100%; border: 0; }
+  .paper { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; background: var(--card); }
 
   /* the settings view for a step */
   .editor { flex: 1; overflow: auto; padding: 18px var(--in) 40px; display: flex; flex-direction: column; gap: 16px; }
@@ -562,7 +564,8 @@ async function openViewer(name) {
   frame.innerHTML = "";
   frame.className = "vframe";
   if (ext === ".pdf") {
-    frame.innerHTML = `<iframe src="${url}#toolbar=0&navpanes=0&view=FitH" scrolling="no"></iframe>`;
+    frame.innerHTML = `<div data-pdf="${esc(url)}"></div>`;
+    drawPdfs();
   } else if (TEXT_TYPES.includes(ext)) {
     const pre = document.createElement("pre");
     pre.textContent = await (await fetch(url)).text();
@@ -573,6 +576,48 @@ async function openViewer(name) {
   $("viewer").hidden = false;
 }
 function closeViewer() { $("viewer").hidden = true; $("vframe").innerHTML = ""; }
+// clicking the open file closes the viewer too (not while selecting text)
+$("vframe").addEventListener("click", () => { if (!window.getSelection().toString()) closeViewer(); });
+
+// pdf pages are drawn with pdf.js, one under another, so each page keeps its own proportions
+const PDFJS_URL = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
+let pdfjsReady = null;
+function pdfjs() {
+  if (!pdfjsReady) pdfjsReady = new Promise((ok, fail) => {
+    const s = document.createElement("script");
+    s.src = PDFJS_URL + "pdf.min.js";
+    s.onload = () => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_URL + "pdf.worker.min.js"; ok(window.pdfjsLib); };
+    s.onerror = () => fail(new Error("the PDF library didn't load (no internet?)"));
+    document.head.appendChild(s);
+  });
+  return pdfjsReady;
+}
+async function drawPdf(el) {
+  el.dataset.drawn = "yes";
+  try {
+    const lib = await pdfjs();
+    const doc = await lib.getDocument(el.dataset.pdf).promise;
+    const sheet = document.createElement("div");
+    sheet.className = "pdfpages";
+    el.appendChild(sheet);
+    const css = Math.min(760, el.clientWidth || 760);
+    for (let n = 1; n <= doc.numPages; n++) {
+      const page = await doc.getPage(n);
+      const size = page.getViewport({ scale: 1 });
+      const view = page.getViewport({ scale: (css / size.width) * (window.devicePixelRatio || 1) });
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.floor(view.width);
+      canvas.height = Math.floor(view.height);
+      sheet.appendChild(canvas);
+      await page.render({ canvasContext: canvas.getContext("2d"), viewport: view }).promise;
+    }
+  } catch (err) {
+    el.innerHTML = `<div class="nothing">${esc(String(err.message || err))}</div>`;
+  }
+}
+function drawPdfs() {
+  document.querySelectorAll("[data-pdf]:not([data-drawn])").forEach(drawPdf);
+}
 $("viewer").addEventListener("click", (e) => { if (e.target === $("viewer")) closeViewer(); });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("viewer").hidden) closeViewer(); });
 
@@ -992,7 +1037,7 @@ function stepHTML() {
     const out = d.text != null ? pre(d.text) : d.pages && d.pages.length ? images("read", d.pages) : pre("(nothing)");
     const outTitle = d.text != null ? "Text" : "Pages";
     if (d.original && name.endsWith(".pdf")) {
-      const paper = `<div class="col"><div class="paper"><iframe src="${file("read", name)}#toolbar=0&navpanes=0&view=FitH" scrolling="no"></iframe></div></div>`;
+      const paper = `<div class="col"><div class="paper" data-pdf="${esc(file("read", name))}"></div></div>`;
       return tabbar(step) + split("read:original", paper, pane(outTitle, "", out));
     }
     const original = !d.original ? pre("(not saved)")
@@ -1055,14 +1100,17 @@ function graphPanes(g) {
   const pick = state.pick;
   const ref = (id) => `<button class="ref${pick ? (id === pick ? " on" : " dim") : ""}" data-pick="${esc(id)}">${esc(id)}</button>`;
   const nodes = g.nodes.map((n) => `<div class="item"><div class="eline">${ref(n.id)}</div>${fields(n, ["id"])}</div>`).join("");
-  const edges = g.edges.map((e) => `<div class="item"><div class="eline"><span class="eid">${esc(e.id)}</span>${ref(e.source)}<span class="arrow">→</span>${ref(e.target)}</div>${fields(e, ["id", "source", "target"])}</div>`).join("");
+  // with a node picked, only the edges that touch it
+  const shown = pick ? g.edges.filter((e) => e.source === pick || e.target === pick) : g.edges;
+  const edges = shown.map((e) => `<div class="item"><div class="eline"><span class="eid">${esc(e.id)}</span>${ref(e.source)}<span class="arrow">→</span>${ref(e.target)}</div>${fields(e, ["id", "source", "target"])}</div>`).join("");
   return split("extract:panes",
     pane("Nodes", String(g.nodes.length), `<div class="list">${nodes || `<div class="nothing">No nodes.</div>`}</div>`),
-    pane("Edges", String(g.edges.length), `<div class="list">${edges || `<div class="nothing">No edges.</div>`}</div>`));
+    pane("Edges", pick ? `${shown.length} of ${g.edges.length}` : String(g.edges.length), `<div class="list">${edges || `<div class="nothing">${pick ? "No edges for this node." : "No edges."}</div>`}</div>`));
 }
 
 // after the pane changes: the drawing, when that is what is shown
 function postPane() {
+  drawPdfs();
   const d = state.info && state.info.steps.extract;
   if (!state.editing && state.main === "run" && state.step === "extract" && state.tabs.extract === "graph"
       && state.show === "drawn" && d && d.graph) drawGraph(d.graph.full);
