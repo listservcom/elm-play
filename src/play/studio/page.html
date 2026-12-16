@@ -191,6 +191,15 @@
   .col pre { margin: 0; padding: 14px var(--in) 30px; font: 12.5px/1.55 var(--mono); white-space: pre-wrap;
              overflow: auto; flex: 1; }
   #graph { flex: 1; min-height: 0; }
+  .tabbar .slot.on { color: var(--ink); background: var(--hover); }
+  .list { flex: 1; min-height: 0; overflow-y: auto; }
+  .item { padding: 12px var(--in); border-bottom: 1px solid var(--line); font-size: 13px; line-height: 1.5; }
+  .item .fld { color: var(--soft); font-size: 12px; white-space: pre-wrap; word-break: break-word; }
+  .eline { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+  .eid, .arrow { color: var(--soft); font-variant-numeric: tabular-nums; }
+  .ref { border: 0; background: none; padding: 0; font: inherit; color: var(--ink); cursor: pointer; }
+  .ref.dim { color: var(--soft); }
+  .ref.on { color: var(--ink); font-weight: 700; }
   .imgs { overflow: auto; flex: 1; padding: 14px var(--in) 30px; display: flex; flex-direction: column; gap: 18px; }
   .pbody pre + .imgs { flex: none; padding-top: 0; }
   figure { margin: 0; }
@@ -315,6 +324,7 @@ const ICONS = {
   gear: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
   braces: '<path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1"/><path d="M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1"/>',
   type: '<path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/>',
+  columns: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M12 3v18"/>',
   network: '<rect x="16" y="16" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="9" y="2" width="6" height="6" rx="1"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"/><path d="M12 12V8"/>',
   minimize: '<path d="M4 14h6v6"/><path d="M20 10h-6V4"/><path d="m14 10 7-7"/><path d="m3 21 7-7"/>',
   maximize: '<path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/>',
@@ -897,8 +907,10 @@ function tabbar(step) {
   const tabs = TABS[step] || [];
   const graphOn = step === "extract" && tab === "graph" && d && d.graph;
   const tabsHtml = tabs.map((t) => `<button class="tab ${tab === t ? "on" : ""}" data-tab="${t}">${t}</button>`).join("");
-  const a = graphOn ? `<button class="slot" data-toggleshow>${icon(state.show === "json" ? "braces" : "network")}</button>` : `<span class="slot ghost"></span>`;
-  const b = graphOn && state.show === "json" ? `<button class="slot" data-toggleview>${icon(state.view === "compact" ? "minimize" : "maximize")}</button>` : `<span class="slot ghost"></span>`;
+  const ghost = `<span class="slot ghost"></span>`;
+  const modes = [["json", "braces"], ["drawn", "network"], ["panes", "columns"]];
+  const a = graphOn ? modes.map(([m, ic]) => `<button class="slot ${state.show === m ? "on" : ""}" data-show="${m}">${icon(ic)}</button>`).join("") : ghost.repeat(3);
+  const b = graphOn && state.show === "json" ? `<button class="slot" data-toggleview>${icon(state.view === "compact" ? "minimize" : "maximize")}</button>` : ghost;
   return `<div class="tabbar"><div class="tabs">${tabsHtml}</div><div class="controls">${a}${b}</div></div>`;
 }
 
@@ -991,11 +1003,27 @@ function stepHTML() {
     notes = lines.length ? `<div class="notes">${lines.join("")}</div>` : "";
     body = !d.graph ? one(`<div class="nothing">No graph: the extract step did not finish. The call tab shows what came back.</div>`)
       : state.show === "json" ? one(pane("Graph", "", pre(rows(d.graph[state.view]))))
+      : state.show === "panes" ? graphPanes(d.graph.full)
       : one(pane("Graph", "", `<div id="graph" data-for="${esc(state.run)}"></div>`));
   } else {
     body = one(`<div class="nothing">Nothing to show here.</div>`);
   }
   return tabbar(step) + notes + body;
+}
+
+// the panes view: nodes and edges side by side. Clicking an id marks it in both panes (click again to clear)
+function fields(thing, skip) {
+  return Object.entries(thing).filter(([k]) => !skip.includes(k))
+    .map(([k, v]) => `<div class="fld">${k === "label" ? "" : `<span class="what">${esc(k)}:</span> `}${esc(typeof v === "string" ? v : JSON.stringify(v))}</div>`).join("");
+}
+function graphPanes(g) {
+  const pick = state.pick;
+  const ref = (id) => `<button class="ref${pick ? (id === pick ? " on" : " dim") : ""}" data-pick="${esc(id)}">${esc(id)}</button>`;
+  const nodes = g.nodes.map((n) => `<div class="item"><div class="eline">${ref(n.id)}</div>${fields(n, ["id"])}</div>`).join("");
+  const edges = g.edges.map((e) => `<div class="item"><div class="eline"><span class="eid">${esc(e.id)}</span>${ref(e.source)}<span class="arrow">→</span>${ref(e.target)}</div>${fields(e, ["id", "source", "target"])}</div>`).join("");
+  return split("extract:panes",
+    pane("Nodes", String(g.nodes.length), `<div class="list">${nodes || `<div class="nothing">No nodes.</div>`}</div>`),
+    pane("Edges", String(g.edges.length), `<div class="list">${edges || `<div class="nothing">No edges.</div>`}</div>`));
 }
 
 // after the pane changes: the drawing, when that is what is shown
@@ -1074,7 +1102,8 @@ $("main").addEventListener("click", (e) => {
   if ((el = hit("[data-tab]"))) {
     state.tabs[state.step] = el.dataset.tab; remember("tab-" + state.step, el.dataset.tab); return renderAll();
   }
-  if ((el = hit("[data-toggleshow]"))) { keep("show", state.show === "json" ? "drawn" : "json"); return renderAll(); }
+  if ((el = hit("[data-show]"))) { keep("show", el.dataset.show); return renderAll(); }
+  if ((el = hit("[data-pick]"))) { state.pick = state.pick === el.dataset.pick ? null : el.dataset.pick; return renderAll(); }
   if ((el = hit("[data-toggleview]"))) { keep("view", state.view === "compact" ? "full" : "compact"); return renderAll(); }
   if ((el = hit("[data-json]"))) {
     const key = "json:" + el.dataset.json;
