@@ -1826,14 +1826,20 @@ function drawGraph(g) {
     const node = e.target;
     menuEl = document.createElement("div");
     menuEl.className = "gmenu";
-    menuEl.innerHTML = `<button data-show-neighbours>Show neighbours</button>`;
+    menuEl.innerHTML = `<button data-show-neighbours>Show neighbours</button>` + (state.focus ? `<button data-unfocus>Unfocus</button>` : "");
     menuEl.style.left = e.renderedPosition.x + 8 + "px";
     menuEl.style.top = e.renderedPosition.y + 8 + "px";
     // the drawing must not see presses on the menu (its tap would close the menu before the click lands)
     ["pointerdown", "mousedown", "mouseup", "touchstart", "touchend"].forEach((k) => menuEl.addEventListener(k, (ev) => ev.stopPropagation()));
     menuEl.addEventListener("click", (ev) => {
       ev.stopPropagation();
+      const unfocus = ev.target.closest("[data-unfocus]");
       closeMenu();
+      if (unfocus) { // back to the normal view: nothing faded, nothing moved
+        remember("focus", "no"); state.focus = false; state.focusAnchor = null;
+        focusOn(); focusButtonInPlace(); renderAll();
+        return;
+      }
       // the node turns orange and the others fade; the drawing itself is not redrawn
       if (!state.focus) { remember("focus", "yes"); state.focus = true; }
       state.focusAnchor = { kind: "node", id: node.id().slice(5) };
@@ -1874,17 +1880,22 @@ function drawGraph(g) {
     anchor.node.position({ x: anchor.pos.x + dx, y: anchor.pos.y + dy });
     anchor.others.forEach(([m, p]) => m.position({ x: p.x + dx, y: p.y + dy }));
   });
-  cy.on("mouseup", () => { if (anchor) { anchor = null; saveLayout(cy); } });
+  cy.on("mouseup", () => { pressing = false; if (anchor) { anchor = null; saveLayout(cy); } });
   cy.on("dragfree", "node", () => saveLayout(cy));
   cy.on("zoom pan", () => saveLayout(cy));
 
   // a small, see-through note above the item under the pointer. It waits a moment before it shows.
-  let tipTimer = null;
+  // tooltips are for hovering only: while the pointer is pressed (click or drag) none shows
+  let tipTimer = null, pressing = false;
+  cy.on("tapstart", () => { pressing = true; clearTimeout(tipTimer); tip.hidden = true; });
+  cy.on("tapend", () => { pressing = false; });
   cy.on("mouseover", "node, edge", (e) => {
+    if (pressing) return;
     const p = e.renderedPosition;
     const text = e.target.data("full");
     clearTimeout(tipTimer);
     tipTimer = setTimeout(() => {
+      if (pressing) return;
       tip.textContent = text;
       tip.style.left = p.x + "px"; tip.style.top = (p.y - 12) + "px";
       tip.hidden = false;
