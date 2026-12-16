@@ -236,9 +236,10 @@
   .slider { display: flex; align-items: center; gap: 12px; }
   .range { accent-color: var(--accent); width: 280px; margin: 0; }
   .pct { font-variant-numeric: tabular-nums; min-width: 40px; color: var(--ink); }
-  .go { display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border: 0; border-radius: 8px;
-        background: var(--accent); color: var(--on-ink); font-weight: 600; }
-  .go .ic { width: 16px; height: 16px; }
+  .etitle .play { margin-left: auto; border: 0; background: none; color: var(--soft); padding: 4px; border-radius: 6px;
+                  display: flex; }
+  .etitle .play:hover { color: var(--ink); background: var(--hover); }
+  .etitle .play:disabled { opacity: .35; cursor: default; background: none; color: var(--soft); }
 
   /* the archived runs */
   .archlist { overflow-y: auto; flex: 1; padding-bottom: 80px; }
@@ -1032,9 +1033,9 @@ function editorHTML(step) {
     }
   }
   return `<div class="editor">
-      <div class="etitle"><span>${esc(title)}</span>${stabs}</div>
+      <div class="etitle"><span>${esc(title)}</span>${stabs}
+        <button class="play" data-run-here="${step}" ${canRun ? "" : "disabled"}>${icon("play")}</button></div>
       ${body}
-      <div><button class="go" data-run-here="${step}" ${canRun ? "" : "disabled"}>${icon("play")} Run from here</button></div>
     </div>`;
 }
 
