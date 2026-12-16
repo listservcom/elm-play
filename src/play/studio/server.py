@@ -123,6 +123,14 @@ def sample_names() -> list[str]:
     return sorted(found)
 
 
+SAMPLE_TYPES = {
+    ".txt": "text/plain; charset=utf-8",
+    ".md": "text/plain; charset=utf-8",
+    ".webp": "image/webp",
+    ".pdf": "application/pdf",
+}
+
+
 def find_sample(name: str) -> Path:
     base = Path(name).name  # a sample is named, never reached through folders
     for folder in (SAMPLES, EXAMPLES):
@@ -210,6 +218,16 @@ class Handler(BaseHTTPRequestHandler):
         kind = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
         self.send(200, path.read_bytes(), kind)
 
+    def send_sample(self) -> None:
+        """/samples/<name>: an original sample, for the viewer. Only samples and examples are served."""
+        path = find_sample(unquote(self.path.removeprefix("/samples/")))
+        kind = (
+            SAMPLE_TYPES.get(path.suffix.lower())
+            or mimetypes.guess_type(path.name)[0]
+            or "application/octet-stream"
+        )
+        self.send(200, path.read_bytes(), kind)
+
     def do_GET(self) -> None:
         try:
             if self.path == "/":
@@ -226,6 +244,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json([s.model_dump(mode="json") for s in runs.archived_runs()])
             elif self.path.startswith("/files/"):
                 self.send_file()
+            elif self.path.startswith("/samples/"):
+                self.send_sample()
             elif self.path.startswith("/api/runs/"):
                 self.send_json(run_info(runs.find(self.run_name())))
             else:
