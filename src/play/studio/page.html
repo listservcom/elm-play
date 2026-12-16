@@ -276,6 +276,9 @@
           max-width: 260px; padding: 1px 6px; border-radius: 4px; background: var(--tipbg); color: var(--soft);
           font: 11px/1.4 var(--mono); white-space: pre-wrap; word-break: break-word; }
   .gtip[hidden] { display: none; }
+  .gmenu { position: absolute; z-index: 3; padding: 3px; border-radius: 6px; background: var(--card); box-shadow: 0 2px 10px rgba(0,0,0,.12); }
+  .gmenu button { display: block; border: 0; background: transparent; color: var(--ink); font: 12px var(--mono); padding: 4px 8px; border-radius: 4px; cursor: pointer; }
+  .gmenu button:hover { background: var(--tile-hover); }
   .tabbar .slot.on { color: var(--ink); background: var(--tile-press); }
   .list { flex: 1; min-height: 0; overflow-y: auto; }
   .item { padding: 12px var(--in); border-bottom: 1px solid var(--line); font-size: 13px; line-height: 1.5; }
@@ -1676,6 +1679,18 @@ function untangle(cy) {
   }
 }
 
+// move the highlighted neighbours of the anchor into a ring around the target node
+function gatherNeighbours(cy, anchor, target) {
+  const movers = anchor.closedNeighborhood("node").toArray().filter((n) => n.id() !== anchor.id() && n.id() !== target.id());
+  if (!movers.length) return;
+  const c = target.position(), r = 30 + movers.length * 7;
+  movers.forEach((m, i) => {
+    const a = (2 * Math.PI * i) / movers.length - Math.PI / 2;
+    m.position({ x: c.x + r * Math.cos(a), y: c.y + r * Math.sin(a) });
+  });
+  saveLayout(cy);
+}
+
 // the item in the header pane: a single tap selects it (orange), a double tap zooms to it and its neighbours
 function drawGraph(g) {
   if (!window.cytoscape) { $("graph").innerHTML = `<div class="nothing">The drawing library didn't load (no internet?). Switch to json to see the graph.</div>`; return; }
@@ -1704,14 +1719,16 @@ function drawGraph(g) {
       { selector: "node", style: {
         "label": labelOf, "text-wrap": "wrap", "text-max-width": 180, "font-size": 13,
         "text-valign": "bottom", "text-margin-y": 5, "color": v("--ink"),
-        "background-color": v("--accent"), "width": 16, "height": 16, "opacity": "mapData(support, 0, 1, 0.3, 1)" } },
+        "background-color": v("--accent"), "width": 16, "height": 16, "opacity": "mapData(support, 0, 1, 0.3, 1)",
+        "overlay-opacity": 0, "active-bg-opacity": 0 } },
       { selector: ".dim", style: { "opacity": 0.12 } },
       { selector: ".picked", style: { "background-color": v("--orange"), "line-color": v("--orange"), "target-arrow-color": v("--orange") } },
       { selector: "edge", style: {
         "label": labelOf, "text-wrap": "wrap", "font-size": 11, "color": v("--soft"),
         "text-background-color": v("--card"), "text-background-opacity": 1, "text-background-padding": 2,
         "width": 1.5, "line-color": v("--edge"), "target-arrow-color": v("--edge"),
-        "target-arrow-shape": "triangle", "curve-style": "bezier", "opacity": "mapData(support, 0, 1, 0.3, 1)" } },
+        "target-arrow-shape": "triangle", "curve-style": "bezier", "opacity": "mapData(support, 0, 1, 0.3, 1)",
+        "overlay-opacity": 0, "active-bg-opacity": 0 } },
     ],
   });
   $("graph")._cy = cy; // for the browser checks: the drawing's instance
@@ -1741,11 +1758,48 @@ function drawGraph(g) {
   // The drawing's shape, position and focus stay as they are.
   cy.on("tap", (e) => {
     const t = e.target;
+    closeMenu();
     if (t === cy || Date.now() - movedAt < 400) return; // a drag is not a tap
+    // while neighbours are highlighted, a tap on another node gathers them around it
+    const anchor = state.focus && state.focusAnchor && state.focusAnchor.kind === "node" ? cy.getElementById("node:" + state.focusAnchor.id) : null;
+    if (anchor && anchor.length && t.isNode() && t.id() !== anchor.id()) gatherNeighbours(cy, anchor, t);
     state.sel = { kind: t.isNode() ? "node" : "edge", id: t.id().slice(5) };
     markPicked();
     renderAll();
   });
+
+  // right-click on a node: a small menu with Show neighbours (the same gathering, or highlighting if none is on)
+  let menuEl = null, menuOff = null;
+  function closeMenu() {
+    if (menuEl) menuEl.remove();
+    if (menuOff) document.removeEventListener("pointerdown", menuOff, true);
+    menuEl = null; menuOff = null;
+  }
+  cy.on("cxttap", "node", (e) => {
+    closeMenu();
+    const node = e.target;
+    menuEl = document.createElement("div");
+    menuEl.className = "gmenu";
+    menuEl.innerHTML = `<button data-show-neighbours>Show neighbours</button>`;
+    menuEl.style.left = e.renderedPosition.x + 8 + "px";
+    menuEl.style.top = e.renderedPosition.y + 8 + "px";
+    // the drawing must not see presses on the menu (its tap would close the menu before the click lands)
+    ["pointerdown", "mousedown", "mouseup", "touchstart", "touchend"].forEach((k) => menuEl.addEventListener(k, (ev) => ev.stopPropagation()));
+    menuEl.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      closeMenu();
+      const anchor = state.focus && state.focusAnchor && state.focusAnchor.kind === "node" ? cy.getElementById("node:" + state.focusAnchor.id) : null;
+      if (anchor && anchor.length && anchor.id() !== node.id()) { gatherNeighbours(cy, anchor, node); saveLayout(cy); return; }
+      remember("focus", "yes");
+      state.focus = true;
+      state.focusAnchor = { kind: "node", id: node.id().slice(5) };
+      renderAll();
+    });
+    menuOff = (ev) => { if (menuEl && !menuEl.contains(ev.target)) closeMenu(); };
+    document.addEventListener("pointerdown", menuOff, true);
+    $("graph").appendChild(menuEl);
+  });
+  cy.on("cxttap", (e) => { if (e.target === cy) closeMenu(); });
   // a double tap zooms to the item and what it touches
   cy.on("dbltap", "node, edge", (e) => { cy.animate({ fit: { eles: near(e.target), padding: 60 }, duration: 200 }); saveLayout(cy); });
 
