@@ -40,6 +40,7 @@ def test_an_unclear_reading_is_read_again_at_the_original_size(tmp_path):
     )
     s = summary_of(folder)
     assert s["reread"] is True
+    assert s["transcribe_tries"] == 2 and s["transcribe_from"] == "original"
     assert (folder / "2-compress").is_dir()
     assert (folder / "3-transcribe" / "text.txt").read_text() == CLEAR + "\n"
     assert (folder / "3-transcribe" / "first.txt").read_text() == UNCLEAR + "\n"
@@ -54,4 +55,8 @@ def test_a_clean_reading_is_not_read_again(tmp_path):
         photo(tmp_path / "receipt.png"), settings, tmp_path / "runs", ask=fake()
     )
     assert summary_of(folder)["reread"] is False
+    assert (
+        summary_of(folder)["transcribe_tries"] == 1
+        and summary_of(folder)["transcribe_from"] == "compressed"
+    )
     assert not (folder / "3-transcribe" / "first.txt").exists()

@@ -11,6 +11,7 @@
     --accent: #2f6f62; --accent-soft: #e3efeb; --red: #c2413a; --red-soft: #fbeceb;
     --orange: #d9822b; --green: #3f9a5a;
     --side: #fbfaf7; --hover: #f1eee7; --warn: #9a6a2c; --edge: #b8b2a8; --on-ink: #ffffff;
+    --tile: #ebe7de; --tile-hover: #ddd7ca; --tile-press: #cfc8ba; --glyph: #4d4942; --warn-soft: #f6ecd8;
     --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
     --in: 24px;
     color-scheme: light;
@@ -20,6 +21,7 @@
     --accent: #6fb3a3; --accent-soft: #23352f; --red: #e57068; --red-soft: #3a2422;
     --orange: #e8973f; --green: #5fb878;
     --side: #1f1e1b; --hover: #2a2824; --warn: #d6a564; --edge: #5c5750; --on-ink: #1b1a18;
+    --tile: #302d28; --tile-hover: #3c3931; --tile-press: #48443c; --glyph: #d9d4cb; --warn-soft: #3a3024;
     color-scheme: dark;
   }
   * { box-sizing: border-box; scrollbar-width: none; }
@@ -41,6 +43,17 @@
   .ibtn { border: 0; background: none; color: var(--soft); padding: 6px; border-radius: 8px; display: flex; }
   .ibtn:hover { background: var(--hover); color: var(--ink); }
   .ibtn.on { background: var(--hover); color: var(--ink); }
+  /* icon buttons share one style and three sizes (see ICON_SIZES in the script): a visible tile
+     that changes softly on hover and press, so the glyph reads on any card colour */
+  .ico { border: 0; padding: 0; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center;
+         background: var(--tile); color: var(--glyph); flex: none; cursor: pointer; transition: background .12s, color .12s; }
+  .ico:hover { background: var(--tile-hover); color: var(--ink); }
+  .ico:active, .ico.on { background: var(--tile-press); color: var(--ink); }
+  .ico:disabled { opacity: .4; cursor: default; background: var(--tile); color: var(--glyph); }
+  .ico .ic { display: block; }
+  .ico-s { width: 22px; height: 22px; } .ico-s .ic { width: 13px; height: 13px; }
+  .ico-m { width: 28px; height: 28px; } .ico-m .ic { width: 16px; height: 16px; }
+  .ico-l { width: 40px; height: 40px; } .ico-l .ic { width: 20px; height: 20px; }
   .bar .ends { display: flex; gap: 2px; }
   .filterrow { display: flex; align-items: center; border-bottom: 1px solid var(--line); padding-right: 6px; }
   #filter { flex: 1; min-width: 0; border: 0; padding: 11px 18px; background: transparent;
@@ -73,11 +86,8 @@
   .face.file .ftext { flex: 1; min-width: 0; }
   .face.file .name, .face.file .when { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .frail { flex: none; display: flex; gap: 2px; }
-  .file-eye, .file-play { border: 0; background: none; color: var(--soft); width: 26px; height: 26px; padding: 4px;
-                          border-radius: 6px; display: flex; align-items: center; justify-content: center; opacity: 0; }
+  .file-eye, .file-play { opacity: 0; }
   .swipe:hover .file-eye, .swipe:hover .file-play { opacity: 1; }
-  .file-eye:hover, .file-play:hover { color: var(--ink); background: var(--card); }
-  .file-eye .ic, .file-play .ic { width: 15px; height: 15px; }
 
   /* the viewer: the file framed on a plain canvas, no chrome */
   .viewer { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center;
@@ -233,8 +243,8 @@
   .tab.on { color: var(--ink); font-weight: 600; box-shadow: inset 0 -2px 0 var(--ink); }
   .controls { display: flex; gap: 4px; align-items: center; }
   .slot { width: 34px; height: 34px; display: flex; align-items: center; justify-content: center;
-          border: 0; border-radius: 8px; background: var(--hover); color: var(--soft); padding: 0; }
-  button.slot:hover { color: var(--ink); }
+          border: 0; border-radius: 8px; background: var(--tile); color: var(--glyph); padding: 0; }
+  button.slot:hover { color: var(--ink); background: var(--tile-hover); }
   .slot.ghost { visibility: hidden; }
 
   .notes { padding: 8px var(--in); border-bottom: 1px solid var(--line); font-size: 12.5px; }
@@ -252,15 +262,13 @@
   .ph .pt { font-weight: 600; }
   .ph .pv { margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .phbtns { display: flex; gap: 4px; }
-  .ph .ptog, .ph .pslot { width: 28px; height: 26px; flex: none; }
-  .ph .ptog { border: 0; background: var(--hover); color: var(--soft); border-radius: 6px; padding: 0;
-              display: flex; align-items: center; justify-content: center; }
-  .ph .ptog:hover { color: var(--ink); }
+  .ph .pslot { width: 22px; height: 22px; flex: none; }
   .pbody { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .issues .hl { background: var(--warn-soft); border-radius: 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
   .col pre { margin: 0; padding: 14px var(--in) 30px; font: 12.5px/1.55 var(--mono); white-space: pre-wrap;
              overflow: auto; flex: 1; }
   #graph { flex: 1; min-height: 0; }
-  .tabbar .slot.on { color: var(--ink); background: var(--hover); }
+  .tabbar .slot.on { color: var(--ink); background: var(--tile-press); }
   .list { flex: 1; min-height: 0; overflow-y: auto; }
   .item { padding: 12px var(--in); border-bottom: 1px solid var(--line); font-size: 13px; line-height: 1.5; }
   .item .fld { color: var(--soft); font-size: 12px; white-space: pre-wrap; word-break: break-word; }
@@ -441,6 +449,10 @@ const ICONS = {
   archive: '<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>',
   trash2: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/>',
   x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  copy: '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+  'rotate-ccw': '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+  'scroll-text': '<path d="M15 12h-5"/><path d="M15 8h-5"/><path d="M19 17V5a2 2 0 0 0-2-2H4"/><path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"/>',
+  'up-from-line': '<path d="m18 9-6-6-6 6"/><path d="M12 3v14"/><path d="M5 21h14"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
   minus: '<path d="M5 12h14"/>',
   "brush-cleaning": '<path d="m16 22-1-4"/><path d="M19 13.99a1 1 0 0 0 1-1V12a2 2 0 0 0-2-2h-3a1 1 0 0 1-1-1V4a2 2 0 0 0-4 0v5a1 1 0 0 1-1 1H6a2 2 0 0 0-2 2v.99a1 1 0 0 0 1 1"/><path d="M5 14h14l1.973 6.767A1 1 0 0 1 20 22H4a1 1 0 0 1-.973-1.233z"/><path d="m8 22 1-4"/>',
@@ -460,6 +472,11 @@ const ICONS = {
   moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
 };
 const icon = (name) => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
+// the icon button sizes: s for cards and pane headers, m for toolbars, l for the round action button.
+// The CSS classes ico-s, ico-m and ico-l carry the same sizes.
+const ICON_SIZES = { s: 22, m: 28, l: 40 };
+// an icon button: a tile with the glyph; attrs is the raw attributes string (data-… etc.)
+const iconButton = (name, size, attrs = "", extra = "") => `<button class="ico ico-${size} ${extra}" ${attrs}>${icon(name)}</button>`;
 document.querySelectorAll("[data-icon]").forEach((el) => { el.innerHTML = icon(el.dataset.icon); });
 
 const $ = (id) => document.getElementById(id);
@@ -497,7 +514,7 @@ const STEPS = [
   { key: "transcribe", n: 3, t: "transcribe", d: "pages → text" },
   { key: "extract", n: 4, t: "extract", d: "text → graph" },
 ];
-const TABS = { transcribe: ["text", "prompt", "call", "response"], extract: ["graph", "prompt", "call", "response"] };
+const TABS = { transcribe: ["text", "issues", "prompt", "call", "response"], extract: ["graph", "prompt", "call", "response"] };
 const FOLDERS = { read: "1-read", compress: "2-compress", transcribe: "3-transcribe", extract: "4-extract" };
 const LEVELS = ["none", "low", "medium", "high"];
 const MODELS = ["gpt-6-luna", "claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"];
@@ -761,8 +778,8 @@ function drawRuns() {
             <div class="when">${mine.length} run${mine.length === 1 ? "" : "s"} · ${last}</div>
           </div>
           <div class="frail">
-            <button class="file-eye" data-eye="${esc(name)}">${icon("eye")}</button>
-            <button class="file-play" data-fplay="${esc(name)}">${icon("play")}</button>
+            ${iconButton("eye", "s", `data-eye="${esc(name)}"`, "file-eye")}
+            ${iconButton("play", "s", `data-fplay="${esc(name)}"`, "file-play")}
           </div></div>
       </div>`;
     }).join("") : `<div class="empty">${state.samples.length ? "No files match." : "No files yet. Drop one here, or press +."}</div>`;
@@ -1160,8 +1177,8 @@ const COPIED = {};
 function pane(title, value, body, key, copy, toggle = true) {
   const json = key && toggle && remembered("json:" + key, "text") === "json";
   if (key && copy) COPIED[key] = typeof copy === "function" ? copy(json) : copy;
-  const copyBtn = key && copy ? `<button class="ptog" data-copy="${key}">${icon("copy")}</button>` : `<span class="pslot"></span>`;
-  const togBtn = key && toggle ? `<button class="ptog" data-json="${key}">${icon(json ? "braces" : "type")}</button>` : `<span class="pslot"></span>`;
+  const copyBtn = key && copy ? iconButton("copy", "s", `data-copy="${key}"`) : `<span class="pslot"></span>`;
+  const togBtn = key && toggle ? iconButton(json ? "braces" : "type", "s", `data-json="${key}"`) : `<span class="pslot"></span>`;
   return `<div class="col"><div class="ph"><span class="pt">${esc(title)}</span><span class="pv">${esc(value ?? "")}</span><span class="phbtns">${copyBtn}${togBtn}</span></div>
     <div class="pbody">${typeof body === "function" ? body(json) : body}</div></div>`;
 }
@@ -1172,6 +1189,13 @@ function split(key, left, right) {
 function one(html) { return `<div class="body">${html}</div>`; }
 
 function pre(text) { return `<pre>${esc(text)}</pre>`; }
+// a line to check: the model marked it unclear, or it has a '?' where a character couldn't be read
+const issueLine = (l) => l.includes("[unclear") || l.includes("?");
+// what the transcription did, in a few words: how many tries, and which pages the final text came from
+function transcribeDecision(s) {
+  if (!s || !s.transcribe_tries) return "";
+  return `tries ${s.transcribe_tries} · final ${s.transcribe_from}`;
+}
 function images(step, names, sizes) {
   return `<div class="imgs">${names.map((n, k) => `<figure>
     <a href="${file(step, n)}" data-view="${file(step, n)}" data-name="${esc(n)}"><img src="${file(step, n)}" alt="${esc(n)}"></a>
@@ -1220,8 +1244,10 @@ function stepHTML() {
     body = promptPanel(step, true);
   } else if (tab === "call") {
     const sentImages = c.images && c.images.length ? images("compress", c.images) : "";
-    body = split(`${step}:call`,
-      pane("Request", fmt(c.input_tokens), (json) => json ? pre(JSON.stringify(c.request || {}, null, 2)) : pre(c.text || "") + sentImages, `${step}:request`, (json) => json ? JSON.stringify(c.request || {}, null, 2) : c.text || ""),
+    const request = pane("Request", `${(c.images && c.images.length) ? "image+text" : "text"} · ${fmt(c.input_tokens)}`, (json) => json ? pre(JSON.stringify(c.request || {}, null, 2)) : pre(c.text || "") + sentImages, `${step}:request`, (json) => json ? JSON.stringify(c.request || {}, null, 2) : c.text || "");
+    // extract shows only what it sent; transcribe also shows what came back
+    body = step === "extract" ? one(request) : split(`${step}:call`,
+      request,
       pane("Response", `${fmt(c.input_tokens)} · ${secs(c.seconds)}`,
         (json) => json ? pre(JSON.stringify(c.response || { error: c.error }, null, 2))
           : pre(c.error ? "ERROR: " + c.error + "\n\n" + (c.answer || "") : c.answer || ""), `${step}:response`,
@@ -1232,8 +1258,12 @@ function stepHTML() {
       () => JSON.stringify(c.response || { error: c.error }, null, 2), false));
   } else if (step === "transcribe" && tab === "text") {
     body = split("transcribe:text",
-      pane("Sent", fmt(c.input_tokens), images("compress", c.images || [])),
+      pane("Sent", transcribeDecision(i.summary), images("compress", c.images || [])),
       pane("Text back", `${fmt(c.input_tokens)} · ${secs(c.seconds)}`, pre(d.text ?? "(none: see the call)")));
+  } else if (step === "transcribe" && tab === "issues") {
+    const issues = (d.text ?? "").split("\n").filter(issueLine).length;
+    body = one(pane("Text", `${issues} line${issues === 1 ? "" : "s"} to check`,
+      `<pre class="issues">${(d.text ?? "").split("\n").map((l) => (issueLine(l) ? `<span class="hl">${esc(l)}</span>` : esc(l))).join("\n")}</pre>`));
   } else if (step === "extract") {
     const s = i.summary;
     const lines = [

@@ -79,6 +79,10 @@ class Summary(BaseModel):
     """True while the steps are still going."""
     reread: bool = False
     """True when the transcription was read again at its original size."""
+    transcribe_tries: int = 0
+    """How many times the sample was transcribed: 1, or 2 when it was read again."""
+    transcribe_from: str = ""
+    """Which pages the final transcript came from: 'compressed' or 'original'."""
 
     def add(self, call: Call) -> None:
         self.seconds = round(self.seconds + call.seconds, 2)
@@ -285,6 +289,8 @@ def go(
         if done.error:
             return failed("transcribe", done.error)
         text = done.text
+        summary.transcribe_tries = 1
+        summary.transcribe_from = "compressed"
         again_at = settings.transcribe.retry_unclear
         if again_at and unclear_count(text) >= again_at:
             # read it again from the original pages, which are bigger and sharper than the compressed ones
@@ -302,6 +308,8 @@ def go(
                 save(here / "first.txt", text + "\n")
                 text, used = again.text, originals
                 summary.reread = True
+                summary.transcribe_tries = 2
+                summary.transcribe_from = "original"
         save(here / "text.txt", text + "\n")
 
     # 4 extract
