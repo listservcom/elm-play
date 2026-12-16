@@ -5,6 +5,7 @@
     play show RUN                    show a run's graph again (RUN is a folder name, or 'last')
     play delete RUN ...              delete runs
     play delete --all                delete every run and start fresh
+    play studio                      look at runs in your browser
     play prompt                      show the prompt that would be sent
     play prompt --save-as-base NAME  keep the base + add-ons you chose as a new base
 
@@ -98,6 +99,13 @@ def delete(args: argparse.Namespace) -> int:
     return 0
 
 
+def studio(args: argparse.Namespace) -> int:
+    from play.studio.server import serve
+
+    serve(args.port)
+    return 0
+
+
 def prompt(args: argparse.Namespace) -> int:
     s = settings_from(args)
     text = prompts.compose("extract", s.base, s.addons)
@@ -141,6 +149,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--all", action="store_true", help="delete every run")
     p.add_argument("--yes", action="store_true", help="don't ask before deleting all")
     p.set_defaults(go=delete)
+
+    p = commands.add_parser("studio", help="look at runs in your browser")
+    p.add_argument("--port", type=int, default=8765)
+    p.set_defaults(go=studio)
 
     p = commands.add_parser("prompt", help="show the prompt, or save it as a new base")
     p.add_argument("--save-as-base", metavar="NAME")

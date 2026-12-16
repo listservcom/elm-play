@@ -27,6 +27,7 @@ uv run play run examples/bike.txt --view full --reasoning high
 uv run play runs                     # every run, newest first
 uv run play show last                # a run again
 uv run play delete --all             # start fresh
+uv run play studio                   # look at runs in your browser
 uv run play prompt --addon only-these-keys        # see what would be sent
 uv run play prompt --addon only-these-keys --save-as-base strict   # keep it as a new base
 ```
@@ -39,6 +40,7 @@ prompts/extract/addons/   pieces to try on top
 src/play/graph.py         nodes and edges
 src/play/steps/           one file per step
 src/play/runs.py          runs: run the steps, save the folder, list, delete
+src/play/studio/          the studio: a small server and one page
 src/play/ask/             asking a model (OpenAI or Anthropic)
 src/play/cli.py           the play command
 notes/                    one note per stage: what we tried and saw

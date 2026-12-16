@@ -27,4 +27,5 @@ in code yet. When a word changes, change it here first.
 | extras | keys the model added that our graph doesn't have yet |
 | problem | something in a graph that looks wrong, like an edge to a missing node |
 | work | the folder for everything runs make; git ignores it; delete it to start fresh |
+| studio | the page in your browser for looking at runs (`play studio`) |
 | note | what we tried and saw at a stage, in `notes/` |
