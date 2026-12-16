@@ -247,6 +247,8 @@
   .slot { width: 34px; height: 34px; display: flex; align-items: center; justify-content: center;
           border: 0; border-radius: 8px; background: var(--tile); color: var(--glyph); padding: 0; }
   button.slot:hover { color: var(--ink); background: var(--tile-hover); }
+  .slot.wide { width: 84px; gap: 6px; font-size: 12px; color: var(--soft); }
+  .slot.wide span.on { color: var(--ink); font-weight: 600; }
   .slot.ghost { visibility: hidden; }
 
   .notes { padding: 8px var(--in); border-bottom: 1px solid var(--line); font-size: 12.5px; }
@@ -1180,9 +1182,9 @@ function graphControls(on) {
   const b = on ? `<button class="slot" data-toggleview>${icon(state.view === "compact" ? "minimize" : "maximize")}</button>` : ghost;
   // the drawing's own switches; the slots stay in place in the other views
   const c = on && state.show === "drawn"
-    ? `<button class="slot ${state.idsOnly ? "on" : ""}" data-ids title="ids only">${icon("hash")}</button>`
+    ? `<button class="slot wide" data-ids title="show ids or labels"><span class="${state.idsOnly ? "on" : ""}">ids</span><span class="${state.idsOnly ? "" : "on"}">labels</span></button>`
       + `<button class="slot ${state.focus ? "on" : ""}" data-focus title="highlight neighbours">${icon("target")}</button>`
-    : ghost.repeat(2);
+    : `<span class="slot ghost wide"></span>` + ghost;
   return a + b + c;
 }
 
@@ -1289,7 +1291,7 @@ function stepHTML() {
     body = !d.graph ? one(`<div class="nothing">No graph: the extract step did not finish. The call tab shows what came back.</div>`)
       : state.show === "json" ? one(pane("Graph", "", pre(rows(d.graph[state.view]))))
       : state.show === "panes" ? graphPanes(d.graph.full)
-      : one(pane("Graph", "", `<div id="graph" data-for="${esc(state.run)}" data-ids="${state.idsOnly}" data-focus="${state.focus}"></div>`));
+      : one(pane("Graph", "", `<div id="graph" data-for="${esc(state.run)}" data-mode-ids="${state.idsOnly}" data-mode-focus="${state.focus}"></div>`));
   } else {
     body = one(`<div class="nothing">Nothing to show here.</div>`);
   }
@@ -1465,7 +1467,12 @@ $("main").addEventListener("click", async (e) => {
   }
   if ((el = hit("[data-toggleview]"))) { keep("view", state.view === "compact" ? "full" : "compact"); return renderAll(); }
   if ((el = hit("[data-ids]"))) { remember("idsOnly", state.idsOnly ? "no" : "yes"); state.idsOnly = !state.idsOnly; return renderAll(); }
-  if ((el = hit("[data-focus]"))) { remember("focus", state.focus ? "no" : "yes"); state.focus = !state.focus; return renderAll(); }
+  if ((el = hit("[data-focus]"))) {
+    remember("focus", state.focus ? "no" : "yes");
+    state.focus = !state.focus;
+    state.focusAnchor = state.focus ? state.sel : null; // the item the dimming is around
+    return renderAll();
+  }
   if ((el = hit("[data-json]"))) {
     const key = "json:" + el.dataset.json;
     remember(key, remembered(key, "text") === "json" ? "text" : "json");
@@ -1612,6 +1619,20 @@ function supportOf(x) {
 // labels on the drawing are cut to LABEL_MAX characters; the full caption shows on hover
 const LABEL_MAX = 24;
 const shortLabel = (s) => (s && s.length > LABEL_MAX ? s.slice(0, LABEL_MAX - 1) + "…" : s || "");
+// the drawing's layout and view are kept per graph, so redrawing (for a switch) keeps them where they were
+const layoutKey = () => "layout:" + ($("graph").dataset.for || "graph");
+const savedLayout = () => { try { return JSON.parse(localStorage.getItem(layoutKey()) || "null"); } catch { return null; } };
+let layoutSaveTimer = null;
+function saveLayout(cy) {
+  clearTimeout(layoutSaveTimer);
+  layoutSaveTimer = setTimeout(() => {
+    const nodes = {};
+    cy.nodes().forEach((n) => { nodes[n.id().slice(5)] = n.position(); });
+    remember(layoutKey(), JSON.stringify({ nodes, zoom: cy.zoom(), pan: cy.pan() }));
+  }, 250);
+}
+
+// the item in the header pane: a single tap selects it (orange), a double tap zooms to it and its neighbours
 function drawGraph(g) {
   if (!window.cytoscape) { $("graph").innerHTML = `<div class="nothing">The drawing library didn't load (no internet?). Switch to json to see the graph.</div>`; return; }
   const css = getComputedStyle(document.documentElement), v = (name) => css.getPropertyValue(name).trim();
@@ -1619,23 +1640,29 @@ function drawGraph(g) {
   const elements = [
     ...g.nodes.map((n) => ({ data: { id: "node:" + n.id, label: shortLabel(n.label ?? n.id), idText: n.id, full: caption(n, []), support: supportOf(n) } })),
     ...g.edges.filter((e) => ids.has(e.source) && ids.has(e.target)).map((e) => ({
-      data: { id: "edge:" + e.id, source: "node:" + e.source, target: "node:" + e.target, label: shortLabel(e.label), idText: e.id, full: caption(e, []), support: supportOf(e) },
+      data: { id: "edge:" + e.id, source: "node:" + e.source, target: "node:" + e.target, label: shortLabel(e.label), idText: e.id, full: e.label || "(no predicate)", support: supportOf(e) },
     })),
   ];
+  // where the nodes were last left; a new or changed graph is laid out fresh
+  const saved = savedLayout();
+  const placed = saved && g.nodes.every((n) => saved.nodes && saved.nodes[n.id]);
+  const layout = placed
+    ? { name: "preset", positions: (n) => saved.nodes[n.id().slice(5)], fit: false }
+    : { name: "cose", animate: false, padding: 40, randomize: true, gravity: 0.2,
+        nodeRepulsion: () => 250000, idealEdgeLength: () => 80, nodeOverlap: 40 };
 
   const tip = document.createElement("div");
   tip.className = "gtip"; tip.hidden = true;
   $("graph").appendChild(tip);
   const cy = cytoscape({
-    container: $("graph"), elements, wheelSensitivity: 0.3, maxZoom: 1.3,
-    layout: { name: "cose", animate: false, padding: 40, randomize: true, gravity: 0.2,
-              nodeRepulsion: () => 250000, idealEdgeLength: () => 80, nodeOverlap: 40 },
+    container: $("graph"), elements, wheelSensitivity: 0.3, maxZoom: 1.3, layout,
     style: [
       { selector: "node", style: {
         "label": (ele) => (state.idsOnly ? ele.data("idText") : ele.data("label")), "text-wrap": "wrap", "text-max-width": 180, "font-size": 13,
         "text-valign": "bottom", "text-margin-y": 5, "color": v("--ink"),
         "background-color": v("--accent"), "width": 16, "height": 16, "opacity": "mapData(support, 0, 1, 0.3, 1)" } },
       { selector: ".dim", style: { "opacity": 0.12 } },
+      { selector: ".picked", style: { "background-color": v("--orange"), "line-color": v("--orange"), "target-arrow-color": v("--orange") } },
       { selector: "edge", style: {
         "label": (ele) => (state.idsOnly ? ele.data("idText") : ele.data("label")), "text-wrap": "wrap", "font-size": 11, "color": v("--soft"),
         "text-background-color": v("--card"), "text-background-opacity": 1, "text-background-padding": 2,
@@ -1643,30 +1670,78 @@ function drawGraph(g) {
         "target-arrow-shape": "triangle", "curve-style": "bezier", "opacity": "mapData(support, 0, 1, 0.3, 1)" } },
     ],
   });
-  cy.on("tap", (e) => {
-    const t = e.target;
-    state.sel = t === cy ? null : { kind: t.isNode() ? "node" : "edge", id: t.id().slice(5) };
-    focusOn();
-    renderAll();
-  });
-  // focus: with a node or edge selected, everything but it and its neighbours is dimmed (no redraw)
+  $("graph")._cy = cy; // for the browser checks: the drawing's instance
+  if (placed && saved.zoom) { cy.zoom(saved.zoom); cy.pan(saved.pan); }
+  else if (!placed) saveLayout(cy); // a fresh layout is done by now (no animation), so keep it
+  else cy.fit(undefined, 40);
+
+  // the item last tapped is orange; the focus dimming follows the item chosen when focus was switched on
+  const itemOf = (sel) => (sel ? (sel.kind === "node" ? cy.getElementById("node:" + sel.id) : cy.getElementById("edge:" + sel.id)) : null);
+  const markPicked = () => {
+    cy.elements().removeClass("picked");
+    const el = itemOf(state.sel);
+    if (el && el.length) el.addClass("picked");
+  };
   const focusOn = () => {
     cy.elements().removeClass("dim");
-    if (!state.focus || !state.sel) return;
-    const el = state.sel.kind === "node" ? cy.getElementById("node:" + state.sel.id) : cy.getElementById("edge:" + state.sel.id);
-    if (!el.length) return;
+    const el = itemOf(state.focus ? state.focusAnchor : null);
+    if (!el || !el.length) return;
     const near = el.isNode() ? el.closedNeighborhood() : el.union(el.connectedNodes());
     cy.elements().not(near).addClass("dim");
   };
+  markPicked();
   focusOn();
-  // a small, see-through note above the item under the pointer: the full label
-  cy.on("mouseover", "node, edge", (e) => {
-    tip.textContent = e.target.data("full");
-    const p = e.renderedPosition;
-    tip.style.left = p.x + "px"; tip.style.top = (p.y - 12) + "px";
-    tip.hidden = false;
+  const near = (el) => (el.isNode() ? el.closedNeighborhood() : el.union(el.connectedNodes()));
+
+  // a single tap is information only: the header shows the item and it turns orange.
+  // The drawing's shape, position and focus stay as they are.
+  cy.on("tap", (e) => {
+    const t = e.target;
+    if (t === cy || Date.now() - movedAt < 400) return; // a drag is not a tap
+    state.sel = { kind: t.isNode() ? "node" : "edge", id: t.id().slice(5) };
+    markPicked();
+    renderAll();
   });
-  cy.on("mouseout", "node, edge", () => { tip.hidden = true; });
+  // a double tap zooms to the item and what it touches
+  cy.on("dbltap", "node, edge", (e) => { cy.animate({ fit: { eles: near(e.target), padding: 60 }, duration: 200 }); saveLayout(cy); });
+
+  // ctrl (or cmd) + drag on a node moves its neighbours with it
+  // cytoscape uses ctrl to select many, so a ctrl-press on a node is followed here: the node and its
+  // neighbours move by the pointer's movement
+  let anchor = null, movedAt = 0;
+  cy.on("grab", "node", (e) => {
+    const oe = e.originalEvent || {};
+    anchor = null;
+    if (!(oe.ctrlKey || oe.metaKey)) return;
+    const n = e.target;
+    anchor = { node: n, start: null, pos: { ...n.position() },
+      others: n.neighborhood("node").map((m) => [m, { ...m.position() }]) };
+  });
+  cy.on("mousemove", (e) => {
+    if (!anchor) return;
+    if (!anchor.start) { anchor.start = { ...e.renderedPosition }; return; } // where the pointer was when the drag began
+    movedAt = Date.now();
+    const z = cy.zoom(), dx = (e.renderedPosition.x - anchor.start.x) / z, dy = (e.renderedPosition.y - anchor.start.y) / z;
+    anchor.node.position({ x: anchor.pos.x + dx, y: anchor.pos.y + dy });
+    anchor.others.forEach(([m, p]) => m.position({ x: p.x + dx, y: p.y + dy }));
+  });
+  cy.on("mouseup", () => { if (anchor) { anchor = null; saveLayout(cy); } });
+  cy.on("dragfree", "node", () => saveLayout(cy));
+  cy.on("zoom pan", () => saveLayout(cy));
+
+  // a small, see-through note above the item under the pointer. It waits a moment before it shows.
+  let tipTimer = null;
+  cy.on("mouseover", "node, edge", (e) => {
+    const p = e.renderedPosition;
+    const text = e.target.data("full");
+    clearTimeout(tipTimer);
+    tipTimer = setTimeout(() => {
+      tip.textContent = text;
+      tip.style.left = p.x + "px"; tip.style.top = (p.y - 12) + "px";
+      tip.hidden = false;
+    }, 700);
+  });
+  cy.on("mouseout", "node, edge", () => { clearTimeout(tipTimer); tip.hidden = true; });
 }
 
 /* sets mode: a set of files, run several times, with progress per file */
@@ -1894,7 +1969,7 @@ function stableHTML(file) {
   const bar = `<div class="tabbar"><div class="tabs"></div><div class="controls">${graphControls(true)}</div></div>`;
   if (state.show === "json") return bar + one(pane("Graph", `${d.runs} runs`, pre(rows(d[state.view]))));
   if (state.show === "panes") return bar + graphPanes(g);
-  return bar + one(pane("Graph", `${d.runs} runs`, `<div id="graph" data-for="stable|${esc(file)}|${esc(got.key)}" data-ids="${state.idsOnly}" data-focus="${state.focus}"></div>`));
+  return bar + one(pane("Graph", `${d.runs} runs`, `<div id="graph" data-for="stable|${esc(file)}|${esc(got.key)}" data-mode-ids="${state.idsOnly}" data-mode-focus="${state.focus}"></div>`));
 }
 function postSets() {
   const got = state.setFile && state.stable[state.setFile];
