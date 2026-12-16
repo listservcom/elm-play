@@ -330,6 +330,7 @@
   .vbtn:hover:not(:disabled) { color: var(--ink); background: var(--hover); }
   .vbtn:disabled { cursor: default; }
   .vdot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+  .vused, .vedit { color: var(--soft); font-size: 12px; }
   .vpop { position: absolute; left: var(--in); top: 100%; z-index: 6; margin-top: 4px; min-width: 220px;
           display: flex; flex-direction: column; gap: 2px; padding: 6px; background: var(--card);
           border: 1px solid var(--line); border-radius: 8px; }
@@ -575,7 +576,6 @@ const state = {
   settingsTab: remembered("settingsTab", "config"),
   promptPart: remembered("promptPart", "base"),           // base, add, or full
   vpop: null, vname: "", verror: null,                    // version popups: {mode: use|save, part}
-  promptMode: remembered("promptMode", "view"),           // view, edit (pen), or ran (clock)
   drafts: JSON.parse(remembered("drafts", "{}")),         // unsaved prompt text, by draft key
   texts: { transcribe: { base: {}, addons: {} }, extract: { base: {}, addons: {} } }, // saved prompt text
   showError: false,
@@ -1134,32 +1134,32 @@ function versionPop(part, v) {
   return `<div class="vpop">${v.names.map((n) => `<button class="vitem ${n === v.current ? "on" : ""}" data-vuse="${esc(n)}">${esc(n)}</button>`).join("")}</div>`;
 }
 
-// the prompt: in a step's prompt tab it is read-only until the pen is on; the clock shows the
-// prompt that a run used. Edits are drafts until saved, and a saved edit applies to the next run.
+// the prompt. In a run it is the record of what that run sent: read-only, with the versions it used.
+// In a step's settings it is the editor: saving changes the selected version, which every later run uses.
 function promptPanel(step, detail = false) {
   const part = state.promptPart;
-  const mode = detail ? state.promptMode : "edit";
-  const dirty = mode === "edit" && part !== "full" && partDirty(step, part);
-  const ranPrompt = detail && state.info && state.info.steps[step] ? state.info.steps[step].prompt : null;
-  const label = detail ? `<span class="plab">prompt</span>` : "";
-  const tabs = mode === "ran" ? "" : [["base", "base"], ["addons", "add"], ["full", "full"]]
+  if (detail) {
+    const ran = state.info && state.info.steps[step] ? state.info.steps[step].prompt : null;
+    const used = state.info && state.info.summary && state.info.summary.prompt_versions
+      ? state.info.summary.prompt_versions[step] || {} : {};
+    const usedText = Object.entries(used).map(([p, n]) => `${p === "base" ? "base" : "add-ons"} ${n || "none"}`).join(" · ");
+    return `<div class="pwrap detail"><div class="ptabs"><div class="tabs"><span class="plab">prompt</span><span class="vused">${esc(usedText)}</span></div></div>
+      <pre class="ptext full">${esc(ran ?? "")}</pre></div>`;
+  }
+  const dirty = part !== "full" && partDirty(step, part);
+  const tabs = [["base", "base"], ["addons", "add"], ["full", "full"]]
     .map(([v, name]) => `<button class="tab ${part === v ? "on" : ""}" data-part="${v}">${name}</button>`).join("");
-  const pen = detail ? `<button class="pico ${mode === "edit" ? "on" : ""}" data-pmode="edit">${icon("pencil")}</button>` : "";
-  const clock = detail ? `<button class="pico ${mode === "ran" ? "on" : ""}" data-pmode="ran" ${ranPrompt == null ? "disabled" : ""}>${icon("clock")}</button>` : "";
-  const vinfo = detail && mode !== "ran" && part !== "full" ? ((state.prompts[step].versions || {})[part] || null) : null;
-  const vbtn = vinfo ? `<button class="vbtn" data-vpop="${part}" ${vinfo.names.length > 1 ? "" : "disabled"}><span class="vdot"></span>${esc(vinfo.current || "no version")}</button>` : "";
-  const vsaveBtn = detail && part !== "full" ? `<button class="pico ${mode === "edit" ? "" : "off"}" data-vsave="${part}">${icon("up-from-line")}</button>` : "";
+  const vinfo = part !== "full" ? ((state.prompts[step].versions || {})[part] || null) : null;
+  const edited = dirty ? ` <span class="vedit">· edited</span>` : "";
+  const vbtn = vinfo ? `<button class="vbtn" data-vpop="${part}" title="the version the next run uses" ${vinfo.names.length > 1 ? "" : "disabled"}><span class="vdot"></span>${esc(vinfo.current || "no version")}${edited}</button>` : "";
+  const vsaveBtn = part !== "full" ? `<button class="pico" data-vsave="${part}" title="save as a new version">${icon("up-from-line")}</button>` : "";
   const pop = vinfo && state.vpop && state.vpop.part === part ? versionPop(part, vinfo) : "";
-  const bar = `<div class="ptabs"><div class="tabs">${vbtn}${label}${tabs}</div><div class="controls">${vsaveBtn}
-      <button class="pico ${dirty ? "" : "off"}" data-revert>${icon("rotate-ccw")}</button>
-      <button class="pico ${dirty ? "" : "off"}" data-save>${icon("save")}</button>${pen}${clock}</div>${pop}</div>`;
-  const editable = (k) => mode === "edit"
-    ? `<div class="ptext" contenteditable="true" spellcheck="false" data-edit="${esc(k)}">`
-    : `<div class="ptext full">`;
+  const bar = `<div class="ptabs"><div class="tabs">${vbtn}${tabs}</div><div class="controls">
+      <button class="pico ${dirty ? "" : "off"}" data-revert title="undo unsaved edits">${icon("rotate-ccw")}</button>
+      <button class="pico ${dirty ? "" : "off"}" data-save title="save to the selected version">${icon("save")}</button>${vsaveBtn}</div>${pop}</div>`;
+  const editable = (k) => `<div class="ptext" contenteditable="true" spellcheck="false" data-edit="${esc(k)}">`;
   let text;
-  if (mode === "ran") {
-    text = `<pre class="ptext full">${esc(ranPrompt ?? "")}</pre>`;
-  } else if (part === "full") {
+  if (part === "full") {
     text = `<pre class="ptext full">${esc(composedText(step))}</pre>`;
   } else if (part === "base") {
     const n = state.settings[step].base;
@@ -1168,7 +1168,7 @@ function promptPanel(step, detail = false) {
     text = state.settings[step].addons.map((n) => `<div class="plabel">${esc(n)}</div>
       ${editable(draftKey(step, "addons", n))}${esc(shownText(step, "addons", n))}</div>`).join("");
   }
-  return `<div class="pwrap ${detail ? "detail" : ""}">${bar}${text}</div>`;
+  return `<div class="pwrap">${bar}${text}</div>`;
 }
 
 // the pane is replaced only when its html changes, so the PDF is loaded once
@@ -1452,11 +1452,6 @@ $("main").addEventListener("click", async (e) => {
   if ((el = hit("[data-vsubmit]"))) return saveVersion();
   if ((el = hit("[data-vuse]"))) return useVersion(el.dataset.vuse);
   if ((el = hit("[data-part]"))) { keep("promptPart", el.dataset.part); return renderAll(); }
-  if ((el = hit("[data-pmode]"))) {
-    const v = el.dataset.pmode;
-    keep("promptMode", state.promptMode === v ? "view" : v);
-    return renderAll();
-  }
   if ((el = hit("[data-save]"))) return savePart();
   if ((el = hit("[data-revert]"))) { revertPart(); return; }
   if ((el = hit("[data-copy]"))) {
@@ -1535,6 +1530,11 @@ $("main").addEventListener("input", (e) => {
     saveDrafts();
     const dirty = partDirty(step, part);
     document.querySelectorAll("[data-save], [data-revert]").forEach((b) => b.classList.toggle("off", !dirty));
+    // the version chip says "edited" while the text differs from the saved version
+    const chip = document.querySelector(".vbtn");
+    const mark = chip && chip.querySelector(".vedit");
+    if (chip && dirty && !mark) chip.insertAdjacentHTML("beforeend", ' <span class="vedit">· edited</span>');
+    if (chip && !dirty && mark) mark.remove();
   }
 });
 $("main").addEventListener("keydown", (e) => {
@@ -1547,7 +1547,9 @@ $("main").addEventListener("change", (e) => {
   if (e.target.matches("[data-range]")) setSetting("compress.compression", Number(e.target.value));
 });
 
-async function savePart() {
+// save the edits: they go into the selected version (what the next run uses). A new version passes
+// toVersion false, so the version it was made from keeps its text.
+async function savePart(toVersion = true) {
   const step = state.editing || state.step, part = state.promptPart;
   for (const name of promptKeys(step, part)) {
     if (!isDirty(step, part, name)) continue;
@@ -1555,6 +1557,11 @@ async function savePart() {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ text: state.drafts[draftKey(step, part, name)] }),
     });
+    if (!res.ok) return alert((await res.json()).error);
+  }
+  if (toVersion && part !== "full") {
+    const res = await fetch(`/api/prompt-versions/${step}/${part}/current`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
     if (!res.ok) return alert((await res.json()).error);
   }
   for (const name of promptKeys(step, part)) delete state.drafts[draftKey(step, part, name)];
@@ -1575,7 +1582,7 @@ function revertPart() {
 // a new version: unsaved edits are saved first, so the version holds what is on the page
 async function saveVersion() {
   const { part } = state.vpop, step = state.step;
-  if (partDirty(step, part)) await savePart();
+  if (partDirty(step, part)) await savePart(false);
   const res = await fetch(`/api/prompt-versions/${step}/${part}`, {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: state.vname }) });
   const got = await res.json();

@@ -32,6 +32,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, ValidationError
 
+from play import prompts
 from play.ask import Call, ask
 from play.graph import read_graph
 from play.pages import Page
@@ -65,6 +66,8 @@ class Summary(BaseModel):
     reused_from: str = ""
     batch: str = ""
     """The batch that made this run, if any. Batch runs stay out of the normal runs list."""
+    prompt_versions: dict = {}
+    """The version of each prompt part this run sent: {"extract": {"base": "v2", "addons": "v1"}, ...}."""
     pages: int = 0
     nodes: int | None = None
     edges: int | None = None
@@ -211,6 +214,10 @@ def run_sample(
         reused=copied,
         reused_from=origin.name if origin else "",
         batch=batch,
+        prompt_versions={
+            step: {part: prompts.current(step, part) for part in ("base", "addons")}
+            for step in ("transcribe", "extract")
+        },
         pages=earlier_pages,
         running=True,
     )

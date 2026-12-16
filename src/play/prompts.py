@@ -99,6 +99,24 @@ def save_version(step: str, part: str, name: str, root: Path = PROMPTS) -> None:
     _set_current(step, part, name, root)
 
 
+def save_current(step: str, part: str, root: Path = PROMPTS) -> None:
+    """Copy the live files over the selected version, so that version holds what is on the page."""
+    name = current(step, part, root)
+    if name is None:
+        raise FileNotFoundError(f"no version is selected for {step} {part}: save as a new version")
+    target = _vdir(step, part, root) / name
+    for stem in names(step, part, root):
+        (target / f"{stem}.md").write_text((root / step / part / f"{stem}.md").read_text())
+
+
+def ensure_versions(root: Path = PROMPTS) -> None:
+    """Every base and add-on set has a version. The live files become v1 the first time."""
+    for step in ("transcribe", "extract"):
+        for part in ("base", "addons"):
+            if names(step, part, root) and not versions(step, part, root):
+                save_version(step, part, "v1", root)
+
+
 def use_version(step: str, part: str, name: str, root: Path = PROMPTS) -> None:
     """Copy a version over the live files, so the next run uses it."""
     if name not in versions(step, part, root):

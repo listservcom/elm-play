@@ -99,6 +99,7 @@ def prompt_texts() -> dict:
 
 def prompt_options() -> dict:
     """The base prompts and add-ons there are for the steps that ask a model."""
+    prompts.ensure_versions()
     return {
         step: {
             "base": prompts.names(step, "base"),
@@ -356,6 +357,9 @@ class Handler(BaseHTTPRequestHandler):
                 if rest[2:] == ["use"]:
                     prompts.use_version(step, part, body["name"])
                     self.send_json({"used": body["name"]})
+                elif rest[2:] == ["current"]:
+                    prompts.save_current(step, part)
+                    self.send_json({"saved": "current"})
                 elif len(rest) == 2:
                     prompts.save_version(step, part, body["name"])
                     self.send_json({"saved": body["name"].strip()})
