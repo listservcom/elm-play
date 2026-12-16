@@ -277,6 +277,9 @@ class Handler(BaseHTTPRequestHandler):
                         for i in batch.batch_ids()
                     ]
                 )
+            elif self.path.startswith("/api/stable/"):
+                bid, _, file = unquote(self.path.removeprefix("/api/stable/")).partition("/")
+                self.send_json(batch.stable(bid, file))
             elif self.path.startswith("/api/batches/"):
                 self.send_json(batch.info(unquote(self.path.removeprefix("/api/batches/"))))
             elif self.path.startswith("/files/"):

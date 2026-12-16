@@ -17,7 +17,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 
-from play import runs
+from play import runs, stability
 from play.ask import ask
 from play.settings import Settings
 
@@ -182,6 +182,29 @@ def work(folder: Path, data: dict, samples: dict[str, Path], settings: Settings,
         save()
 
 
+def graphs_of(runs_made: list[str]) -> list:
+    """The graphs of the finished runs that have one."""
+    found = []
+    for name in runs_made:
+        try:
+            folder = runs.find(name)
+            summary = runs.Summary.model_validate_json((folder / "summary.json").read_text())
+        except (FileNotFoundError, ValueError):
+            continue
+        graph = None if summary.running else runs.graph_of(folder)
+        if graph is not None:
+            found.append(graph)
+    return found
+
+
+def stable(batch_id: str, file: str, batches: Path | None = None) -> dict:
+    """What held still across one file's runs in a batch, with the items of every run combined."""
+    data = read_batch(batch_id, batches)
+    if file not in data["files"]:
+        raise FileNotFoundError(f"{file!r} is not in batch {batch_id!r}")
+    return stability.combine(graphs_of(data["files"][file]["runs"]))
+
+
 def info(batch_id: str, batches: Path | None = None) -> dict:
     """A batch with the state of every run in it, and how many runs are still to come."""
     data = read_batch(batch_id, batches)
@@ -209,5 +232,12 @@ def info(batch_id: str, batches: Path | None = None) -> dict:
                 }
             )
         planned = data["repeats"] - entry.get("skipped", 0)
-        out["files"][file] = {"runs": found, "planned": planned, "skipped": entry.get("skipped", 0)}
+        numbers = stability.combine(graphs_of(entry["runs"]))
+        out["files"][file] = {
+            "runs": found,
+            "planned": planned,
+            "skipped": entry.get("skipped", 0),
+            "stable": numbers["stable"],
+            "oneoffs": numbers["oneoffs"],
+        }
     return out

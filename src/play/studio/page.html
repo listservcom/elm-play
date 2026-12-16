@@ -153,6 +153,8 @@
   .rd.q { border: 1.5px solid var(--edge); }
   .rd.run { border: 1.5px solid var(--accent); border-top-color: transparent; animation: spin .8s linear infinite; }
   .snum { color: var(--soft); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .srow { cursor: pointer; }
+  .srow.sel { background: var(--accent-soft); }
   .srow .ibtn { opacity: 0; }
   .srow:hover .ibtn { opacity: 1; }
   .sline { display: flex; align-items: center; gap: 14px; padding: 5px 8px 5px 34px; font-size: 12px; color: var(--soft);
@@ -239,6 +241,8 @@
   .eid, .arrow { color: var(--soft); font-variant-numeric: tabular-nums; }
   .eid { border: 0; background: none; padding: 0; font: inherit; cursor: pointer; }
   .item.sel { background: var(--hover); }
+  .seen { margin-left: auto; color: var(--soft); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .seen.one { color: var(--warn); }
   /* the header: details on the left, step cards on the right; a fixed height */
   .hsplit { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--line); }
   /* the row is as tall as the step cards; the details scroll inside it */
@@ -484,6 +488,8 @@ const state = {
   sets: [], batches: [], binfo: {},           // saved sets, batches, and each batch's runs by id
   bset: JSON.parse(remembered("bset", "null")) || { repeats: 5, reasoning: "low", model: "gpt-6-luna", from: "extract", parallel: 2 },
   setView: remembered("setView", "compact"),  // sets: compact or detailed rows
+  setFile: remembered("setFile", ""),         // sets: the file whose combined graph is open
+  stable: {},                                 // sets: the combined graph per file, with the key it was loaded for
   spop: null,                                 // an open sets popup: gear or list
   file: remembered("file", ""),               // the selected file
   selectedRuns: JSON.parse(remembered("selectedRuns", "{}")), // the run picked for each file
@@ -977,7 +983,9 @@ function renderAll() {
   drawRuns();
   if (state.appMode === "sets") {
     fab.hidden = true;
-    setHTML(head, setsHead()); setHTML(cards, ""); setHTML(paneEl, setsBody());
+    setHTML(head, setsHead()); setHTML(cards, "");
+    if (setHTML(paneEl, setsBody())) postSets();
+    applySplits();
     return;
   }
   if (state.main === "archive" && !state.archived.length) keep("main", "run");
@@ -1079,11 +1087,15 @@ function tabbar(step) {
   const tabs = TABS[step] || [];
   const graphOn = step === "extract" && tab === "graph" && d && d.graph;
   const tabsHtml = tabs.map((t) => `<button class="tab ${tab === t ? "on" : ""}" data-tab="${t}">${t}</button>`).join("");
+  return `<div class="tabbar"><div class="tabs">${tabsHtml}</div><div class="controls">${graphControls(graphOn)}</div></div>`;
+}
+// the three ways to see a graph, one button each, and compact/full for json
+function graphControls(on) {
   const ghost = `<span class="slot ghost"></span>`;
   const modes = [["json", "braces"], ["drawn", "network"], ["panes", "columns"]];
-  const a = graphOn ? modes.map(([m, ic]) => `<button class="slot ${state.show === m ? "on" : ""}" data-show="${m}">${icon(ic)}</button>`).join("") : ghost.repeat(3);
-  const b = graphOn && state.show === "json" ? `<button class="slot" data-toggleview>${icon(state.view === "compact" ? "minimize" : "maximize")}</button>` : ghost;
-  return `<div class="tabbar"><div class="tabs">${tabsHtml}</div><div class="controls">${a}${b}</div></div>`;
+  const a = on ? modes.map(([m, ic]) => `<button class="slot ${state.show === m ? "on" : ""}" data-show="${m}">${icon(ic)}</button>`).join("") : ghost.repeat(3);
+  const b = on && state.show === "json" ? `<button class="slot" data-toggleview>${icon(state.view === "compact" ? "minimize" : "maximize")}</button>` : ghost;
+  return a + b;
 }
 
 // one pane: a header with a title, a value on the right, and optionally a text/json button
@@ -1191,10 +1203,11 @@ function fields(thing, skip) {
 function graphPanes(g) {
   const pick = state.pick, sel = state.sel || {};
   const ref = (id) => `<button class="ref${pick ? (id === pick ? " on" : " dim") : ""}" data-pick="${esc(id)}">${esc(id)}</button>`;
-  const nodes = g.nodes.map((n) => `<div class="item${sel.kind === "node" && sel.id === n.id ? " sel" : ""}"><div class="eline">${ref(n.id)}</div>${fields(n, ["id"])}</div>`).join("");
+  const seen = (x) => (x.seen ? `<span class="seen${/^1\//.test(x.seen) && !/^1\/1$/.test(x.seen) ? " one" : ""}">${esc(x.seen)}</span>` : "");
+  const nodes = g.nodes.map((n) => `<div class="item${sel.kind === "node" && sel.id === n.id ? " sel" : ""}"><div class="eline">${ref(n.id)}${seen(n)}</div>${fields(n, ["id", "seen"])}</div>`).join("");
   // with a node picked, only the edges that touch it
   const shown = pick ? g.edges.filter((e) => e.source === pick || e.target === pick) : g.edges;
-  const edges = shown.map((e) => `<div class="item${sel.kind === "edge" && sel.id === e.id ? " sel" : ""}"><div class="eline"><button class="eid" data-edge="${esc(e.id)}">${esc(e.id)}</button>${ref(e.source)}<span class="arrow">→</span>${ref(e.target)}</div>${fields(e, ["id", "source", "target"])}</div>`).join("");
+  const edges = shown.map((e) => `<div class="item${sel.kind === "edge" && sel.id === e.id ? " sel" : ""}"><div class="eline"><button class="eid" data-edge="${esc(e.id)}">${esc(e.id)}</button>${ref(e.source)}<span class="arrow">→</span>${ref(e.target)}${seen(e)}</div>${fields(e, ["id", "source", "target", "seen"])}</div>`).join("");
   return split("extract:panes",
     pane("Nodes", String(g.nodes.length), `<div class="list" data-scroll="nodes">${nodes || `<div class="nothing">No nodes.</div>`}</div>`),
     pane("Edges", pick ? `${shown.length} of ${g.edges.length}` : String(g.edges.length), `<div class="list" data-scroll="edges">${edges || `<div class="nothing">${pick ? "No edges for this node." : "No edges."}</div>`}</div>`));
@@ -1244,7 +1257,7 @@ function editorHTML(step) {
 
 /* clicks, changes and slides: one listener for the whole main area */
 
-$("main").addEventListener("click", (e) => {
+$("main").addEventListener("click", async (e) => {
   const hit = (sel) => e.target.closest(sel);
   let el;
   // a version popup closes when you click anywhere else
@@ -1265,7 +1278,14 @@ $("main").addEventListener("click", (e) => {
       keep("appMode", "work");
       return chooseRun(el.dataset.openfile, el.dataset.openrun);
     }
-    return;
+    if ((el = hit("[data-selfile]"))) {
+      const file = el.dataset.selfile;
+      keep("setFile", state.setFile === file ? "" : file);
+      state.pick = null; state.sel = null;
+      await loadStable();
+      return renderAll();
+    }
+    // graph buttons, picks and edge taps fall through to the handlers below
   }
   if ((el = hit("[data-main]"))) { keep("main", el.dataset.main); return renderAll(); }
   if ((el = hit("#fab"))) return emptyArchive();
@@ -1456,14 +1476,20 @@ function caption(thing, skip) {
   return [thing.id, ...extra].join("\n");
 }
 
+// "3/5" is 0.6; an item with no count is fully there
+function supportOf(x) {
+  const m = /^(\d+)\/(\d+)$/.exec(x.seen || "");
+  return m && Number(m[2]) ? Number(m[1]) / Number(m[2]) : 1;
+}
+
 function drawGraph(g) {
   if (!window.cytoscape) { $("graph").innerHTML = `<div class="nothing">The drawing library didn't load (no internet?). Switch to json to see the graph.</div>`; return; }
   const css = getComputedStyle(document.documentElement), v = (name) => css.getPropertyValue(name).trim();
   const ids = new Set(g.nodes.map((n) => n.id));
   const elements = [
-    ...g.nodes.map((n) => ({ data: { id: "node:" + n.id, label: caption(n, ["id"]) } })),
+    ...g.nodes.map((n) => ({ data: { id: "node:" + n.id, label: caption(n, ["id"]), support: supportOf(n) } })),
     ...g.edges.filter((e) => ids.has(e.source) && ids.has(e.target)).map((e) => ({
-      data: { id: "edge:" + e.id, source: "node:" + e.source, target: "node:" + e.target, label: caption(e, ["id", "source", "target"]) },
+      data: { id: "edge:" + e.id, source: "node:" + e.source, target: "node:" + e.target, label: caption(e, ["id", "source", "target"]), support: supportOf(e) },
     })),
   ];
   const cy = cytoscape({
@@ -1474,12 +1500,12 @@ function drawGraph(g) {
       { selector: "node", style: {
         "label": "data(label)", "text-wrap": "wrap", "text-max-width": 180, "font-size": 13,
         "text-valign": "bottom", "text-margin-y": 5, "color": v("--ink"),
-        "background-color": v("--accent"), "width": 16, "height": 16 } },
+        "background-color": v("--accent"), "width": 16, "height": 16, "opacity": "mapData(support, 0, 1, 0.3, 1)" } },
       { selector: "edge", style: {
         "label": "data(label)", "text-wrap": "wrap", "font-size": 11, "color": v("--soft"),
         "text-background-color": v("--card"), "text-background-opacity": 1, "text-background-padding": 2,
         "width": 1.5, "line-color": v("--edge"), "target-arrow-color": v("--edge"),
-        "target-arrow-shape": "triangle", "curve-style": "bezier" } },
+        "target-arrow-shape": "triangle", "curve-style": "bezier", "opacity": "mapData(support, 0, 1, 0.3, 1)" } },
     ],
   });
   cy.on("tap", (e) => {
@@ -1510,6 +1536,16 @@ async function loadBatches() {
   await Promise.all([...need].filter((id) => !state.binfo[id] || state.binfo[id].running).map(async (id) => {
     state.binfo[id] = await (await fetch("/api/batches/" + encodeURIComponent(id))).json();
   }));
+  await loadStable();
+}
+// the combined graph of the open file: loaded again when another run of it finishes
+async function loadStable() {
+  const file = state.setFile, b = file && latestBatch(file), e = file && entryFor(file);
+  if (!b || !e) return;
+  const key = b.id + "|" + e.runs.filter((r) => !r.running).length;
+  if (state.stable[file] && state.stable[file].key === key) return;
+  const res = await fetch(`/api/stable/${encodeURIComponent(b.id)}/${encodeURIComponent(file)}`);
+  if (res.ok) state.stable[file] = { key, data: await res.json() };
 }
 async function saveSet(name, files) {
   const res = await fetch("/api/sets/" + encodeURIComponent(name), { method: "POST",
@@ -1645,9 +1681,10 @@ function fileRow(file) {
   const queued = e ? Math.max(0, e.planned - runs.length) : 0;
   const done = runs.filter((r) => !r.running && !r.error && r.nodes != null);
   const sum = (k) => runs.reduce((a, r) => a + (r[k] || 0), 0);
-  const nums = runs.length ? `nodes ${span(done.map((r) => r.nodes))} · edges ${span(done.map((r) => r.edges))} · ${tok(sum("input_tokens") + sum("output_tokens"))} tok · ${Math.round(sum("seconds"))} s` : "";
+  const held = e && e.stable != null ? `stable ${e.stable}% · one-offs ${e.oneoffs} · ` : "";
+  const nums = runs.length ? `${held}nodes ${span(done.map((r) => r.nodes))} · edges ${span(done.map((r) => r.edges))} · ${tok(sum("input_tokens") + sum("output_tokens"))} tok · ${Math.round(sum("seconds"))} s` : "";
   const dots = runs.map(dotFor).join("") + `<span class="rd q"></span>`.repeat(queued);
-  let html = `<div class="srow"><span class="sname">${esc(file)}</span><span class="dots">${dots}</span>
+  let html = `<div class="srow ${state.setFile === file ? "sel" : ""}" data-selfile="${esc(file)}"><span class="sname">${esc(file)}</span><span class="dots">${dots}</span>
     <span class="snum">${nums}</span><button class="ibtn" data-frun="${esc(file)}">${icon("play")}</button></div>`;
   if (state.setView === "detailed") {
     html += runs.map((r, i) => `<div class="sline" data-openrun="${esc(r.run)}" data-openfile="${esc(file)}">${dotFor(r)}
@@ -1661,7 +1698,24 @@ function fileRow(file) {
 function setsBody() {
   const set = currentSet();
   if (!set || !set.files.length) return `<div class="nothing"></div>`;
-  return `<div class="stbl" data-scroll="stbl">${set.files.map(fileRow).join("")}</div>`;
+  const open = state.setFile && set.files.includes(state.setFile);
+  return `<div class="stbl" data-scroll="stbl" ${open ? `style="flex:none;max-height:38%"` : ""}>${set.files.map(fileRow).join("")}</div>`
+    + (open ? stableHTML(state.setFile) : "");
+}
+
+// the open file's runs combined: every item, and how many runs it was in
+function stableHTML(file) {
+  const got = state.stable[file], d = got && got.data;
+  if (!d || !d.runs) return `<div class="nothing"></div>`;
+  const g = d.full;
+  const bar = `<div class="tabbar"><div class="tabs"></div><div class="controls">${graphControls(true)}</div></div>`;
+  if (state.show === "json") return bar + one(pane("Graph", `${d.runs} runs`, pre(rows(d[state.view]))));
+  if (state.show === "panes") return bar + graphPanes(g);
+  return bar + one(pane("Graph", `${d.runs} runs`, `<div id="graph" data-for="stable|${esc(file)}|${esc(got.key)}"></div>`));
+}
+function postSets() {
+  const got = state.setFile && state.stable[state.setFile];
+  if (state.show === "drawn" && got && got.data && got.data.runs && $("graph")) drawGraph(got.data.full);
 }
 
 async function startBatch(files) {

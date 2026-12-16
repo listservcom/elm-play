@@ -109,3 +109,16 @@ def test_sets_save_read_and_delete(roots):
     batch.delete_set("first", sets)
     assert batch.set_names(sets) == []
     assert isinstance(Path(sets), Path)
+
+
+def test_info_and_stable_report_what_held_still(roots):
+    bid = begin(roots, ["a.txt"], repeats=3)
+    got = wait(roots, bid)
+    entry = got["files"]["a.txt"]
+    # the pretend model says the same thing every time, but its second node has no label to match on,
+    # so that node is a one-off in each run: Maya and the edge are stable, the other three items are not
+    assert entry["stable"] == 40 and entry["oneoffs"] == 3
+    union = batch.stable(bid, "a.txt", roots / "batches")
+    assert union["runs"] == 3 and union["full"]["nodes"][0]["seen"] == "3/3"
+    with pytest.raises(FileNotFoundError):
+        batch.stable(bid, "b.txt", roots / "batches")
