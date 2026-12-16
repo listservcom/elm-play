@@ -1,0 +1,28 @@
+# Names
+
+The words we use, and what each one means here. If a word isn't on this list, we don't use it
+in code yet. When a word changes, change it here first.
+
+| Word | Means |
+| --- | --- |
+| sample | a file we put in: a text, a photo, a PDF |
+| step | one thing done to a sample: read, shrink, transcribe, extract |
+| read | step 1: a file becomes text (or page images, later) |
+| shrink | step 2 (later): page images become smaller images |
+| transcribe | step 3 (later): images become text, by asking a model |
+| extract | step 4: text becomes a graph, by asking a model |
+| run | one pass of steps over one sample (saved to disk in stage 1) |
+| settings | what you choose for a run: model, reasoning, base, add-ons |
+| model | the AI model we ask, like gpt-6-luna or claude-sonnet-5-5 |
+| reasoning | how hard the model thinks first: none, low, medium, high |
+| prompt | the instructions sent to the model: a base plus add-ons |
+| base | the stable part of a prompt, in `prompts/<step>/base/` |
+| add-on | a small piece tried on top of a base, in `prompts/<step>/addons/` |
+| call | one question to a model and its answer: what we sent, what came back |
+| graph | nodes and edges |
+| node | one thing in a graph; just an id for now (n1, n2, ...) |
+| edge | a connection from one node to another: id (e1, ...), source (s), target (t) |
+| compact / full | two views of a graph: short keys (s, t) or clear names (source, target) |
+| extras | keys the model added that our graph doesn't have yet |
+| problem | something in a graph that looks wrong, like an edge to a missing node |
+| note | what we tried and saw at a stage, in `notes/` |
