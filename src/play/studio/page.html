@@ -227,6 +227,38 @@
          justify-content: center; box-shadow: 0 4px 14px rgba(0, 0, 0, .18); }
   .fab[hidden] { display: none; }
   .fab .ic { width: 22px; height: 22px; }
+  /* the prep row: read, compress and transcribe, compact; extract below is full size */
+  .prep { display: flex; border-bottom: 1px solid var(--line); }
+  .prep .step.compact { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px;
+                        padding: 5px 10px 5px 14px; border-right: 1px solid var(--line); }
+  .prep .step.compact:last-child { border-right: 0; }
+  .prep .step.compact .t { font-weight: 600; white-space: nowrap; font-size: 13px; }
+  .prep .step.compact .t .dot { position: static; margin-right: 5px; }
+  .prep .step.compact .v { font-size: 12px; color: var(--soft); white-space: nowrap; overflow: hidden;
+                           text-overflow: ellipsis; max-width: 200px; }
+  .prep .step.compact .play, .prep .step.compact .gear { position: static; transform: none; opacity: 0;
+                                                         padding: 3px; }
+  .prep .step.compact:hover .play, .prep .step.compact:hover .gear,
+  .prep .step.compact.editing .gear { opacity: 1; }
+  .prep .step.compact .play.running { opacity: 1; }
+  .prep .step.compact + .step.compact::before { content: "→"; position: absolute; left: -9px; top: 50%;
+          transform: translateY(-50%); background: var(--card); color: var(--soft); font-size: 12px; line-height: 1;
+          padding: 3px 0; z-index: 2; }
+  .prep .step.compact { position: relative; }
+  .full-row { border-bottom: 1px solid var(--line); }
+  .full-row .step.full { position: relative; padding: 12px 52px 12px var(--in); min-height: 82px; cursor: pointer; }
+  .full-row .step.full .n { color: var(--soft); font-size: 12px; }
+  .full-row .step.full .t { font-weight: 600; }
+  .full-row .step.full .t .d { color: var(--soft); font-weight: 400; font-size: 12px; }
+  .full-row .step.full .v { color: var(--soft); font-size: 12px; margin-top: 3px; line-height: 1.35; white-space: normal; }
+  .full-row .step.full .dot { position: absolute; left: 10px; top: 14px; }
+  .full-row .step.full .play { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); }
+  .full-row .step.full .gear { position: absolute; right: 10px; bottom: 8px; }
+  .full-row .step.full.off { color: var(--soft); opacity: .6; }
+  .full-row .step.full.on { background: var(--accent-soft); box-shadow: inset 0 -2px 0 var(--accent); }
+  .full-row .step.full:hover { background: var(--hover); }
+  .full-row .step.full:hover .play, .full-row .step.full:hover .gear, .full-row .step.full.editing .gear { opacity: 1; }
+  .full-row .step.full .play.running { opacity: 1; }
 </style>
 </head>
 <body>
@@ -660,7 +692,8 @@ function runHead() {
   return headBar(`<h2>${esc(sampleName(s))}</h2>`, "run", info, !!s.error);
 }
 
-function card(p, s, failedAt) {
+// a step card. The first three are compact, in one row; extract is the full card under them
+function card(p, s, failedAt, compact) {
   const ran = stepRan(p.key);
   const applicable = p.key === "read" || ran || s.pages > 0;
   const running = s.running && s.steps.at(-1) === p.key;
@@ -673,23 +706,27 @@ function card(p, s, failedAt) {
     if (ran && settingText(p.key, s.settings[p.key]) !== text) text += ` · ran ${settingText(p.key, s.settings[p.key])}`;
   }
   const canPlay = !!state.run && !s.running && applicable;
+  const dot = failedAt === p.key ? `<span class="dot"></span>` : "";
+  const flags = `${ran ? (state.step === p.key ? "on" : "") : "off"} ${state.editing === p.key ? "editing" : ""}`;
+  const play = `<button class="play ${running ? "running" : ""}" data-play="${p.key}" ${canPlay || running ? "" : "disabled"}>${running ? icon("loader") : icon("play")}</button>`;
+  const gear = p.key !== "read" ? `<button class="gear" data-gear="${p.key}">${icon("gear")}</button>` : "";
+  if (compact) {
+    return `<div class="step compact ${flags}" data-step="${p.key}"><span class="t">${dot}${p.t}</span><span class="v">${esc(text)}</span>${play}${gear}</div>`;
+  }
   return `
-    <div class="step ${ran ? (state.step === p.key ? "on" : "") : "off"} ${state.editing === p.key ? "editing" : ""}" data-step="${p.key}">
-      <div class="srow">
-        <span class="t">${p.t}${failedAt === p.key ? `<span class="dot"></span>` : ""}</span>
-        <button class="play ${running ? "running" : ""}" data-play="${p.key}" ${canPlay || running ? "" : "disabled"}>${running ? icon("loader") : icon("play")}</button>
-      </div>
-      <div class="srow">
-        <span class="v">${esc(text)}</span>
-        ${p.key !== "read" ? `<button class="gear" data-gear="${p.key}">${icon("gear")}</button>` : `<span class="gspace"></span>`}
-      </div>
+    <div class="step full ${flags}" data-step="${p.key}">
+      <div class="n">step ${p.n}</div>
+      <div class="t">${p.t} <span class="d">(${p.d})</span></div>
+      <div class="v">${esc(text)}</div>
+      ${dot}${play}${gear}
     </div>`;
 }
 
 function cardsHTML() {
   const s = state.info.summary;
   const failedAt = s.error ? s.error.split(":")[0] : null;
-  return `<div class="steps">${STEPS.map((p) => card(p, s, failedAt)).join("")}</div>`;
+  return `<div class="prep">${STEPS.slice(0, 3).map((p) => card(p, s, failedAt, true)).join("")}</div>
+    <div class="full-row">${card(STEPS[3], s, failedAt, false)}</div>`;
 }
 
 function archiveHead() {
