@@ -107,11 +107,13 @@ def new_folder(sample: Path, root: Path | None = None) -> Path:
     slug = re.sub(r"[^a-z0-9]+", "-", sample.stem.lower()).strip("-") or "sample"
     base = f"{datetime.now():%Y-%m-%d-%H%M}-{slug}"
     folder, n = root / base, 1
-    while folder.exists():
-        n += 1
-        folder = root / f"{base}-{n}"
-    folder.mkdir(parents=True)
-    return folder
+    while True:  # mkdir is the check, so two runs started together never get the same folder
+        try:
+            folder.mkdir(parents=True)
+            return folder
+        except FileExistsError:
+            n += 1
+            folder = root / f"{base}-{n}"
 
 
 ORDER = ["read", "compress", "transcribe", "extract"]

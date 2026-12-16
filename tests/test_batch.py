@@ -1,0 +1,111 @@
+import time
+from pathlib import Path
+
+import pytest
+
+from play import batch, runs
+from play.settings import Settings
+from tests.fakes import fake, photo
+
+
+@pytest.fixture
+def roots(tmp_path, monkeypatch):
+    monkeypatch.setattr(runs, "RUNS", tmp_path / "runs")
+    (tmp_path / "samples").mkdir()
+    (tmp_path / "samples" / "a.txt").write_text("Maya met Raj.")
+    (tmp_path / "samples" / "b.txt").write_text("Raj met Lee.")
+    photo(tmp_path / "samples" / "p.jpg")
+    return tmp_path
+
+
+def find_sample(root):
+    def find(name):
+        path = root / "samples" / name
+        if not path.is_file():  # like the studio's own lookup
+            raise ValueError(f"no sample called {name!r}")
+        return path
+
+    return find
+
+
+def wait(root, batch_id):
+    for _ in range(400):
+        data = batch.read_batch(batch_id, root / "batches")
+        if not data["running"]:
+            return batch.info(batch_id, root / "batches")
+        time.sleep(0.05)
+    raise AssertionError("the batch did not finish")
+
+
+def begin(root, files, repeats=3, repeat_from="extract", ask=None):
+    return batch.start(
+        "trial",
+        files,
+        Settings(),
+        repeats,
+        repeat_from,
+        2,
+        find_sample(root),
+        ask or fake(),
+        root / "batches",
+    )
+
+
+def test_repeats_start_from_extract_and_reuse_the_first_run(roots):
+    got = wait(roots, begin(roots, ["a.txt", "b.txt"]))
+    for file in ("a.txt", "b.txt"):
+        entry = got["files"][file]
+        assert len(entry["runs"]) == 3 and entry["planned"] == 3
+        assert all(not r["running"] and not r["error"] for r in entry["runs"])
+    reused = [
+        runs.Summary.model_validate_json((runs.find(r["run"]) / "summary.json").read_text()).reused
+        for r in got["files"]["a.txt"]["runs"]
+    ]
+    assert sorted(len(x) for x in reused) == [
+        0,
+        1,
+        1,
+    ]  # the first run reuses nothing; a text file has read to reuse
+
+
+def test_repeat_from_read_runs_everything_again(roots):
+    got = wait(roots, begin(roots, ["p.jpg"], repeats=2, repeat_from="read"))
+    summaries = [
+        runs.Summary.model_validate_json((runs.find(r["run"]) / "summary.json").read_text())
+        for r in got["files"]["p.jpg"]["runs"]
+    ]
+    assert [s.reused for s in summaries] == [[], []]
+
+
+def test_repeats_are_skipped_when_the_first_run_left_nothing_to_reuse(roots):
+    # a photo whose transcribe step fails has no text, so extract can't start from it
+    got = wait(roots, begin(roots, ["p.jpg"], repeats=4, ask=fake(error="boom", transcript="")))
+    entry = got["files"]["p.jpg"]
+    assert len(entry["runs"]) == 1 and entry["skipped"] == 3 and entry["planned"] == 1
+
+
+def test_parallel_runs_get_their_own_folders(roots):
+    got = wait(roots, begin(roots, ["a.txt"], repeats=6, repeat_from="read"))
+    names = [r["run"] for r in got["files"]["a.txt"]["runs"]]
+    assert len(set(names)) == 6
+
+
+def test_no_files_or_missing_files_are_refused(roots):
+    with pytest.raises(ValueError):
+        begin(roots, [])
+    with pytest.raises(ValueError):
+        begin(roots, ["nope.txt"])
+    with pytest.raises(ValueError):
+        begin(roots, ["a.txt"], repeat_from="transcribe")
+
+
+def test_sets_save_read_and_delete(roots):
+    sets = roots / "sets"
+    batch.write_set("first", ["a.txt", "../a.txt", "b.txt"], sets)
+    assert batch.read_set("first", sets) == ["a.txt", "b.txt"]
+    assert batch.set_names(sets) == ["first"]
+    with pytest.raises(ValueError):
+        batch.write_set("../x", [], sets)
+    batch.delete_set("first", sets)
+    assert batch.set_names(sets) == []
+    assert isinstance(Path(sets), Path)

@@ -84,7 +84,9 @@ def save_version(step: str, part: str, name: str, root: Path = PROMPTS) -> None:
     """Copy the live files of a part into a new version, and make it the current one."""
     name = name.strip()
     if not VERSION_NAME.fullmatch(name):
-        raise ValueError("a version name is 1 to 40 letters, numbers, spaces, dots, dashes or underscores")
+        raise ValueError(
+            "a version name is 1 to 40 letters, numbers, spaces, dots, dashes or underscores"
+        )
     if name.casefold() in {v.casefold() for v in versions(step, part, root)}:
         raise FileExistsError(f"there is already a version called {name!r}")
     stems = names(step, part, root)
