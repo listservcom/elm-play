@@ -20,8 +20,8 @@ def test_extract_again_reuses_the_steps_before(tmp_path):
     settings.transcribe.reasoning = "high"  # not used: transcribe is copied from the first run
     again = runs.run_sample(picture, settings, root, ask=fake(), origin=first, start="extract")
     s = summary_of(again)
-    assert s["steps"] == ["read", "shrink", "transcribe", "extract"]
-    assert s["reused"] == ["read", "shrink", "transcribe"] and s["reused_from"] == first.name
+    assert s["steps"] == ["read", "compress", "transcribe", "extract"]
+    assert s["reused"] == ["read", "compress", "transcribe"] and s["reused_from"] == first.name
     assert s["input_tokens"] == 10  # only extract asked a model
     assert (
         s["settings"]["transcribe"]["reasoning"] == "low"
@@ -33,17 +33,17 @@ def test_extract_again_reuses_the_steps_before(tmp_path):
     assert "CORNER CYCLES" in json.loads((again / "4-extract" / "call.json").read_text())["text"]
 
 
-def test_shrink_again_reuses_only_the_read_step(tmp_path):
+def test_compress_again_reuses_only_the_read_step(tmp_path):
     root = tmp_path / "runs"
     picture = photo(tmp_path / "receipt.png")
     first = runs.run_sample(picture, Settings(), root, ask=fake())
     settings = Settings()
-    settings.shrink.quality = 40
-    again = runs.run_sample(picture, settings, root, ask=fake(), origin=first, start="shrink")
+    settings.compress.quality = 40
+    again = runs.run_sample(picture, settings, root, ask=fake(), origin=first, start="compress")
     s = summary_of(again)
     assert s["reused"] == ["read"]
     assert s["input_tokens"] == 20  # transcribe and extract asked
-    assert s["settings"]["shrink"]["quality"] == 40
+    assert s["settings"]["compress"]["quality"] == 40
 
 
 def test_a_text_run_has_no_pages_to_transcribe(tmp_path):

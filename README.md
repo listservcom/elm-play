@@ -13,7 +13,7 @@ time. We start with the smallest graph there is and grow it only when a sample s
 ## The steps
 
 1. **read**: a file becomes text
-2. **shrink**: pages (photos, scans) become smaller pages
+2. **compress**: pages (photos, scans) become smaller pages
 3. **transcribe**: pages become text, read by a model
 4. **extract**: text becomes a graph
 

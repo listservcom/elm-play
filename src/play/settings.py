@@ -1,7 +1,7 @@
 """Settings: what you choose for a run, step by step. Each one can be changed on every run.
 
 {
-  "shrink":     {"longest_side": 1600, "quality": 85},
+  "compress":     {"longest_side": 1600, "quality": 85},
   "transcribe": {"model": "gpt-6-luna", "reasoning": "low", "base": "plain", "addons": []},
   "extract":    {"model": "gpt-6-luna", "reasoning": "low", "base": "graph-this-document",
                  "addons": [], "send_images": true}
@@ -15,9 +15,9 @@ from pydantic import BaseModel
 Reasoning = Literal["none", "low", "medium", "high"]
 
 
-class Shrink(BaseModel):
+class Compress(BaseModel):
     longest_side: int = 1600
-    """Pages are scaled down until their longest side is at most this many pixels."""
+    """Pages are scaled down until their longest side is at most this many pixels. 0 keeps the original size."""
     quality: int = 85
     """JPEG quality, 1 to 100. Lower is smaller and blurrier."""
 
@@ -42,10 +42,10 @@ class Transcribe(AskSettings):
 class Extract(AskSettings):
     base: str = "graph-this-document"
     send_images: bool = True
-    """For a sample with pages, also send the shrunk pages along with the text."""
+    """For a sample with pages, also send the compressed pages along with the text."""
 
 
 class Settings(BaseModel):
-    shrink: Shrink = Shrink()
+    compress: Compress = Compress()
     transcribe: Transcribe = Transcribe()
     extract: Extract = Extract()

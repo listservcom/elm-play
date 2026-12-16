@@ -6,10 +6,10 @@ in code yet. When a word changes, change it here first.
 | Word | Means |
 | --- | --- |
 | sample | a file we put in: a text, a photo, a PDF |
-| step | one thing done to a sample: read, shrink, transcribe, extract |
+| step | one thing done to a sample: read, compress, transcribe, extract |
 | read | step 1: a file becomes text, or pages |
 | page | one image of a sample: a photo, or one sheet of a scanned PDF |
-| shrink | step 2: pages become smaller pages, to cost less to send |
+| compress | step 2: pages become smaller pages, to cost less to send |
 | transcribe | step 3: pages become text, by asking a model to read them |
 | extract | step 4: text becomes a graph, by asking a model |
 | run | one pass of the steps over one sample, saved as a folder in `work/runs/` |

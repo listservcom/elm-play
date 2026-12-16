@@ -17,7 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote
 
-from play import runs
+from play import prompts, runs
 from play.ask import ask
 from play.settings import Settings
 from play.steps.read import IMAGE_FILES, TEXT_FILES
@@ -61,10 +61,10 @@ def run_info(folder: Path) -> dict:
             "text": text_of(f["read"] / "text.txt"),
             "pages": pages_in(f["read"]),
         }
-    if f["shrink"].exists():
-        info["steps"]["shrink"] = {
-            "pages": pages_in(f["shrink"]),
-            "sizes": json_of(f["shrink"] / "sizes.json") or [],
+    if f["compress"].exists():
+        info["steps"]["compress"] = {
+            "pages": pages_in(f["compress"]),
+            "sizes": json_of(f["compress"] / "sizes.json") or [],
         }
     for step in ("transcribe", "extract"):
         if f[step].exists():
@@ -82,6 +82,14 @@ def run_info(folder: Path) -> dict:
             else None
         )
     return info
+
+
+def prompt_options() -> dict:
+    """The base prompts and add-ons there are for the steps that ask a model."""
+    return {
+        step: {"base": prompts.names(step, "base"), "addons": prompts.names(step, "addons")}
+        for step in ("transcribe", "extract")
+    }
 
 
 def keys_status() -> dict:
@@ -133,9 +141,13 @@ def start_run(body: dict) -> str:
     exists. With from_run, the steps before from_step are copied from that run. The run keeps
     going, and its summary says when it is done."""
     if body.get("from_run"):
-        origin = runs.find(str(body["from_run"]))
-        sample = Path(json.loads((origin / "summary.json").read_text())["sample"])
+        found = runs.find(str(body["from_run"]))
         start = str(body.get("from_step") or "extract")
+        recorded = Path(json.loads((found / "summary.json").read_text())["sample"])
+        if start == "read":  # the whole run again, from the sample itself
+            origin, sample = None, find_sample(recorded.name)
+        else:
+            origin, sample = found, recorded
     else:
         origin, start = None, "read"
         sample = find_sample(str(body.get("sample", "")))
@@ -192,7 +204,9 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/":
                 self.send(200, PAGE.read_bytes(), "text/html; charset=utf-8")
             elif self.path == "/api/status":
-                self.send_json({"keys": keys_status(), "samples": sample_names()})
+                self.send_json(
+                    {"keys": keys_status(), "samples": sample_names(), "prompts": prompt_options()}
+                )
             elif self.path == "/api/runs":
                 self.send_json([s.model_dump(mode="json") for s in runs.all_runs()])
             elif self.path.startswith("/files/"):

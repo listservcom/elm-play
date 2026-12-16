@@ -35,10 +35,10 @@ def test_a_run_starts_from_the_page_and_finishes(studio):
 
 def test_a_photo_runs_every_step(studio):
     name = server.start_run(
-        {"sample": "receipt.jpg", "settings": {"shrink": {"longest_side": 800}}}
+        {"sample": "receipt.jpg", "settings": {"compress": {"longest_side": 800}}}
     )
     summary = wait_done(studio / "runs" / name)
-    assert summary["steps"] == ["read", "shrink", "transcribe", "extract"]
+    assert summary["steps"] == ["read", "compress", "transcribe", "extract"]
 
 
 def test_settings_from_the_page_are_used(studio):
@@ -79,4 +79,8 @@ def test_a_run_can_start_from_an_earlier_run(studio):
     wait_done(studio / "runs" / first)
     again = server.start_run({"from_run": first, "from_step": "extract", "settings": {}})
     summary = wait_done(studio / "runs" / again)
-    assert summary["reused_from"] == first and summary["reused"] == ["read", "shrink", "transcribe"]
+    assert summary["reused_from"] == first and summary["reused"] == [
+        "read",
+        "compress",
+        "transcribe",
+    ]

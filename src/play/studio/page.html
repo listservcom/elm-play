@@ -11,7 +11,7 @@
     --accent: #2f6f62; --accent-soft: #e3efeb; --red: #c2413a; --red-soft: #fbeceb;
     --side: #fbfaf7; --hover: #f1eee7; --warn: #9a6a2c; --edge: #b8b2a8; --on-ink: #ffffff;
     --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-    --in: 24px;  /* how far content sits inside each area */
+    --in: 24px;
     color-scheme: light;
   }
   :root[data-theme="dark"] {
@@ -24,21 +24,21 @@
   body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
          color: var(--ink); background: var(--card); display: flex; height: 100vh; overflow: hidden; }
   button { font: inherit; color: inherit; cursor: pointer; }
+  button:disabled { cursor: default; opacity: .4; }
   code { font-family: var(--mono); }
+  .ic { width: 18px; height: 18px; flex: none; display: block; }
 
-  /* runs, on the left */
+  /* runs, on the left: also where files are dropped */
   aside { width: 290px; flex: none; border-right: 1px solid var(--line); display: flex;
           flex-direction: column; background: var(--side); }
+  aside.dropping { box-shadow: inset 0 0 0 2px var(--accent); }
   .bar { display: flex; align-items: center; justify-content: space-between; min-height: 52px;
-         padding: 0 12px 0 18px; border-bottom: 1px solid var(--line); }
+         padding: 0 10px 0 18px; border-bottom: 1px solid var(--line); }
   .bar h1 { font-size: 15px; margin: 0; letter-spacing: .02em; }
   .bar h1 span { color: var(--soft); font-weight: 400; }
-  #theme, #rail { border: 0; background: none; color: var(--soft); padding: 6px; border-radius: 8px; display: flex; }
-  #theme:hover, #rail:hover { background: var(--hover); color: var(--ink); }
-  #theme svg, #rail svg { width: 18px; height: 18px; }
-  aside.collapsed { width: 64px; }
-  aside.collapsed .bar { flex-direction: column; justify-content: center; gap: 12px; padding: 12px 0; }
-  aside.collapsed .bar h1, aside.collapsed #filter, aside.collapsed #runs { display: none; }
+  .ibtn { border: 0; background: none; color: var(--soft); padding: 6px; border-radius: 8px; display: flex; }
+  .ibtn:hover { background: var(--hover); color: var(--ink); }
+  .bar .ends { display: flex; gap: 2px; }
   #filter { border: 0; border-bottom: 1px solid var(--line); padding: 11px 18px; background: transparent;
             font: inherit; color: var(--ink); outline: none; }
   #filter:focus { background: var(--card); }
@@ -59,78 +59,67 @@
   .run:hover .x { opacity: 1; }
   .run .x:hover { color: var(--red); }
   .empty, .nothing { color: var(--soft); padding: 18px var(--in); }
-  #newrun { margin: 12px 18px 4px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px;
-            background: var(--card); text-align: left; font-weight: 600; }
-  #newrun:hover { background: var(--hover); }
-  aside.collapsed #newrun { display: none; }
+  aside.collapsed { width: 64px; }
+  aside.collapsed .bar { flex-direction: column; justify-content: center; gap: 12px; padding: 12px 0; }
+  aside.collapsed .bar h1, aside.collapsed #filter, aside.collapsed #runs { display: none; }
 
-  /* a new run: a form with a section per step, then Run */
-  .form { flex: 1; min-height: 0; overflow: auto; padding: 18px var(--in) 40px; display: grid;
-          grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 24px 28px; align-content: start; }
-  .form section { display: flex; flex-direction: column; gap: 10px; }
-  .form h3 { margin: 0 0 2px; font-size: 13px; }
-  .field { display: flex; flex-direction: column; gap: 4px; }
-  .field > span { font-size: 12px; color: var(--soft); }
-  .field input, .field select { padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px;
-                                background: var(--card); color: var(--ink); font: inherit; min-width: 0; }
-  .check { font-size: 13px; display: flex; gap: 8px; align-items: center; }
-  .actions { grid-column: 1 / -1; display: flex; gap: 14px; align-items: center; }
-  #go { padding: 8px 20px; border: 0; border-radius: 8px; background: var(--accent); color: var(--on-ink);
-        font-weight: 600; }
-  #go:hover { filter: brightness(1.08); }
-
-  /* the run, on the right: flush areas stacked top to bottom */
+  /* the run, on the right */
   main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   header { padding: 16px var(--in) 14px; border-bottom: 1px solid var(--line); }
   header h2 { margin: 0; font-size: 19px; }
   header .when { color: var(--soft); font-size: 12px; }
-  .chips { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-  .chip { border: 1px solid var(--line); border-radius: 99px; padding: 1px 10px; font-size: 12px;
-          background: var(--card); }
-  .chip b { font-weight: 600; }
   .error { margin-top: 10px; color: var(--red); font-size: 13px; cursor: pointer; }
   .error pre { margin: 6px 0 0; padding: 8px 12px; background: var(--red-soft); border-radius: 6px;
                white-space: pre-wrap; color: var(--ink); font: 12px var(--mono); }
   .error .label { color: var(--soft); margin-left: 4px; }
+  .reused { margin-top: 6px; color: var(--soft); font-size: 12.5px; }
 
-  /* the steps, as one flush row */
+  /* the steps: four cards in one flush row */
   .steps { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid var(--line); }
-  .step { position: relative; border: 0; border-right: 1px solid var(--line); background: none;
-          padding: 10px var(--in) 11px; text-align: left; box-shadow: inset 0 -2px 0 transparent; }
+  .step { position: relative; padding: 12px 52px 12px var(--in); min-height: 82px; border-right: 1px solid var(--line);
+          box-shadow: inset 0 -2px 0 transparent; cursor: pointer; }
   .step:last-child { border-right: 0; }
-  .step:not(.off):hover { background: var(--hover); }
-  .step.on, .step.on:hover { background: var(--accent-soft); box-shadow: inset 0 -2px 0 var(--accent); }
-  .step.off { cursor: default; color: var(--soft); opacity: .55; }
+  .step:hover { background: var(--hover); }
+  .step.on { background: var(--accent-soft); box-shadow: inset 0 -2px 0 var(--accent); }
+  .step.off { color: var(--soft); opacity: .6; }
+  .step.editing { background: var(--hover); }
   .step .n { color: var(--soft); font-size: 12px; }
   .step .t { font-weight: 600; }
-  .step .d { color: var(--soft); font-size: 12px; }
-  .step .dot { position: absolute; right: 14px; top: 14px; }
-  .step + .step::before { content: "→"; position: absolute; left: -7px; top: 50%;
-          transform: translateY(-50%); background: var(--card); color: var(--soft); font-size: 12px;
-          line-height: 1; padding: 3px 0; z-index: 2; opacity: 1; }
-  .step.off::before { opacity: 1; }
+  .step .t .d { color: var(--soft); font-weight: 400; font-size: 12px; }
+  .step .v { color: var(--soft); font-size: 12px; margin-top: 3px; line-height: 1.35; }
+  .step .dot { position: absolute; left: 10px; top: 14px; }
+  .step + .step::before { content: "→"; position: absolute; left: -8px; top: 50%; transform: translateY(-50%);
+          background: var(--card); color: var(--soft); font-size: 12px; line-height: 1; padding: 3px 0; z-index: 2; }
+  .play, .gear { position: absolute; right: 10px; border: 0; background: none; color: var(--soft);
+                 padding: 5px; border-radius: 8px; display: flex; opacity: 0; transition: opacity .15s; }
+  .play { top: 50%; transform: translateY(-50%); }
+  .gear { bottom: 8px; }
+  .play:hover:not(:disabled), .gear:hover { background: var(--card); color: var(--ink); }
+  .step:hover .play, .step:hover .gear, .step.editing .gear { opacity: 1; }
+  .play.running { opacity: 1; color: var(--accent); }
+  .play.running .ic { animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
 
-  /* tabs: plain labels, with controls on the right */
+  /* the bar above what a step shows: text tabs on the left, icon toggles on the right */
   .tabbar { display: flex; align-items: stretch; justify-content: space-between;
             border-bottom: 1px solid var(--line); padding: 0 var(--in); min-height: 40px; }
   .tabs { display: flex; gap: 22px; }
-  .tab { border: 0; background: none; padding: 0; color: var(--soft);
-         box-shadow: inset 0 -2px 0 transparent; }
+  .tab { border: 0; background: none; padding: 0; color: var(--soft); box-shadow: inset 0 -2px 0 transparent; }
   .tab:hover { color: var(--ink); }
   .tab.on { color: var(--ink); font-weight: 600; box-shadow: inset 0 -2px 0 var(--ink); }
   .controls { display: flex; gap: 10px; align-items: center; }
   .pick { display: inline-flex; border: 1px solid var(--line); border-radius: 99px; overflow: hidden; }
-  .pick button { border: 0; background: none; padding: 2px 11px; font-size: 12px; color: var(--soft); }
+  .pick button { border: 0; background: none; padding: 3px 11px; font-size: 12px; color: var(--soft);
+                 display: flex; align-items: center; }
   .pick button + button { border-left: 1px solid var(--line); }
   .pick button.on { background: var(--ink); color: var(--on-ink); }
+  .pick.icons button { padding: 4px 9px; }
+  .pick.icons .ic { width: 16px; height: 16px; }
 
-  /* notes about a graph: plain text, not chips */
   .notes { padding: 8px var(--in); border-bottom: 1px solid var(--line); font-size: 12.5px; }
   .notes div + div { margin-top: 2px; }
   .notes .warn { color: var(--warn); }
   .notes .what { color: var(--soft); }
-
-  /* what a step shows: flush columns that fill the rest of the page */
   .body { flex: 1; min-height: 0; display: grid; grid-auto-columns: 1fr; grid-auto-flow: column; }
   .col { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
   .col + .col { border-left: 1px solid var(--line); }
@@ -145,83 +134,66 @@
   figure img { display: block; max-width: 100%; max-height: 70vh; border: 1px solid var(--line); background: var(--side); }
   figcaption { margin-top: 5px; font-size: 12px; color: var(--soft); }
   iframe.pdf { flex: 1; border: 0; width: 100%; }
-  .chip .what { color: var(--soft); }
+
+  /* the settings view for a step */
+  .editor { flex: 1; overflow: auto; padding: 18px var(--in) 40px; display: flex; flex-direction: column; gap: 16px; }
+  .editor .etitle { font-weight: 600; }
+  .editor .hint { color: var(--soft); font-size: 12.5px; }
+  .row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+  .lbl { width: 112px; color: var(--soft); font-size: 12.5px; }
+  .pills { display: flex; gap: 6px; flex-wrap: wrap; }
+  .pill { border: 1px solid var(--line); background: var(--card); border-radius: 99px; padding: 4px 12px;
+          font-size: 12.5px; color: var(--ink); }
+  .pill:hover { background: var(--hover); }
+  .pill.on { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+  .model { padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card);
+           color: var(--ink); font: inherit; width: 260px; }
+  .go { display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border: 0; border-radius: 8px;
+        background: var(--accent); color: var(--on-ink); font-weight: 600; }
+  .go .ic { width: 16px; height: 16px; }
+
+  /* the chips in the header of a run */
+  .plain { padding: 0 var(--in); }
 </style>
 </head>
 <body>
-<aside>
+<aside id="rail">
   <div class="bar">
     <h1>play <span>studio</span></h1>
-    <button id="rail" title="Show or hide the runs list">
-      <!-- lucide: panel-left -->
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg>
-    </button>
-    <button id="theme" title="Switch light and dark">
-      <!-- lucide: sun -->
-      <svg class="sun" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
-      <!-- lucide: moon -->
-      <svg class="moon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
-    </button>
+    <span class="ends">
+      <button class="ibtn" id="add" title="Add a sample: pick files, or drop them on this list" data-icon="plus"></button>
+      <button class="ibtn" id="panel" title="Show or hide the runs list" data-icon="panel"></button>
+      <button class="ibtn" id="theme" title="Switch light and dark"><span data-icon="sun"></span><span data-icon="moon"></span></button>
+    </span>
   </div>
-  <button id="newrun">+ New run</button>
   <input id="filter" placeholder="Filter runs" autocomplete="off">
   <div id="runs"></div>
+  <input type="file" id="picker" multiple hidden accept=".txt,.md,.jpg,.jpeg,.png,.webp,.pdf">
 </aside>
 <main id="main"></main>
 
 <script>
-/* choices that stay between visits: theme, tab, and how things are shown */
-function remembered(key, fallback) { try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; } }
-function remember(key, value) { try { localStorage.setItem(key, value); } catch {} }
-
-const DEFAULT_FORM = {
-  shrink: { longest_side: 1600, quality: 85 },
-  transcribe: { model: "gpt-6-luna", reasoning: "low", base: "plain", addons: [] },
-  extract: { model: "gpt-6-luna", reasoning: "low", base: "graph-this-document", addons: [], send_images: true },
+const ICONS = {
+  plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+  play: '<polygon points="6 3 20 12 6 21 6 3"/>',
+  loader: '<path d="M21 12a9 9 0 1 1-6.219-8.56"/>',
+  gear: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
+  braces: '<path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1"/><path d="M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1"/>',
+  network: '<rect x="16" y="16" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="9" y="2" width="6" height="6" rx="1"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"/><path d="M12 12V8"/>',
+  minimize: '<path d="M4 14h6v6"/><path d="M20 10h-6V4"/><path d="m14 10 7-7"/><path d="m3 21 7-7"/>',
+  maximize: '<path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/>',
+  panel: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
+  moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
 };
-
-const state = {
-  runs: [], run: null, info: null, step: "extract", showError: false,
-  newRun: false, keys: {}, samples: [],
-  form: JSON.parse(remembered("form", "null")) || DEFAULT_FORM,
-  tabs: { transcribe: remembered("tab-transcribe", "text"), extract: remembered("tab-extract", "graph") },
-  show: remembered("show", "json"),         // the graph as json or drawn
-  view: remembered("view", "compact"),      // json keys: compact or full
-  callShow: remembered("callShow", "both"), // the call: sent and answer, or the whole call
-};
-
-/* the runs list can be hidden to give the run more room; the choice is remembered */
-function setRail(open) {
-  document.querySelector("aside").classList.toggle("collapsed", !open);
-  remember("rail", open ? "open" : "closed");
-}
-setRail(remembered("rail", "open") === "open");
-document.getElementById("rail").onclick = () =>
-  setRail(document.querySelector("aside").classList.contains("collapsed"));
-
-/* light and dark: follows your system until you click the toggle */
-function setTheme(theme) {
-  document.documentElement.dataset.theme = theme;
-  document.querySelector("#theme .sun").style.display = theme === "dark" ? "" : "none";
-  document.querySelector("#theme .moon").style.display = theme === "dark" ? "none" : "";
-}
-setTheme(remembered("theme", matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
-document.getElementById("theme").onclick = () => {
-  const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-  remember("theme", next); setTheme(next);
-  if (state.info) drawStep();  // redraw the graph in the new colors
-};
-
-const STEPS = [
-  { key: "read", n: 1, t: "read", d: "file → text" },
-  { key: "shrink", n: 2, t: "shrink", d: "images → smaller images" },
-  { key: "transcribe", n: 3, t: "transcribe", d: "images → text" },
-  { key: "extract", n: 4, t: "extract", d: "text → graph" },
-];
+const icon = (name) => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
+document.querySelectorAll("[data-icon]").forEach((el) => { el.innerHTML = icon(el.dataset.icon); });
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const json = (v) => JSON.stringify(v, null, 2);
+function remembered(key, fallback) { try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; } }
+function remember(key, value) { try { localStorage.setItem(key, value); } catch {} }
 // a graph as JSON with one node or edge per line, like `play show`
 function rows(g) {
   const keys = Object.keys(g);
@@ -231,6 +203,57 @@ function rows(g) {
     return `  "${k}": ${JSON.stringify(v)}${comma}`;
   }).join("\n") + "\n}";
 }
+
+const STEPS = [
+  { key: "read", n: 1, t: "read", d: "file → text" },
+  { key: "compress", n: 2, t: "compress", d: "pages → smaller pages" },
+  { key: "transcribe", n: 3, t: "transcribe", d: "pages → text" },
+  { key: "extract", n: 4, t: "extract", d: "text → graph" },
+];
+const LEVELS = ["none", "low", "medium", "high"];
+const DEFAULT_SETTINGS = {
+  compress: { longest_side: 1600, quality: 85 },
+  transcribe: { model: "gpt-6-luna", reasoning: "low", base: "plain", addons: [] },
+  extract: { model: "gpt-6-luna", reasoning: "low", base: "graph-this-document", addons: [], send_images: true },
+};
+function loadSettings() {
+  try {
+    const saved = JSON.parse(remembered("settings", "null"));
+    if (saved && saved.compress && saved.transcribe && saved.extract) return saved;
+  } catch {}
+  return structuredClone(DEFAULT_SETTINGS);
+}
+
+const state = {
+  runs: [], run: null, info: null, step: "extract", showError: false, editing: null,
+  keys: {}, samples: [], prompts: { transcribe: { base: [], addons: [] }, extract: { base: [], addons: [] } },
+  settings: loadSettings(),
+  tabs: { transcribe: remembered("tab-transcribe", "text"), extract: remembered("tab-extract", "graph") },
+  show: remembered("show", "json"),         // the graph: json or drawn
+  view: remembered("view", "compact"),      // json keys: compact or full
+  callShow: remembered("callShow", "both"), // the call: sent and answer, or whole
+};
+
+/* light and dark: follows your system until you click the toggle */
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  $("theme").querySelector('[data-icon="sun"]').style.display = theme === "dark" ? "" : "none";
+  $("theme").querySelector('[data-icon="moon"]').style.display = theme === "dark" ? "none" : "";
+}
+setTheme(remembered("theme", matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+$("theme").onclick = () => {
+  const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  remember("theme", next); setTheme(next);
+  if (state.info) drawStep();
+};
+
+/* the runs list can be hidden to give the run more room */
+function setRail(open) {
+  document.querySelector("aside").classList.toggle("collapsed", !open);
+  remember("rail", open ? "open" : "closed");
+}
+setRail(remembered("rail", "open") === "open");
+$("panel").onclick = () => setRail(document.querySelector("aside").classList.contains("collapsed"));
 
 function sampleName(s) { return s.sample.split("/").pop(); }
 function when(s) { return s.started.replace("T", " ").slice(0, 16); }
@@ -243,10 +266,12 @@ function found(s) {
   if (s.extras.length) f += ` · extras`;
   return f;
 }
-function pick(name, options, current) {
-  return `<span class="pick">${options.map(([value, label]) =>
-    `<button data-pick="${name}" data-value="${value}" class="${current === value ? "on" : ""}">${label}</button>`).join("")}</span>`;
+function settingText(step, c) {
+  if (step === "compress") return `${c.longest_side ? c.longest_side + " px" : "original size"} · quality ${c.quality}`;
+  const addons = (c.addons || []).map((a) => " + " + a).join("");
+  return `${c.model} · ${c.reasoning} · ${c.base}${addons}${step === "extract" && c.send_images ? " · with pages" : ""}`;
 }
+function keysMissing(model) { return model.startsWith("claude") ? !state.keys.anthropic : !state.keys.openai; }
 
 /* runs, on the left */
 
@@ -264,7 +289,7 @@ function drawRuns() {
       <div class="how">${esc(how(s.settings))}</div>
       <div class="found">${found(s)}</div>
       <button class="x" title="Delete this run" data-delete="${esc(s.run)}">×</button>
-    </div>`).join("") : `<div class="empty">${state.runs.length ? "No runs match." : "No runs yet."}</div>`;
+    </div>`).join("") : `<div class="empty">${state.runs.length ? "No runs match." : "No runs yet. Drop a sample here, or press +."}</div>`;
 }
 
 $("runs").addEventListener("click", async (e) => {
@@ -279,67 +304,94 @@ $("runs").addEventListener("click", async (e) => {
   if (row) openRun(row.dataset.run);
 });
 $("filter").addEventListener("input", drawRuns);
-$("newrun").onclick = () => {
-  state.newRun = true; state.info = null; state.run = null; location.hash = "";
-  drawRuns(); loadStatus().then(drawMain);
-};
+
+/* adding samples: the + button, or files dropped on the list */
+
+async function addFiles(files) {
+  let last = null;
+  for (const file of files) {
+    const up = await fetch("/api/samples", { method: "POST", headers: { "X-Filename": encodeURIComponent(file.name) }, body: file });
+    const got = await up.json();
+    if (!up.ok) { alert(`${file.name}: ${got.error}`); continue; }
+    const res = await fetch("/api/runs", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sample: got.sample, settings: state.settings }) });
+    const started = await res.json();
+    if (!res.ok) { alert(`${file.name}: ${started.error}`); continue; }
+    last = started.run;
+  }
+  await Promise.all([loadRuns(), loadStatus()]);
+  if (last) openRun(last);
+}
+$("add").onclick = () => $("picker").click();
+$("picker").onchange = () => { addFiles([...$("picker").files]); $("picker").value = ""; };
+const rail = document.querySelector("aside");
+rail.addEventListener("dragover", (e) => {
+  if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); rail.classList.add("dropping"); }
+});
+rail.addEventListener("dragleave", (e) => { if (!rail.contains(e.relatedTarget)) rail.classList.remove("dropping"); });
+rail.addEventListener("drop", (e) => {
+  e.preventDefault(); rail.classList.remove("dropping");
+  if (e.dataTransfer.files.length) addFiles([...e.dataTransfer.files]);
+});
 
 /* the run, on the right */
 
-const FOLDERS = { read: "1-read", shrink: "2-shrink", transcribe: "3-transcribe", extract: "4-extract" };
+const FOLDERS = { read: "1-read", compress: "2-compress", transcribe: "3-transcribe", extract: "4-extract" };
 const TABS = { transcribe: ["text", "prompt", "call"], extract: ["graph", "prompt", "call"] };
 const file = (step, name) => `/files/${encodeURIComponent(state.run)}/${FOLDERS[step]}/${encodeURIComponent(name)}`;
 
 async function openRun(name) {
   const res = await fetch(`/api/runs/${encodeURIComponent(name)}`);
-  if (!res.ok) { state.run = null; state.info = null; drawMain(); return drawRuns(); }
-  state.run = name; state.info = await res.json(); state.showError = false; state.newRun = false;
+  if (!res.ok) { state.run = null; state.info = null; drawRuns(); return drawMain(); }
+  state.run = name; state.info = await res.json(); state.showError = false;
   if (!stepRan(state.step)) state.step = STEPS.map((p) => p.key).filter(stepRan).pop() || "read";
   location.hash = encodeURIComponent(name);
   drawRuns(); drawMain();
 }
 
-function stepRan(key) { return key in state.info.steps; }
+function stepRan(key) { return !!state.info && key in state.info.steps; }
 
-function settingChips(s) {
-  const st = s.settings, ran = s.steps || [], chips = [];
-  const prompt = (x) => esc(x.base) + x.addons.map((a) => ` + ${esc(a)}`).join("");
-  if (ran.includes("shrink")) chips.push(`<span class="chip"><span class="what">shrink</span> <b>${st.shrink.longest_side}px</b> · quality ${st.shrink.quality}</span>`);
-  if (ran.includes("transcribe")) chips.push(`<span class="chip"><span class="what">transcribe</span> <b>${esc(st.transcribe.model)}</b> · ${st.transcribe.reasoning} · ${prompt(st.transcribe)}</span>`);
-  const withPages = s.pages && st.extract.send_images ? " · with pages" : "";
-  chips.push(`<span class="chip"><span class="what">extract</span> <b>${esc(st.extract.model)}</b> · ${st.extract.reasoning} · ${prompt(st.extract)}${withPages}</span>`);
-  return chips.join("");
+function card(p, s, failedAt) {
+  const ran = stepRan(p.key);
+  const applicable = p.key === "read" || ran || s.pages > 0;
+  const running = s.running && s.steps.at(-1) === p.key;
+  const configurable = p.key !== "read";
+  let text;
+  if (p.key === "read") text = s.pages ? `${s.pages} page${s.pages > 1 ? "s" : ""}` : "text";
+  else if (!applicable) text = "only for images";
+  else text = settingText(p.key, ran ? s.settings[p.key] : state.settings[p.key]);
+  const canPlay = !!state.run && !s.running && applicable;
+  return `
+    <div class="step ${ran ? (state.step === p.key ? "on" : "") : "off"} ${state.editing === p.key ? "editing" : ""}" data-step="${p.key}">
+      <div class="n">step ${p.n}</div>
+      <div class="t">${p.t} <span class="d">(${p.d})</span></div>
+      <div class="v">${esc(text)}</div>
+      ${failedAt === p.key ? `<span class="dot"></span>` : ""}
+      <button class="play ${running ? "running" : ""}" data-play="${p.key}" title="${running ? "running" : "run from here"}" ${canPlay || running ? "" : "disabled"}>${running ? icon("loader") : icon("play")}</button>
+      ${configurable ? `<button class="gear" data-gear="${p.key}" title="settings">${icon("gear")}</button>` : ""}
+    </div>`;
 }
 
 function drawMain() {
-  if (state.newRun) return drawNewRun();
   const i = state.info;
-  if (!i) { $("main").innerHTML = `<div class="nothing">Pick a run on the left, or make one with <code>play run examples/bike.txt</code>.</div>`; return; }
+  if (!i) {
+    $("main").innerHTML = `<div class="nothing">Pick a run on the left. To add a sample, drop a file on the list or press +.</div>`;
+    return;
+  }
   const s = i.summary;
   const failedAt = s.error ? s.error.split(":")[0] : null;
   const cost = s.input_tokens ? ` · ${s.seconds}s · ${s.input_tokens} tokens in · ${s.output_tokens} out` : "";
-
   $("main").innerHTML = `
     <header>
       <h2>${esc(sampleName(s))}</h2>
       <div class="when">${esc(when(s))} · ${esc(s.run)}${cost}</div>
-      <div class="chips">${settingChips(s)}</div>
-      ${s.reused_from ? `<div class="when">Steps ${s.reused.map(esc).join(", ")} reused from run ${esc(s.reused_from)}, with the settings they ran with.</div>` : ""}
       ${s.error ? `<div class="error" id="error"><span class="dot"></span>Something failed in ${esc(failedAt)}.
         <span class="label">${state.showError ? "Hide" : "Show"}</span>
         ${state.showError ? `<pre>${esc(s.error)}</pre>` : ""}</div>` : ""}
+      ${s.reused_from ? `<div class="reused">Steps ${s.reused.map(esc).join(", ")} reused from run ${esc(s.reused_from)}, with the settings they ran with.</div>` : ""}
     </header>
-    <div class="steps">${STEPS.map((p) => `
-      <button class="step ${stepRan(p.key) ? (state.step === p.key ? "on" : "") : "off"}" data-step="${p.key}" ${stepRan(p.key) ? "" : "disabled"}>
-        <div class="n">step ${p.n}</div><div class="t">${p.t}</div>
-        <div class="d">${stepRan(p.key) ? p.d : (p.n === 2 || p.n === 3) && !s.pages && !failedAt ? "only for images" : s.running && s.steps.at(-1) === p.key ? "running…" : "didn't run"}</div>
-        ${failedAt === p.key ? `<span class="dot"></span>` : ""}
-      </button>`).join("")}
-    </div>
+    <div class="steps">${STEPS.map((p) => card(p, s, failedAt)).join("")}</div>
     <section id="step" style="flex:1;min-height:0;display:flex;flex-direction:column"></section>`;
-
-  if ($("error")) $("error").onclick = () => { state.showError = !state.showError; drawMain(); };
-  document.querySelectorAll(".step[data-step]").forEach((b) => b.onclick = () => { state.step = b.dataset.step; drawMain(); });
   drawStep();
 }
 
@@ -351,9 +403,58 @@ function images(step, names, sizes) {
     <figcaption>${esc(n)}${sizes && sizes[k] ? ` · ${sizes[k].width} × ${sizes[k].height} px · ${sizes[k].kb} KB` : ""}</figcaption>
   </figure>`).join("")}</div>`;
 }
+function toggles(name, options, current) {
+  return `<span class="pick icons">${options.map(([icon_, value, title]) =>
+    `<button data-pick="${name}" data-value="${value}" class="${current === value ? "on" : ""}" title="${title}">${icon(icon_)}</button>`).join("")}</span>`;
+}
+function pills(path, kind, options, current) {
+  return `<span class="pills">${options.map(([v, label]) =>
+    `<button class="pill ${String(current) === String(v) ? "on" : ""}" data-set="${path}" data-kind="${kind}" data-value="${esc(v)}">${esc(label)}</button>`).join("")}</span>`;
+}
+function addonPills(path, options, current) {
+  return `<span class="pills">${options.map((o) =>
+    `<button class="pill ${current.includes(o) ? "on" : ""}" data-toggle="${path}" data-value="${esc(o)}">${esc(o)}</button>`).join("")}</span>`;
+}
+function row(label, body) { return `<div class="row"><span class="lbl">${label}</span>${body}</div>`; }
+
+/* the settings view for one step: pick values, then run from here */
+function drawEditor(step) {
+  const c = state.settings[step];
+  let rows_;
+  if (step === "compress") {
+    rows_ = row("longest side", pills("compress.longest_side", "num",
+        [[1200, "1200 px"], [1600, "1600 px"], [2400, "2400 px"], [0, "original"]], c.longest_side))
+      + row("JPEG quality", pills("compress.quality", "num", [[60, "60"], [85, "85"], [95, "95"]], c.quality));
+  } else {
+    const p = state.prompts[step];
+    rows_ = row("model", `<input class="model" data-text="${step}.model" value="${esc(c.model)}">`
+        + (keysMissing(c.model) ? ` <span class="warn">its key is not set where the studio runs</span>` : ""))
+      + row("reasoning", pills(`${step}.reasoning`, "text", LEVELS.map((l) => [l, l]), c.reasoning))
+      + row("base prompt", pills(`${step}.base`, "text", p.base.map((b) => [b, b]), c.base))
+      + row("add-ons", addonPills(`${step}.addons`, p.addons, c.addons));
+    if (step === "extract") {
+      rows_ += row("pages", pills("extract.send_images", "bool", [[true, "sent with the text"], [false, "text only"]], c.send_images));
+    }
+  }
+  const title = STEPS.find((p) => p.key === step).t;
+  const canRun = !!state.info && !state.info.summary.running;
+  return `<div class="editor">
+      <div class="etitle">${title} settings</div>
+      <div class="hint">Values are remembered. Run from here keeps the steps before this one from the open run.</div>
+      ${rows_}
+      <div><button class="go" data-run-here="${step}" ${canRun ? "" : "disabled"}>${icon("play")} Run from here</button></div>
+    </div>`;
+}
 
 function drawStep() {
-  const i = state.info, box = $("step"), step = state.step, d = i.steps[step] || {};
+  const box = $("step");
+  if (!state.info) { box.innerHTML = ""; return; }
+  if (state.editing) { box.innerHTML = drawEditor(state.editing); return; }
+  const i = state.info, step = state.step, d = i.steps[step];
+  if (!d) {
+    box.innerHTML = `<div class="nothing">This step did not run for this sample.</div>`;
+    return;
+  }
   let tabbar = "", controls = "", notes = "", body = "";
 
   if (step === "read") {
@@ -363,11 +464,11 @@ function drawStep() {
       : images("read", [d.original.split("/").pop()]);
     const out = d.text != null ? pre(d.text) : d.pages && d.pages.length ? images("read", d.pages) : pre("(nothing)");
     body = `<div class="body">${col("Original file", original)}${col(d.text != null ? "Text" : "Pages", out)}</div>`;
-  } else if (step === "shrink") {
+  } else if (step === "compress") {
     const before = d.sizes.map((x) => x.before), after = d.sizes.map((x) => x.after);
     const kb = (xs) => xs.reduce((a, x) => a + x.kb, 0).toFixed(1);
     notes = `<div class="notes"><span class="what">All pages:</span> ${kb(before)} KB → ${kb(after)} KB</div>`;
-    body = `<div class="body">${col("Before", images("read", i.steps.read.pages, before))}${col("After: sent to models", images("shrink", d.pages, after))}</div>`;
+    body = `<div class="body">${col("Before", images("read", i.steps.read.pages, before))}${col("After: sent to models", images("compress", d.pages, after))}</div>`;
   } else {
     const tab = state.tabs[step];
     tabbar = TABS[step].map((t) => `<button class="tab ${tab === t ? "on" : ""}" data-tab="${t}">${t}</button>`).join("");
@@ -375,8 +476,9 @@ function drawStep() {
     if (tab === "prompt") {
       body = `<div class="body">${col("", pre(d.prompt))}</div>`;
     } else if (tab === "call") {
-      controls = pick("callShow", [["both", "sent and answer"], ["whole", "whole call"]], state.callShow);
-      const sentImages = c.images && c.images.length ? images("shrink", c.images) : "";
+      controls = `<span class="pick">${[["both", "sent and answer"], ["whole", "whole call"]].map(([v, l]) =>
+        `<button data-pick="callShow" data-value="${v}" class="${state.callShow === v ? "on" : ""}">${l}</button>`).join("")}</span>`;
+      const sentImages = c.images && c.images.length ? images("compress", c.images) : "";
       body = state.callShow === "whole"
         ? `<div class="body">${col("", pre(json(c)))}</div>`
         : `<div class="body">
@@ -384,11 +486,13 @@ function drawStep() {
             ${col("Came back", pre(c.error ? "ERROR: " + c.error + "\n\n" + (c.answer || "") : c.answer))}
           </div>`;
     } else if (tab === "text") {
-      body = `<div class="body">${col("Pages sent", images("shrink", c.images || []))}${col("Text that came back", pre(d.text ?? "(none: see the call)"))}</div>`;
+      body = `<div class="body">${col("Pages sent", images("compress", c.images || []))}${col("Text that came back", pre(d.text ?? "(none: see the call)"))}</div>`;
     } else {
       const s = i.summary;
-      if (d.graph) controls = (state.show === "json" ? pick("view", [["compact", "compact"], ["full", "full"]], state.view) : "")
-        + pick("show", [["json", "json"], ["drawn", "drawn"]], state.show);
+      if (d.graph) {
+        controls = toggles("show", [["braces", "json", "as JSON"], ["network", "drawn", "as a drawing"]], state.show)
+          + (state.show === "json" ? toggles("view", [["minimize", "compact", "compact keys"], ["maximize", "full", "full names"]], state.view) : "");
+      }
       const lines = [
         ...s.problems.map((p) => `<div class="warn">Problem: ${esc(p)}</div>`),
         ...(s.extras.length ? [`<div><span class="what">Extras the model added:</span> ${s.extras.map(esc).join(", ")}</div>`] : []),
@@ -400,14 +504,67 @@ function drawStep() {
     }
   }
 
-  box.innerHTML = (tabbar || controls ? `<div class="tabbar"><div class="tabs">${tabbar}</div><div class="controls">${controls}</div></div>` : "") + notes + body;
-  box.querySelectorAll("[data-tab]").forEach((b) => b.onclick = () => {
-    state.tabs[step] = b.dataset.tab; remember("tab-" + step, b.dataset.tab); drawStep();
-  });
-  box.querySelectorAll("[data-pick]").forEach((b) => b.onclick = () => {
-    state[b.dataset.pick] = b.dataset.value; remember(b.dataset.pick, b.dataset.value); drawStep();
-  });
+  box.innerHTML = (tabbar || controls ? `<div class="tabbar"><div class="tabs">${tabbar}</div><div class="controls">${controls}</div></div>` : "")
+    + notes + body;
   if (step === "extract" && state.tabs.extract === "graph" && d.graph && state.show === "drawn") drawGraph(d.graph.full);
+}
+
+/* clicks and changes: one listener for the whole right side */
+
+$("main").addEventListener("click", (e) => {
+  const hit = (sel) => e.target.closest(sel);
+  let el;
+  if ((el = hit("[data-play]"))) return runFrom(el.dataset.play, null);
+  if ((el = hit("[data-run-here]"))) return runFrom(el.dataset.runHere, null);
+  if ((el = hit("[data-gear]"))) {
+    const key = el.dataset.gear;
+    state.editing = state.editing === key ? null : key;
+    state.step = key;
+    return drawMain();
+  }
+  if ((el = hit("[data-step]"))) { state.step = el.dataset.step; state.editing = null; return drawMain(); }
+  if ((el = hit("[data-tab]"))) {
+    state.tabs[state.step] = el.dataset.tab; remember("tab-" + state.step, el.dataset.tab); return drawStep();
+  }
+  if ((el = hit("[data-pick]"))) {
+    state[el.dataset.pick] = el.dataset.value; remember(el.dataset.pick, el.dataset.value); return drawStep();
+  }
+  if ((el = hit("[data-set]"))) {
+    const v = el.dataset.kind === "num" ? Number(el.dataset.value)
+      : el.dataset.kind === "bool" ? el.dataset.value === "true" : el.dataset.value;
+    return setSetting(el.dataset.set, v);
+  }
+  if ((el = hit("[data-toggle]"))) return toggleAddon(el.dataset.toggle, el.dataset.value);
+  if ((el = hit("#error"))) { state.showError = !state.showError; return drawMain(); }
+});
+$("main").addEventListener("change", (e) => {
+  const el = e.target.closest("[data-text]");
+  if (el) setSetting(el.dataset.text, el.value.trim());
+});
+
+function saveSettings() { remember("settings", JSON.stringify(state.settings)); }
+function setSetting(path, value) {
+  const [step, field] = path.split(".");
+  state.settings[step][field] = value;
+  saveSettings(); drawMain();
+}
+function toggleAddon(path, name) {
+  const [step] = path.split(".");
+  const list = state.settings[step].addons;
+  state.settings[step].addons = list.includes(name) ? list.filter((a) => a !== name) : [...list, name];
+  saveSettings(); drawMain();
+}
+
+/* run from a step: the steps before it are copied from the open run */
+async function runFrom(step) {
+  if (!state.info) return;
+  const res = await fetch("/api/runs", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ from_run: state.run, from_step: step, settings: state.settings }) });
+  const got = await res.json();
+  if (!res.ok) return alert(got.error);
+  state.editing = null;
+  await Promise.all([loadRuns(), loadStatus()]);
+  openRun(got.run);
 }
 
 /* the drawing: each node shows its id, then anything extra the model added */
@@ -446,119 +603,17 @@ function drawGraph(g) {
   });
 }
 
-/* a new run: pick a sample and the settings for each step, then run the steps in order */
+/* start, and keep up with runs, samples and keys */
 
 async function loadStatus() {
   const s = await (await fetch("/api/status")).json();
-  state.keys = s.keys; state.samples = s.samples;
+  state.keys = s.keys; state.samples = s.samples; state.prompts = s.prompts;
 }
 
-const LEVELS = ["none", "low", "medium", "high"];
-function keyChip(company) {
-  const name = company === "anthropic" ? "Anthropic" : "OpenAI";
-  return `<span class="chip">${name} key <b>${state.keys[company] ? "set" : "not set"}</b></span>`;
-}
-function field(label, input) { return `<label class="field"><span>${label}</span>${input}</label>`; }
-function text(id, value) { return `<input id="${id}" value="${esc(value)}" autocomplete="off">`; }
-function choose(id, options, value) {
-  return `<select id="${id}">${options.map((o) => `<option ${o === value ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>`;
-}
-
-function drawNewRun() {
-  const f = state.form;
-  const samples = state.samples.length
-    ? choose("f-sample", state.samples, f.sample || state.samples[0])
-    : `<span class="what">No samples yet. Upload one below.</span>`;
-  $("main").innerHTML = `
-    <header>
-      <h2>New run</h2>
-      <div class="when">Runs the steps in order and saves each one. Keys are read where the studio runs, not sent from this page.</div>
-      <div class="chips">${keyChip("anthropic")}${keyChip("openai")}</div>
-    </header>
-    <div class="form">
-      <section>
-        <h3>Sample</h3>
-        ${field("file", samples)}
-        ${field("or upload one", `<input type="file" id="f-upload" accept=".txt,.md,.jpg,.jpeg,.png,.webp,.pdf">`)}
-      </section>
-      <section>
-        <h3>Start from</h3>
-        ${field("an earlier run (optional)", `<select id="f-from">${[`<option value="">none: all steps, from the sample</option>`, ...state.runs.filter((r) => !r.running).map((r) => `<option value="${esc(r.run)}">${esc(r.run)}</option>`)].join("")}</select>`)}
-        ${field("step to run from", choose("f-step", ["shrink", "transcribe", "extract"], f.from_step || "extract"))}
-        <span class="what">The steps before it are copied from that run, with the settings they ran with.</span>
-      </section>
-      <section>
-        <h3>Shrink</h3>
-        ${field("longest side, px", text("f-longest", f.shrink.longest_side))}
-        ${field("JPEG quality, 1 to 100", text("f-quality", f.shrink.quality))}
-      </section>
-      <section>
-        <h3>Transcribe</h3>
-        ${field("model", text("f-tm", f.transcribe.model))}
-        ${field("reasoning", choose("f-tr", LEVELS, f.transcribe.reasoning))}
-        ${field("base prompt", text("f-tb", f.transcribe.base))}
-        ${field("add-ons, comma separated", text("f-ta", f.transcribe.addons.join(", ")))}
-      </section>
-      <section>
-        <h3>Extract</h3>
-        ${field("model", text("f-em", f.extract.model))}
-        ${field("reasoning", choose("f-er", LEVELS, f.extract.reasoning))}
-        ${field("base prompt", text("f-eb", f.extract.base))}
-        ${field("add-ons, comma separated", text("f-ea", f.extract.addons.join(", ")))}
-        <label class="check"><input type="checkbox" id="f-pages" ${f.extract.send_images ? "checked" : ""}> send the pages along with the text</label>
-      </section>
-      <div class="actions"><button id="go">Run</button><span id="why" class="what"></span></div>
-    </div>`;
-  $("go").onclick = startRun;
-  $("f-from").onchange = () => { $("f-sample").disabled = !!$("f-from").value; };
-}
-
-function readForm() {
-  const v = (id) => $(id).value.trim();
-  const list = (id) => v(id).split(",").map((s) => s.trim()).filter(Boolean);
-  const form = {
-    sample: $("f-sample") ? v("f-sample") : "",
-    from_run: $("f-from").value,
-    from_step: v("f-step"),
-    shrink: { longest_side: Number(v("f-longest")), quality: Number(v("f-quality")) },
-    transcribe: { model: v("f-tm"), reasoning: v("f-tr"), base: v("f-tb"), addons: list("f-ta") },
-    extract: { model: v("f-em"), reasoning: v("f-er"), base: v("f-eb"), addons: list("f-ea"),
-               send_images: $("f-pages").checked },
-  };
-  const { from_run, ...kept } = form;  // which run to start from is not remembered
-  state.form = kept; remember("form", JSON.stringify(kept));
-  return form;
-}
-
-async function startRun() {
-  const why = (message) => { $("why").textContent = message; };
-  const { sample, from_run, from_step, ...settings } = readForm();
-  let chosen = sample;
-  const file = $("f-upload").files[0];
-  if (!from_run && file) {
-    const up = await fetch("/api/samples", { method: "POST", headers: { "X-Filename": encodeURIComponent(file.name) }, body: file });
-    const got = await up.json();
-    if (!up.ok) return why(got.error);
-    chosen = got.sample;
-  }
-  if (!from_run && !chosen) return why("Pick or upload a sample first.");
-  why("Starting…");
-  const body = from_run ? { from_run, from_step, settings } : { sample: chosen, settings };
-  const res = await fetch("/api/runs", { method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body) });
-  const got = await res.json();
-  if (!res.ok) return why(got.error);
-  state.newRun = false;
-  await Promise.all([loadRuns(), loadStatus()]);
-  openRun(got.run);
-}
-
-/* start, and check for new runs every few seconds */
-
-drawMain();
 loadStatus();
+drawMain();
 loadRuns().then(() => { if (location.hash) openRun(decodeURIComponent(location.hash.slice(1))); });
-// every 1.5 seconds: follow a run that is going, and pick up new runs and samples
+// every 1.5 seconds: follow a run that is going, and pick up new runs
 setInterval(() => {
   loadRuns(); loadStatus();
   if (state.info && state.info.summary.running) openRun(state.run);

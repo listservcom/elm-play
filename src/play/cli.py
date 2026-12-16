@@ -11,7 +11,7 @@
 
 Settings for extract (run and prompt): --model, --reasoning, --base, --addon (repeat for several),
     --no-images (don't send pages along with the text).
-Settings for the other steps: --longest-side, --quality (shrink); --transcribe-model,
+Settings for the other steps: --longest-side, --quality (compress); --transcribe-model,
     --transcribe-reasoning, --transcribe-base, --transcribe-addon (transcribe).
     play prompt --step transcribe shows or saves the transcribe prompt.
 Views (for run and show): --view compact (short keys, the default) or --view full.
@@ -29,10 +29,10 @@ from play.settings import Settings
 def settings_from(args: argparse.Namespace) -> Settings:
     """The default settings, with whatever was given on the command line instead."""
     s = Settings()
-    if args.longest_side:
-        s.shrink.longest_side = args.longest_side
+    if args.longest_side is not None:
+        s.compress.longest_side = args.longest_side
     if args.quality:
-        s.shrink.quality = args.quality
+        s.compress.quality = args.quality
     for step, prefix in ((s.transcribe, "transcribe_"), (s.extract, "")):
         for name in ("model", "reasoning", "base"):
             if value := getattr(args, prefix + name):
@@ -154,8 +154,10 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--base", help="a name in prompts/extract/base/")
         p.add_argument("--addon", action="append", help="a name in prompts/extract/addons/")
         p.add_argument("--no-images", action="store_true", help="extract gets text only")
-        p.add_argument("--longest-side", type=int, help="shrink pages to this many pixels")
-        p.add_argument("--quality", type=int, help="JPEG quality for shrunk pages, 1-100")
+        p.add_argument(
+            "--longest-side", type=int, help="compress pages to this many pixels (0: original)"
+        )
+        p.add_argument("--quality", type=int, help="JPEG quality for compressed pages, 1-100")
         p.add_argument("--transcribe-model")
         p.add_argument("--transcribe-reasoning", choices=levels)
         p.add_argument("--transcribe-base", help="a name in prompts/transcribe/base/")
@@ -167,7 +169,7 @@ def main(argv: list[str] | None = None) -> int:
     p = commands.add_parser("run", help="run the steps on a sample and save the run")
     p.add_argument("sample", nargs="?")
     p.add_argument("--from-run", help="start from an earlier run's outputs (a folder name)")
-    p.add_argument("--from-step", choices=["shrink", "transcribe", "extract"])
+    p.add_argument("--from-step", choices=["compress", "transcribe", "extract"])
     add_settings(p)
     add_view(p)
     p.set_defaults(go=run)

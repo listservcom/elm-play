@@ -21,10 +21,10 @@ def test_run_info_for_a_photo(tmp_path):
         photo(tmp_path / "receipt.png"), Settings(), tmp_path / "runs", ask=fake()
     )
     info = run_info(folder)
-    assert list(info["steps"]) == ["read", "shrink", "transcribe", "extract"]
+    assert list(info["steps"]) == ["read", "compress", "transcribe", "extract"]
     assert info["steps"]["read"]["original"] == "1-read/original.png"
-    assert info["steps"]["shrink"]["pages"] == ["page-1.jpg"]
-    assert info["steps"]["shrink"]["sizes"][0]["after"]["width"] == 1600
+    assert info["steps"]["compress"]["pages"] == ["page-1.jpg"]
+    assert info["steps"]["compress"]["sizes"][0]["after"]["width"] == 1600
     assert info["steps"]["transcribe"]["text"].startswith("CORNER CYCLES")
 
 

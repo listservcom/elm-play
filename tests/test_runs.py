@@ -41,8 +41,8 @@ def test_a_photo_runs_all_four_steps(tmp_path):
     assert files_in(folder) == [
         "1-read/original.png",
         "1-read/page-1.png",
-        "2-shrink/page-1.jpg",
-        "2-shrink/sizes.json",
+        "2-compress/page-1.jpg",
+        "2-compress/sizes.json",
         "3-transcribe/call.json",
         "3-transcribe/prompt.md",
         "3-transcribe/text.txt",
@@ -53,11 +53,11 @@ def test_a_photo_runs_all_four_steps(tmp_path):
         "summary.json",
     ]
     summary = json.loads((folder / "summary.json").read_text())
-    assert summary["steps"] == ["read", "shrink", "transcribe", "extract"]
+    assert summary["steps"] == ["read", "compress", "transcribe", "extract"]
     assert summary["pages"] == 1 and summary["input_tokens"] == 20  # two calls
     extract_call = json.loads((folder / "4-extract" / "call.json").read_text())
     assert "CORNER CYCLES" in extract_call["text"]  # the transcript went on to extract
-    assert extract_call["images"] == ["page-1.jpg"]  # with the shrunk page
+    assert extract_call["images"] == ["page-1.jpg"]  # with the compressed page
 
 
 def test_an_error_is_saved_with_the_run(tmp_path):

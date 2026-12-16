@@ -7,7 +7,7 @@
             original.jpg      a copy of the sample, as it was
             text.txt          the text, when the file had text
             page-1.jpg        the pages, when the file was a photo or a scan
-        2-shrink/
+        2-compress/
             page-1.jpg        the smaller pages that are sent to models
             sizes.json        each page's size before and after
         3-transcribe/
@@ -19,7 +19,7 @@
             graph.json        the graph, in compact view
         error.txt             only when something failed
 
-A sample with text skips shrink and transcribe, so it has no 2- or 3- folder.
+A sample with text skips compress and transcribe, so it has no 2- or 3- folder.
 Deleting a run is deleting its folder. Deleting work/runs/ starts fresh.
 """
 
@@ -36,15 +36,15 @@ from play.ask import Call, ask
 from play.graph import read_graph
 from play.pages import Page
 from play.settings import Settings
+from play.steps.compress import compress
 from play.steps.extract import extract
 from play.steps.read import read
-from play.steps.shrink import shrink
 from play.steps.transcribe import transcribe
 
 RUNS = Path("work/runs")
 FOLDERS = {
     "read": "1-read",
-    "shrink": "2-shrink",
+    "compress": "2-compress",
     "transcribe": "3-transcribe",
     "extract": "4-extract",
 }
@@ -113,7 +113,7 @@ def new_folder(sample: Path, root: Path | None = None) -> Path:
     return folder
 
 
-ORDER = ["read", "shrink", "transcribe", "extract"]
+ORDER = ["read", "compress", "transcribe", "extract"]
 """The steps, in the order they run."""
 
 
@@ -130,29 +130,29 @@ def pages_in(folder: Path) -> list[Page]:
 def from_origin(origin: Path, start: str) -> tuple[str | None, list[Page]]:
     """What an earlier run left for the step `start` to use: its text, and its pages."""
     read_dir = origin / FOLDERS["read"]
-    if start == "shrink":
+    if start == "compress":
         return None, pages_in(read_dir)
     if start == "transcribe":
-        return None, pages_in(origin / FOLDERS["shrink"])
+        return None, pages_in(origin / FOLDERS["compress"])
     transcript = origin / FOLDERS["transcribe"] / "text.txt"
     text_file = transcript if transcript.exists() else read_dir / "text.txt"
     text = text_file.read_text().strip() if text_file.exists() else None
-    return text, pages_in(origin / FOLDERS["shrink"])
+    return text, pages_in(origin / FOLDERS["compress"])
 
 
 def check_origin(origin: Path, start: str) -> None:
     """Refuse a start the earlier run can't support. Checked before any folder is made."""
     if start not in ORDER or start == "read":
-        raise ValueError(f"start from shrink, transcribe or extract, not {start!r}")
+        raise ValueError(f"start from compress, transcribe or extract, not {start!r}")
     text, pages = from_origin(origin, start)
-    if start in ("shrink", "transcribe") and not pages:
+    if start in ("compress", "transcribe") and not pages:
         raise ValueError(f"run {origin.name} has no pages to {start}")
     if start == "extract" and text is None:
         raise ValueError(f"run {origin.name} has no text to extract from")
 
 
 def reuse(origin: Path, folder: Path, start: str, settings: Settings) -> list[str]:
-    """Copy the steps before `start` from an earlier run. A reused shrink or transcribe keeps
+    """Copy the steps before `start` from an earlier run. A reused compress or transcribe keeps
     the settings it ran with, so the new run's settings show what really happened."""
     origin_settings = Settings.model_validate_json((origin / "settings.json").read_text())
     copied = []
@@ -161,7 +161,7 @@ def reuse(origin: Path, folder: Path, start: str, settings: Settings) -> list[st
         if src.is_dir():
             shutil.copytree(src, folder / FOLDERS[step])
             copied.append(step)
-            if step in ("shrink", "transcribe"):
+            if step in ("compress", "transcribe"):
                 setattr(settings, step, getattr(origin_settings, step))
     return copied
 
@@ -177,7 +177,7 @@ def run_sample(
 ) -> Path:
     """Run the steps on one sample and save everything. Returns the run's folder.
 
-    With origin and start (shrink, transcribe or extract), the steps before start are copied
+    With origin and start (compress, transcribe or extract), the steps before start are copied
     from the earlier run at origin, and only the steps from start on are run.
     on_folder is called as soon as the folder exists, so a caller can point at the run while it
     goes. The summary is saved after each step, with running set until the end.
@@ -251,12 +251,12 @@ def go(
     else:
         text, pages = from_origin(origin, start)
 
-    # 2 shrink
+    # 2 compress
     raw = pages
-    if pages and start in ("read", "shrink"):
-        begin("shrink")
-        here = folder / FOLDERS["shrink"]
-        pages = shrink(raw, settings.shrink)
+    if pages and start in ("read", "compress"):
+        begin("compress")
+        here = folder / FOLDERS["compress"]
+        pages = compress(raw, settings.compress)
         save_pages(here, pages)
         sizes = [
             {"page": a.name, "before": a.size(), "after": b.size()}
@@ -265,7 +265,7 @@ def go(
         save(here / "sizes.json", sizes)
 
     # 3 transcribe
-    if pages and start in ("read", "shrink", "transcribe"):
+    if pages and start in ("read", "compress", "transcribe"):
         begin("transcribe")
         here = folder / FOLDERS["transcribe"]
         done = transcribe(pages, settings.transcribe, ask)
