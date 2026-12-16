@@ -122,3 +122,26 @@ def test_info_and_stable_report_what_held_still(roots):
     assert union["runs"] == 3 and union["full"]["nodes"][0]["seen"] == "3/3"
     with pytest.raises(FileNotFoundError):
         batch.stable(bid, "b.txt", roots / "batches")
+
+
+def test_the_log_says_what_each_run_did(roots):
+    bid = begin(roots, ["p.jpg"], repeats=2)
+    wait(roots, bid)
+    events = batch.read_log([bid], roots / "batches")
+    msgs = [(e["level"], e["step"], e["msg"].split(" ·")[0]) for e in events]
+    assert ("info", None, "batch done") in msgs
+    steps = {(e["n"], e["step"]) for e in events if e["step"] and e["level"] == "info"}
+    assert (1, "transcribe") in steps and (1, "extract") in steps
+    assert (2, "extract") in steps and (2, "transcribe") not in steps  # the repeat reused the text
+    assert any(
+        e["level"] == "warn" and "n3" in e["msg"] for e in events
+    )  # the pretend graph has a dangling edge
+    assert [e["t"] for e in events] == sorted((e["t"] for e in events), reverse=True)
+    assert events[0]["msg"] == "batch done" and events[-1]["msg"].startswith("batch started")
+
+
+def test_a_failed_call_is_an_error_event(roots):
+    bid = begin(roots, ["p.jpg"], repeats=1, ask=fake(error="boom\nmore", transcript=""))
+    wait(roots, bid)
+    errors = [e for e in batch.read_log([bid], roots / "batches") if e["level"] == "error"]
+    assert errors and errors[0]["step"] == "transcribe" and errors[0]["msg"] == "boom"

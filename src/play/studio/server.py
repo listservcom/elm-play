@@ -15,7 +15,7 @@ import re
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import unquote
+from urllib.parse import parse_qs, unquote, urlparse
 
 from play import batch, prompts, runs
 from play.ask import ask
@@ -277,6 +277,9 @@ class Handler(BaseHTTPRequestHandler):
                         for i in batch.batch_ids()
                     ]
                 )
+            elif self.path.startswith("/api/logs"):
+                ids = parse_qs(urlparse(self.path).query).get("ids", [""])[0].split(",")
+                self.send_json(batch.read_log([i for i in ids if i]))
             elif self.path.startswith("/api/stable/"):
                 bid, _, file = unquote(self.path.removeprefix("/api/stable/")).partition("/")
                 self.send_json(batch.stable(bid, file))

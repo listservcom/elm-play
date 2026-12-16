@@ -123,6 +123,27 @@
   .th-sun { display: none; }
   :root[data-theme="dark"] .th-sun { display: flex; }
   :root[data-theme="dark"] .th-moon { display: none; }
+  /* the log under the sets view */
+  #log { flex: none; height: 30%; min-height: 120px; display: flex; flex-direction: column; border-top: 1px solid var(--line); }
+  #log[hidden] { display: none; }
+  .lbar { display: flex; align-items: center; gap: 2px; min-height: 36px; padding: 0 8px 0 var(--in);
+          border-bottom: 1px solid var(--line); background: var(--side); }
+  .lfilter { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--ink); font: inherit;
+             font-size: 12px; padding: 8px 0; outline: none; }
+  .lbar .ibtn { opacity: .45; }
+  .lbar .ibtn.on { opacity: 1; }
+  .lbar .ibtn.lv-error.on { color: var(--red); }
+  .lbar .ibtn.lv-warn.on { color: var(--warn); }
+  .llist { flex: 1; min-height: 0; overflow-y: auto; font: 12px/1.55 var(--mono); padding: 4px 0 10px; }
+  .ll { display: flex; gap: 14px; padding: 1px var(--in); white-space: nowrap; }
+  .ll .lt { color: var(--soft); }
+  .ll .lw { width: 130px; flex: none; overflow: hidden; text-overflow: ellipsis; color: var(--soft); }
+  .ll .ls { width: 74px; flex: none; color: var(--soft); }
+  .ll .lm { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .ll.warn .lm { color: var(--warn); }
+  .ll.error .lm { color: var(--red); }
+  [data-blog] { position: relative; }
+  [data-blog] .edot { position: absolute; top: 4px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: var(--red); }
   /* sets mode: the rail holds two panes, files and the set */
   aside.sets:not(.collapsed) { width: 480px; }
   #runs.sets { overflow: hidden; display: grid; grid-template-columns: 1fr 1fr; }
@@ -386,6 +407,7 @@
   <div id="head"></div>
   <div id="cards"></div>
   <div id="pane" style="flex:1;min-height:0;display:flex;flex-direction:column"></div>
+  <div id="log" hidden><div class="lbar" id="lbar"></div><div class="llist" id="llist" data-scroll="log"></div></div>
   <button class="fab" id="fab" hidden data-empty-archive></button>
 </main>
 <div id="viewer" class="viewer" hidden><div class="vframe" id="vframe"></div></div>
@@ -410,6 +432,9 @@ const ICONS = {
   x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
   minus: '<path d="M5 12h14"/>',
+  "circle-alert": '<circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/>',
+  "triangle-alert": '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+  "scroll-text": '<path d="M15 12h-5"/><path d="M15 8h-5"/><path d="M19 17V5a2 2 0 0 0-2-2H4"/><path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"/>',
   layers: '<path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.84l8.57 3.9a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.84Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>',
   "up-from-line": '<path d="m5 9 7-7 7 7"/><path d="M12 16V2"/><path d="M5 22h14"/>',
   "rotate-ccw": '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
@@ -488,6 +513,10 @@ const state = {
   sets: [], batches: [], binfo: {},           // saved sets, batches, and each batch's runs by id
   bset: JSON.parse(remembered("bset", "null")) || { repeats: 5, reasoning: "low", model: "gpt-6-luna", from: "extract", parallel: 2 },
   setView: remembered("setView", "compact"),  // sets: compact or detailed rows
+  logOpen: remembered("logOpen", "no") === "yes",
+  logLevels: remembered("logLevels", "error,warn,info").split(",").filter(Boolean),
+  logText: remembered("logText", ""),
+  logs: [],                                   // events of the batches shown, newest first
   setFile: remembered("setFile", ""),         // sets: the file whose combined graph is open
   stable: {},                                 // sets: the combined graph per file, with the key it was loaded for
   spop: null,                                 // an open sets popup: gear or list
@@ -981,6 +1010,7 @@ function archiveList() {
 function renderAll() {
   const head = $("head"), cards = $("cards"), paneEl = $("pane"), fab = $("fab");
   drawRuns();
+  renderLog();
   if (state.appMode === "sets") {
     fab.hidden = true;
     setHTML(head, setsHead()); setHTML(cards, "");
@@ -1273,6 +1303,13 @@ $("main").addEventListener("click", async (e) => {
       return setBset(k, k === "parallel" ? Number(v) : v);
     }
     if ((el = hit("[data-bgear]"))) { state.spop = state.spop === "gear" ? null : "gear"; return renderAll(); }
+    if ((el = hit("[data-blog]"))) { state.logOpen = !state.logOpen; remember("logOpen", state.logOpen ? "yes" : "no"); return renderAll(); }
+    if ((el = hit("[data-lv]"))) {
+      const name = el.dataset.lv, on = state.logLevels.includes(name);
+      state.logLevels = on ? state.logLevels.filter((x) => x !== name) : [...state.logLevels, name];
+      remember("logLevels", state.logLevels.join(","));
+      return renderAll();
+    }
     if ((el = hit("[data-bview]"))) { keep("setView", state.setView === "compact" ? "detailed" : "compact"); return renderAll(); }
     if ((el = hit("[data-openrun]"))) {
       keep("appMode", "work");
@@ -1537,6 +1574,8 @@ async function loadBatches() {
     state.binfo[id] = await (await fetch("/api/batches/" + encodeURIComponent(id))).json();
   }));
   await loadStable();
+  const ids = [...new Set((set ? set.files : []).map((f) => latestBatch(f)).filter(Boolean).map((b) => b.id))];
+  state.logs = ids.length ? await (await fetch("/api/logs?ids=" + encodeURIComponent(ids.join(",")))).json() : [];
 }
 // the combined graph of the open file: loaded again when another run of it finishes
 async function loadStable() {
@@ -1656,6 +1695,30 @@ const span = (xs) => {
   return lo === hi ? String(lo) : `${lo}–${hi}`;
 };
 
+// the log: filtered by level toggles and by words (every word must match)
+function logLines() {
+  const words = state.logText.toLowerCase().split(/\s+/).filter(Boolean);
+  const shown = state.logs.filter((e) => state.logLevels.includes(e.level) && words.every((w) =>
+    `${e.file || ""} r${e.n || ""} ${e.step || ""} ${e.msg}`.toLowerCase().includes(w)));
+  return shown.map((e) => `<div class="ll ${e.level}"><span class="lt">${esc(e.t.slice(11))}</span>
+    <span class="lw">${e.file ? esc(e.file) + (e.n ? " r" + e.n : "") : ""}</span><span class="ls">${esc(e.step || "")}</span>
+    <span class="lm">${esc(e.msg)}</span></div>`).join("");
+}
+function renderLog() {
+  const el = $("log"), open = state.appMode === "sets" && state.logOpen;
+  el.hidden = !open;
+  if (!open) return;
+  const lv = (name, ic) => `<button class="ibtn lv-${name} ${state.logLevels.includes(name) ? "on" : ""}" data-lv="${name}">${icon(ic)}</button>`;
+  setHTML($("lbar"), `<input class="lfilter" value="${esc(state.logText)}" autocomplete="off" spellcheck="false">
+    ${lv("error", "circle-alert")}${lv("warn", "triangle-alert")}${lv("info", "info")}`);
+  setHTML($("llist"), logLines());
+}
+$("log").addEventListener("input", (e) => {
+  if (!e.target.matches(".lfilter")) return;
+  keep("logText", e.target.value);
+  setHTML($("llist"), logLines());
+});
+
 function setsHead() {
   const set = currentSet(), b = state.bset, stat = setStats();
   const play = `<button class="ibtn" data-brun ${set && set.files.length && !stat.running ? "" : "disabled"}>${icon(stat.running ? "loader" : "play")}</button>`;
@@ -1669,6 +1732,7 @@ function setsHead() {
   const progress = stat.planned ? `<span class="progress">${stat.done} / ${stat.planned}</span>` : "";
   return `<header><div class="head"><span class="ctrls">${play}${stepper}${chips}</span>
     <div class="hbtns">${progress}
+      <button class="ibtn ${state.logOpen ? "on" : ""}" data-blog>${icon("scroll-text")}${state.logs.some((e) => e.level === "error") ? `<span class="edot"></span>` : ""}</button>
       <button class="ibtn" data-bview>${icon(state.setView === "compact" ? "minimize" : "maximize")}</button>
       <button class="ibtn ${state.spop === "gear" ? "on" : ""}" data-bgear>${icon("gear")}</button>${themeButton()}</div></div>${pop}</header>`;
 }
@@ -1751,7 +1815,7 @@ setInterval(async () => {
   await syncMain();
   if (state.info && state.info.summary.running) await loadRun(state.run);
   // a prompt being typed in is not redrawn under the cursor
-  const typing = document.activeElement && document.activeElement.closest && document.activeElement.closest("[data-edit], [data-vname], [data-setname]");
+  const typing = document.activeElement && document.activeElement.closest && document.activeElement.closest("[data-edit], [data-vname], [data-setname], .lfilter");
   if (!typing) renderAll();
 }, 1500);
 </script>

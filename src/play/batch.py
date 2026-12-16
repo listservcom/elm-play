@@ -7,6 +7,9 @@ A batch runs every file once in full. The other repeats start from extract and r
 run's pages and text (repeat_from "extract"), or run the whole pipeline again (repeat_from "read").
 The runs are ordinary runs in work/runs/, so every view of a run works on them. batch.json only
 keeps the names, so progress is read from each run's summary.
+
+Each batch also writes a log, one JSON line per event, in work/logs/<id>.jsonl:
+    {"t": time, "level": info|warn|error, "file": ..., "n": which repeat, "step": ..., "msg": ...}
 """
 
 import json
@@ -56,6 +59,56 @@ def write_set(name: str, files: list[str], root: Path | None = None) -> None:
 def delete_set(name: str, root: Path | None = None) -> None:
     read_set(name, root)
     ((SETS if root is None else root) / f"{name}.json").unlink()
+
+
+_log_lock = threading.Lock()
+
+
+def log_path(batch_id: str, root: Path | None = None) -> Path:
+    root = BATCHES if root is None else root
+    return root.parent / "logs" / f"{Path(batch_id).name}.jsonl"
+
+
+def log(
+    root: Path,
+    batch_id: str,
+    level: str,
+    msg: str,
+    file: str | None = None,
+    n: int | None = None,
+    step: str | None = None,
+) -> None:
+    """Add one event to a batch's log."""
+    line = {
+        "t": datetime.now().isoformat(timespec="seconds"),
+        "level": level,
+        "file": file,
+        "n": n,
+        "step": step,
+        "msg": msg,
+    }
+    path = log_path(batch_id, root)
+    with _log_lock:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a") as f:
+            f.write(json.dumps(line) + "\n")
+
+
+def read_log(batch_ids: list[str], root: Path | None = None) -> list[dict]:
+    """The events of some batches, newest first."""
+    found = []
+    for batch_id in batch_ids:
+        path = log_path(batch_id, root)
+        if path.exists():
+            for line in path.read_text().splitlines():
+                try:
+                    found.append(json.loads(line) | {"batch": batch_id})
+                except json.JSONDecodeError:
+                    pass  # a line cut short while it was being written
+    found.sort(
+        key=lambda e: e["t"]
+    )  # a stable sort, so events from the same second keep their order
+    return found[::-1]
 
 
 def batch_ids(root: Path | None = None) -> list[str]:
@@ -126,15 +179,49 @@ def work(folder: Path, data: dict, samples: dict[str, Path], settings: Settings,
     def save() -> None:
         runs.save(folder / "batch.json", data)
 
+    def note(level: str, msg: str, file=None, n=None, step=None) -> None:
+        log(folder.parent, data["id"], level, msg, file, n, step)
+
+    def report(run_folder: Path, file: str, n: int | None) -> None:
+        """What a finished run did, as events: each model call, then anything wrong."""
+        s = runs.Summary.model_validate_json((run_folder / "summary.json").read_text())
+        for step in ("transcribe", "extract"):
+            made = run_folder / runs.FOLDERS[step] / "call.json"
+            if step in s.reused or not made.exists():
+                continue
+            call = json.loads(made.read_text())
+            if not call.get("error"):
+                note(
+                    "info",
+                    f"{call['input_tokens']} in / {call['output_tokens']} out · {call['seconds']} s",
+                    file,
+                    n,
+                    step,
+                )
+        for problem in s.problems:
+            note("warn", problem, file, n, "extract")
+        if s.error:
+            step, _, rest = s.error.partition(": ")
+            note("error", (rest or s.error).splitlines()[0], file, n, step)
+        elif s.nodes is not None:
+            note("info", f"done · {s.nodes} nodes · {s.edges} edges", file, n)
+
     def one(file: str, origin: Path | None = None, start: str = "read") -> Path:
+        mine: dict[str, int] = {}
+
         def noted(run_folder: Path) -> None:
             with lock:
-                data["files"][file]["runs"].append(run_folder.name)
+                found = data["files"][file]["runs"]
+                found.append(run_folder.name)
+                mine["n"] = len(found)
                 save()
+            note("info", "started" + (f" from {start}" if start != "read" else ""), file, mine["n"])
 
-        return runs.run_sample(
+        done = runs.run_sample(
             samples[file], settings, ask=ask_fn, on_folder=noted, origin=origin, start=start
         )
+        report(done, file, mine.get("n"))
+        return done
 
     def first_then_repeats(file: str) -> None:
         first = one(file)
@@ -162,6 +249,7 @@ def work(folder: Path, data: dict, samples: dict[str, Path], settings: Settings,
             with lock:
                 data.setdefault("errors", []).append(f"{type(e).__name__}: {e}")
                 save()
+            note("error", f"{type(e).__name__}: {e}")
         finally:
             with lock:
                 pending[0] -= 1
@@ -173,6 +261,7 @@ def work(folder: Path, data: dict, samples: dict[str, Path], settings: Settings,
             pending[0] += 1
         pool.submit(task, fn, *args)
 
+    note("info", f"batch started · {len(samples)} files × {data['repeats']}")
     for file in samples:
         submit(first_then_repeats, file)
     finished.wait()
@@ -180,6 +269,7 @@ def work(folder: Path, data: dict, samples: dict[str, Path], settings: Settings,
     with lock:
         data["running"] = False
         save()
+    note("info", "batch done")
 
 
 def graphs_of(runs_made: list[str]) -> list:
