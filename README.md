@@ -13,8 +13,8 @@ time. We start with the smallest graph there is and grow it only when a sample s
 ## The steps
 
 1. **read**: a file becomes text
-2. **shrink**: page images become smaller images (later)
-3. **transcribe**: images become text (later)
+2. **shrink**: pages (photos, scans) become smaller pages
+3. **transcribe**: pages become text, read by a model
 4. **extract**: text becomes a graph
 
 ## Start
@@ -23,6 +23,7 @@ time. We start with the smallest graph there is and grow it only when a sample s
 uv sync
 export OPENAI_API_KEY=...            # or ANTHROPIC_API_KEY for claude models
 uv run play run examples/bike.txt
+uv run play run examples/receipt.jpg   # a photo: all four steps
 uv run play run examples/bike.txt --view full --reasoning high
 uv run play runs                     # every run, newest first
 uv run play show last                # a run again
@@ -35,9 +36,11 @@ uv run play prompt --addon only-these-keys --save-as-base strict   # keep it as 
 ## Where things are
 
 ```
-prompts/extract/base/     the stable part of the prompt
-prompts/extract/addons/   pieces to try on top
+prompts/<step>/base/      the stable part of a prompt (extract, transcribe)
+prompts/<step>/addons/    pieces to try on top
 src/play/graph.py         nodes and edges
+src/play/pages.py         a page: one image of a sample
+src/play/settings.py      settings, step by step
 src/play/steps/           one file per step
 src/play/runs.py          runs: run the steps, save the folder, list, delete
 src/play/studio/          the studio: a small server and one page

@@ -9,7 +9,8 @@ from pydantic import BaseModel
 from play import prompts
 from play.ask import Call, ask
 from play.graph import Graph, read_graph
-from play.settings import Settings
+from play.pages import Page
+from play.settings import Extract
 
 
 class Extracted(BaseModel):
@@ -18,9 +19,14 @@ class Extracted(BaseModel):
     error: str = ""
 
 
-def extract(text: str, settings: Settings, ask=ask) -> Extracted:
+def extract(text: str, settings: Extract, pages: list[Page] | None = None, ask=ask) -> Extracted:
+    """pages: the shrunk pages, sent along when settings.send_images is on."""
     instructions = prompts.compose("extract", settings.base, settings.addons)
-    call = ask(settings.model, instructions, f"The document:\n\n{text}", settings.reasoning)
+    sent = pages if (pages and settings.send_images) else []
+    message = f"The document:\n\n{text}"
+    if sent:
+        message += "\n\nThe document's pages are attached; the text above was read from them."
+    call = ask(settings.model, instructions, message, settings.reasoning, sent)
     if call.error:
         return Extracted(call=call, error=call.error)
     try:

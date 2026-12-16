@@ -1,18 +1,25 @@
 """Runs: one pass of the steps over one sample, saved as a folder you can open and read.
 
-    work/runs/2026-12-16-0412-bike/
+    work/runs/2026-12-16-0412-receipt/
         summary.json          the run at a glance: sample, settings, counts, problems, error
-        settings.json         what was chosen
+        settings.json         what was chosen, step by step
         1-read/
-            original.txt      a copy of the sample, as it was
-            text.txt          the text the next step used
-        4-extract/
+            original.jpg      a copy of the sample, as it was
+            text.txt          the text, when the file had text
+            page-1.jpg        the pages, when the file was a photo or a scan
+        2-shrink/
+            page-1.jpg        the smaller pages that are sent to models
+            sizes.json        each page's size before and after
+        3-transcribe/
             prompt.md         the exact instructions sent
             call.json         everything sent and everything that came back
+            text.txt          the text the model read from the pages
+        4-extract/
+            prompt.md, call.json
             graph.json        the graph, in compact view
         error.txt             only when something failed
 
-Steps 2 and 3 (shrink, transcribe) are for images, so a text sample has no folder for them.
+A sample with text skips shrink and transcribe, so it has no 2- or 3- folder.
 Deleting a run is deleting its folder. Deleting work/runs/ starts fresh.
 """
 
@@ -22,15 +29,24 @@ import shutil
 from datetime import datetime
 from pathlib import Path
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
-from play.ask import ask
+from play.ask import Call, ask
 from play.graph import read_graph
+from play.pages import Page
 from play.settings import Settings
 from play.steps.extract import extract
 from play.steps.read import read
+from play.steps.shrink import shrink
+from play.steps.transcribe import transcribe
 
 RUNS = Path("work/runs")
+FOLDERS = {
+    "read": "1-read",
+    "shrink": "2-shrink",
+    "transcribe": "3-transcribe",
+    "extract": "4-extract",
+}
 
 
 class Summary(BaseModel):
@@ -40,21 +56,38 @@ class Summary(BaseModel):
     sample: str
     started: str
     settings: Settings
+    steps: list[str] = []
+    """The steps that ran, in order."""
+    pages: int = 0
     nodes: int | None = None
     edges: int | None = None
     problems: list[str] = []
     extras: list[str] = []
     seconds: float = 0.0
-    input_tokens: int | None = None
-    output_tokens: int | None = None
+    """Time spent waiting for models, all calls together."""
+    input_tokens: int = 0
+    output_tokens: int = 0
     error: str = ""
+
+    def add(self, call: Call) -> None:
+        self.seconds = round(self.seconds + call.seconds, 2)
+        self.input_tokens += call.input_tokens or 0
+        self.output_tokens += call.output_tokens or 0
 
 
 def save(path: Path, data: object) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
+    if isinstance(data, bytes):
+        path.write_bytes(data)
+        return
     if isinstance(data, BaseModel):
         data = data.model_dump(mode="json")
     path.write_text(data if isinstance(data, str) else json.dumps(data, indent=2) + "\n")
+
+
+def save_pages(folder: Path, pages: list[Page]) -> None:
+    for p in pages:
+        save(folder / p.name, p.data)
 
 
 def new_folder(sample: Path, root: Path = RUNS) -> Path:
@@ -79,38 +112,90 @@ def run_sample(sample: Path, settings: Settings, root: Path = RUNS, ask=ask) -> 
         settings=settings,
     )
     save(folder / "settings.json", settings)
-
     try:
-        text = read(sample)
-        (folder / "1-read").mkdir()
-        shutil.copy(sample, folder / "1-read" / f"original{sample.suffix.lower()}")
-        save(folder / "1-read" / "text.txt", text + "\n")
-    except (OSError, ValueError) as e:
-        summary.error = f"read: {e}"
-    else:
-        done = extract(text, settings, ask)
-        call = done.call
-        save(folder / "4-extract" / "prompt.md", call.instructions)
-        save(folder / "4-extract" / "call.json", call)
-        summary.seconds = call.seconds
-        summary.input_tokens, summary.output_tokens = call.input_tokens, call.output_tokens
-        if done.graph:
-            save(folder / "4-extract" / "graph.json", done.graph.show("compact") + "\n")
-            summary.nodes, summary.edges = len(done.graph.nodes), len(done.graph.edges)
-            summary.problems, summary.extras = done.graph.problems(), done.graph.extras()
-        if done.error:
-            summary.error = f"extract: {done.error}"
-
+        go(sample, settings, folder, summary, ask)
+    except Exception as e:  # anything unexpected still ends up in the run, not a crash
+        summary.error = summary.error or f"{type(e).__name__}: {e}"
     save(folder / "summary.json", summary)
     if summary.error:
         save(folder / "error.txt", summary.error + "\n")
     return folder
 
 
+def go(sample: Path, settings: Settings, folder: Path, summary: Summary, ask) -> None:
+    """The steps in order. Each saves what it made; a failure stops the run there."""
+
+    def failed(step: str, message: str) -> None:
+        summary.error = f"{step}: {message}"
+
+    # 1 read
+    summary.steps.append("read")
+    here = folder / FOLDERS["read"]
+    try:
+        got = read(sample)
+    except (OSError, ValueError) as e:
+        return failed("read", str(e))
+    save(here / f"original{sample.suffix.lower()}", sample.read_bytes())
+    if got.text is not None:
+        save(here / "text.txt", got.text + "\n")
+    save_pages(here, got.pages)
+    text, pages = got.text, []
+    summary.pages = len(got.pages)
+
+    if got.pages:
+        # 2 shrink
+        summary.steps.append("shrink")
+        here = folder / FOLDERS["shrink"]
+        pages = shrink(got.pages, settings.shrink)
+        save_pages(here, pages)
+        sizes = [
+            {"page": a.name, "before": a.size(), "after": b.size()}
+            for a, b in zip(got.pages, pages, strict=True)
+        ]
+        save(here / "sizes.json", sizes)
+
+        # 3 transcribe
+        summary.steps.append("transcribe")
+        here = folder / FOLDERS["transcribe"]
+        done = transcribe(pages, settings.transcribe, ask)
+        save(here / "prompt.md", done.call.instructions)
+        save(here / "call.json", done.call)
+        summary.add(done.call)
+        if done.error:
+            return failed("transcribe", done.error)
+        save(here / "text.txt", done.text + "\n")
+        text = done.text
+
+    # 4 extract
+    summary.steps.append("extract")
+    here = folder / FOLDERS["extract"]
+    done = extract(text or "", settings.extract, pages, ask)
+    save(here / "prompt.md", done.call.instructions)
+    save(here / "call.json", done.call)
+    summary.add(done.call)
+    if done.graph:
+        save(here / "graph.json", done.graph.show("compact") + "\n")
+        summary.nodes, summary.edges = len(done.graph.nodes), len(done.graph.edges)
+        summary.problems, summary.extras = done.graph.problems(), done.graph.extras()
+    if done.error:
+        failed("extract", done.error)
+
+
 def all_runs(root: Path = RUNS) -> list[Summary]:
-    """Every saved run, newest first."""
-    found = [Summary.model_validate_json(f.read_text()) for f in root.glob("*/summary.json")]
+    """Every saved run, newest first. Runs saved in an older shape are left out."""
+    found = []
+    for f in root.glob("*/summary.json"):
+        try:
+            found.append(Summary.model_validate_json(f.read_text()))
+        except ValidationError:
+            pass
     return sorted(found, key=lambda s: (s.started, s.run), reverse=True)
+
+
+def old_runs(root: Path = RUNS) -> list[Path]:
+    """Run folders saved in an older shape, which `play runs` can't show."""
+    shown = {s.run for s in all_runs(root)}
+    return [f.parent for f in root.glob("*/summary.json") if f.parent.name not in shown]
 
 
 def find(name: str, root: Path = RUNS) -> Path:
@@ -127,7 +212,7 @@ def find(name: str, root: Path = RUNS) -> Path:
 
 
 def graph_of(folder: Path):
-    path = folder / "4-extract" / "graph.json"
+    path = folder / FOLDERS["extract"] / "graph.json"
     return read_graph(path.read_text()) if path.exists() else None
 
 

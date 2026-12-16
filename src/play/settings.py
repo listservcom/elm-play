@@ -1,4 +1,12 @@
-"""Settings: what you choose for a run. Each one can be changed on every run."""
+"""Settings: what you choose for a run, step by step. Each one can be changed on every run.
+
+{
+  "shrink":     {"longest_side": 1600, "quality": 85},
+  "transcribe": {"model": "gpt-6-luna", "reasoning": "low", "base": "plain", "addons": []},
+  "extract":    {"model": "gpt-6-luna", "reasoning": "low", "base": "graph-this-document",
+                 "addons": [], "send_images": true}
+}
+"""
 
 from typing import Literal
 
@@ -7,12 +15,37 @@ from pydantic import BaseModel
 Reasoning = Literal["none", "low", "medium", "high"]
 
 
-class Settings(BaseModel):
+class Shrink(BaseModel):
+    longest_side: int = 1600
+    """Pages are scaled down until their longest side is at most this many pixels."""
+    quality: int = 85
+    """JPEG quality, 1 to 100. Lower is smaller and blurrier."""
+
+
+class AskSettings(BaseModel):
+    """Settings for a step that asks a model."""
+
     model: str = "gpt-6-luna"
     """Which model to ask. Names starting with 'claude' go to Anthropic, the rest to OpenAI."""
     reasoning: Reasoning = "low"
     """How hard the model thinks before answering."""
-    base: str = "graph-this-document"
-    """The stable part of the extract prompt: prompts/extract/base/<base>.md"""
+    base: str
+    """The stable part of the prompt: prompts/<step>/base/<base>.md"""
     addons: list[str] = []
-    """Add-ons tried on top of the base, in order: prompts/extract/addons/<name>.md"""
+    """Add-ons tried on top of the base, in order: prompts/<step>/addons/<name>.md"""
+
+
+class Transcribe(AskSettings):
+    base: str = "plain"
+
+
+class Extract(AskSettings):
+    base: str = "graph-this-document"
+    send_images: bool = True
+    """For a sample with pages, also send the shrunk pages along with the text."""
+
+
+class Settings(BaseModel):
+    shrink: Shrink = Shrink()
+    transcribe: Transcribe = Transcribe()
+    extract: Extract = Extract()

@@ -7,13 +7,14 @@ in code yet. When a word changes, change it here first.
 | --- | --- |
 | sample | a file we put in: a text, a photo, a PDF |
 | step | one thing done to a sample: read, shrink, transcribe, extract |
-| read | step 1: a file becomes text (or page images, later) |
-| shrink | step 2 (later): page images become smaller images |
-| transcribe | step 3 (later): images become text, by asking a model |
+| read | step 1: a file becomes text, or pages |
+| page | one image of a sample: a photo, or one sheet of a scanned PDF |
+| shrink | step 2: pages become smaller pages, to cost less to send |
+| transcribe | step 3: pages become text, by asking a model to read them |
 | extract | step 4: text becomes a graph, by asking a model |
 | run | one pass of the steps over one sample, saved as a folder in `work/runs/` |
 | summary | a run at a glance: settings, counts, problems, error (`summary.json`) |
-| settings | what you choose for a run: model, reasoning, base, add-ons |
+| settings | what you choose for a run, step by step: size and quality; model, reasoning, base, add-ons |
 | model | the AI model we ask, like gpt-6-luna or claude-sonnet-5-5 |
 | reasoning | how hard the model thinks first: none, low, medium, high |
 | prompt | the instructions sent to the model: a base plus add-ons |

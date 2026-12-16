@@ -77,7 +77,7 @@
           padding: 10px var(--in) 11px; text-align: left; box-shadow: inset 0 -2px 0 transparent; }
   .step:last-child { border-right: 0; }
   .step:not(.off):hover { background: var(--hover); }
-  .step.on { background: var(--accent-soft); box-shadow: inset 0 -2px 0 var(--accent); }
+  .step.on, .step.on:hover { background: var(--accent-soft); box-shadow: inset 0 -2px 0 var(--accent); }
   .step.off { cursor: default; color: var(--soft); opacity: .55; }
   .step .n { color: var(--soft); font-size: 12px; }
   .step .t { font-weight: 600; }
@@ -117,6 +117,13 @@
   .col pre { margin: 0; padding: 14px var(--in) 30px; font: 12.5px/1.55 var(--mono); white-space: pre-wrap;
              overflow: auto; flex: 1; }
   #graph { flex: 1; min-height: 0; }
+  .imgs { overflow: auto; flex: 1; padding: 14px var(--in) 30px; display: flex; flex-direction: column; gap: 18px; }
+  .col pre + .imgs { flex: none; padding-top: 0; }
+  figure { margin: 0; }
+  figure img { display: block; max-width: 100%; max-height: 70vh; border: 1px solid var(--line); background: var(--side); }
+  figcaption { margin-top: 5px; font-size: 12px; color: var(--soft); }
+  iframe.pdf { flex: 1; border: 0; width: 100%; }
+  .chip .what { color: var(--soft); }
 </style>
 </head>
 <body>
@@ -142,7 +149,7 @@ function remember(key, value) { try { localStorage.setItem(key, value); } catch 
 
 const state = {
   runs: [], run: null, info: null, step: "extract", showError: false,
-  tab: remembered("tab", "graph"),          // graph, prompt or call
+  tabs: { transcribe: remembered("tab-transcribe", "text"), extract: remembered("tab-extract", "graph") },
   show: remembered("show", "json"),         // the graph as json or drawn
   view: remembered("view", "compact"),      // json keys: compact or full
   callShow: remembered("callShow", "both"), // the call: sent and answer, or the whole call
@@ -183,10 +190,10 @@ function rows(g) {
 
 function sampleName(s) { return s.sample.split("/").pop(); }
 function when(s) { return s.started.replace("T", " ").slice(0, 16); }
-function how(st) { return `${st.model} · ${st.reasoning} · ${st.base}${st.addons.map((a) => " + " + a).join("")}`; }
+function how(st) { const x = st.extract; return `${x.model} · ${x.reasoning} · ${x.base}${x.addons.map((a) => " + " + a).join("")}`; }
 function found(s) {
-  if (s.error) return `<span class="dot"></span>failed`;
-  let f = `${s.nodes} nodes, ${s.edges} edges`;
+  if (s.error) return `<span class="dot"></span>failed in ${esc(s.error.split(":")[0])}`;
+  let f = (s.pages ? `${s.pages} page${s.pages > 1 ? "s" : ""} · ` : "") + `${s.nodes} nodes, ${s.edges} edges`;
   if (s.problems.length) f += ` · ${s.problems.length} problem${s.problems.length > 1 ? "s" : ""}`;
   if (s.extras.length) f += ` · extras`;
   return f;
@@ -230,6 +237,10 @@ $("filter").addEventListener("input", drawRuns);
 
 /* the run, on the right */
 
+const FOLDERS = { read: "1-read", shrink: "2-shrink", transcribe: "3-transcribe", extract: "4-extract" };
+const TABS = { transcribe: ["text", "prompt", "call"], extract: ["graph", "prompt", "call"] };
+const file = (step, name) => `/files/${encodeURIComponent(state.run)}/${FOLDERS[step]}/${encodeURIComponent(name)}`;
+
 async function openRun(name) {
   const res = await fetch(`/api/runs/${encodeURIComponent(name)}`);
   if (!res.ok) { state.run = null; state.info = null; drawMain(); return drawRuns(); }
@@ -239,30 +250,30 @@ async function openRun(name) {
   drawRuns(); drawMain();
 }
 
-function stepRan(key) {
-  const i = state.info;
-  return key === "read" ? i.read.text !== null || i.summary.error.startsWith("read")
-       : key === "extract" ? i.extract.prompt !== null : false;
+function stepRan(key) { return key in state.info.steps; }
+
+function settingChips(s) {
+  const st = s.settings, ran = s.steps, chips = [];
+  const prompt = (x) => esc(x.base) + x.addons.map((a) => ` + ${esc(a)}`).join("");
+  if (ran.includes("shrink")) chips.push(`<span class="chip"><span class="what">shrink</span> <b>${st.shrink.longest_side}px</b> · quality ${st.shrink.quality}</span>`);
+  if (ran.includes("transcribe")) chips.push(`<span class="chip"><span class="what">transcribe</span> <b>${esc(st.transcribe.model)}</b> · ${st.transcribe.reasoning} · ${prompt(st.transcribe)}</span>`);
+  const withPages = s.pages && st.extract.send_images ? " · with pages" : "";
+  chips.push(`<span class="chip"><span class="what">extract</span> <b>${esc(st.extract.model)}</b> · ${st.extract.reasoning} · ${prompt(st.extract)}${withPages}</span>`);
+  return chips.join("");
 }
 
 function drawMain() {
   const i = state.info;
   if (!i) { $("main").innerHTML = `<div class="nothing">Pick a run on the left, or make one with <code>play run examples/bike.txt</code>.</div>`; return; }
-  const s = i.summary, st = s.settings;
+  const s = i.summary;
   const failedAt = s.error ? s.error.split(":")[0] : null;
-  const chips = [
-    `<span class="chip">model <b>${esc(st.model)}</b></span>`,
-    `<span class="chip">reasoning <b>${esc(st.reasoning)}</b></span>`,
-    `<span class="chip">base <b>${esc(st.base)}</b></span>`,
-    ...st.addons.map((a) => `<span class="chip">+ <b>${esc(a)}</b></span>`),
-  ];
-  const cost = s.input_tokens != null ? ` · ${s.seconds}s · ${s.input_tokens} tokens in · ${s.output_tokens} out` : "";
+  const cost = s.input_tokens ? ` · ${s.seconds}s · ${s.input_tokens} tokens in · ${s.output_tokens} out` : "";
 
   $("main").innerHTML = `
     <header>
       <h2>${esc(sampleName(s))}</h2>
       <div class="when">${esc(when(s))} · ${esc(s.run)}${cost}</div>
-      <div class="chips">${chips.join("")}</div>
+      <div class="chips">${settingChips(s)}</div>
       ${s.error ? `<div class="error" id="error"><span class="dot"></span>Something failed in ${esc(failedAt)}.
         <span class="label">${state.showError ? "Hide" : "Show"}</span>
         ${state.showError ? `<pre>${esc(s.error)}</pre>` : ""}</div>` : ""}
@@ -270,7 +281,7 @@ function drawMain() {
     <div class="steps">${STEPS.map((p) => `
       <button class="step ${stepRan(p.key) ? (state.step === p.key ? "on" : "") : "off"}" data-step="${p.key}" ${stepRan(p.key) ? "" : "disabled"}>
         <div class="n">step ${p.n}</div><div class="t">${p.t}</div>
-        <div class="d">${stepRan(p.key) || p.n === 1 || p.n === 4 ? p.d : "only for images"}</div>
+        <div class="d">${stepRan(p.key) ? p.d : (p.n === 2 || p.n === 3) && !s.pages && !failedAt ? "only for images" : "didn't run"}</div>
         ${failedAt === p.key ? `<span class="dot"></span>` : ""}
       </button>`).join("")}
     </div>
@@ -282,54 +293,70 @@ function drawMain() {
 }
 
 function col(title, body) { return `<div class="col">${title ? `<h3>${title}</h3>` : ""}${body}</div>`; }
+function pre(text) { return `<pre>${esc(text)}</pre>`; }
+function images(step, names, sizes) {
+  return `<div class="imgs">${names.map((n, k) => `<figure>
+    <a href="${file(step, n)}" target="_blank"><img src="${file(step, n)}" alt="${esc(n)}"></a>
+    <figcaption>${esc(n)}${sizes && sizes[k] ? ` · ${sizes[k].width} × ${sizes[k].height} px · ${sizes[k].kb} KB` : ""}</figcaption>
+  </figure>`).join("")}</div>`;
+}
 
 function drawStep() {
-  const i = state.info, box = $("step");
-  if (state.step === "read") {
-    box.innerHTML = `<div class="body">
-      ${col("Original file", `<pre>${esc(i.read.original ?? "(not saved)")}</pre>`)}
-      ${col("Text sent to the next step", `<pre>${esc(i.read.text ?? "(none)")}</pre>`)}
-    </div>`;
-    return;
-  }
+  const i = state.info, box = $("step"), step = state.step, d = i.steps[step] || {};
+  let tabbar = "", controls = "", notes = "", body = "";
 
-  const x = i.extract, s = i.summary;
-  const tabs = ["graph", "prompt", "call"].map((t) =>
-    `<button class="tab ${state.tab === t ? "on" : ""}" data-tab="${t}">${t}</button>`).join("");
-  let controls = "", notes = "", body = "";
-
-  if (state.tab === "graph") {
-    if (x.graph) {
-      controls = (state.show === "json" ? pick("view", [["compact", "compact"], ["full", "full"]], state.view) : "")
-        + pick("show", [["json", "json"], ["drawn", "drawn"]], state.show);
-    }
-    const lines = [
-      ...s.problems.map((p) => `<div class="warn">Problem: ${esc(p)}</div>`),
-      ...(s.extras.length ? [`<div><span class="what">Extras the model added:</span> ${s.extras.map(esc).join(", ")}</div>`] : []),
-    ];
-    notes = lines.length ? `<div class="notes">${lines.join("")}</div>` : "";
-    body = !x.graph ? `<div class="nothing">No graph: the extract step did not finish. The call tab shows what came back.</div>`
-      : state.show === "json" ? `<div class="body">${col("", `<pre>${esc(rows(x.graph[state.view]))}</pre>`)}</div>`
-      : `<div class="body">${col("", `<div id="graph"></div>`)}</div>`;
-  } else if (state.tab === "prompt") {
-    body = `<div class="body">${col("", `<pre>${esc(x.prompt)}</pre>`)}</div>`;
+  if (step === "read") {
+    const original = !d.original ? pre("(not saved)")
+      : d.original_text != null ? pre(d.original_text)
+      : d.original.endsWith(".pdf") ? `<iframe class="pdf" src="${file("read", d.original.split("/").pop())}"></iframe>`
+      : images("read", [d.original.split("/").pop()]);
+    const out = d.text != null ? pre(d.text) : d.pages && d.pages.length ? images("read", d.pages) : pre("(nothing)");
+    body = `<div class="body">${col("Original file", original)}${col(d.text != null ? "Text" : "Pages", out)}</div>`;
+  } else if (step === "shrink") {
+    const before = d.sizes.map((x) => x.before), after = d.sizes.map((x) => x.after);
+    const kb = (xs) => xs.reduce((a, x) => a + x.kb, 0).toFixed(1);
+    notes = `<div class="notes"><span class="what">All pages:</span> ${kb(before)} KB → ${kb(after)} KB</div>`;
+    body = `<div class="body">${col("Before", images("read", i.steps.read.pages, before))}${col("After: sent to models", images("shrink", d.pages, after))}</div>`;
   } else {
-    const c = x.call || {};
-    controls = pick("callShow", [["both", "sent and answer"], ["whole", "whole call"]], state.callShow);
-    body = state.callShow === "whole"
-      ? `<div class="body">${col("", `<pre>${esc(json(c))}</pre>`)}</div>`
-      : `<div class="body">
-          ${col("Sent", `<pre>${esc(c.text)}</pre>`)}
-          ${col("Came back", `<pre>${esc(c.error ? "ERROR: " + c.error + "\n\n" + (c.answer || "") : c.answer)}</pre>`)}
-        </div>`;
+    const tab = state.tabs[step];
+    tabbar = TABS[step].map((t) => `<button class="tab ${tab === t ? "on" : ""}" data-tab="${t}">${t}</button>`).join("");
+    const c = d.call || {};
+    if (tab === "prompt") {
+      body = `<div class="body">${col("", pre(d.prompt))}</div>`;
+    } else if (tab === "call") {
+      controls = pick("callShow", [["both", "sent and answer"], ["whole", "whole call"]], state.callShow);
+      const sentImages = c.images && c.images.length ? images("shrink", c.images) : "";
+      body = state.callShow === "whole"
+        ? `<div class="body">${col("", pre(json(c)))}</div>`
+        : `<div class="body">
+            ${col("Sent", pre(c.text) + sentImages)}
+            ${col("Came back", pre(c.error ? "ERROR: " + c.error + "\n\n" + (c.answer || "") : c.answer))}
+          </div>`;
+    } else if (tab === "text") {
+      body = `<div class="body">${col("Pages sent", images("shrink", c.images || []))}${col("Text that came back", pre(d.text ?? "(none: see the call)"))}</div>`;
+    } else {
+      const s = i.summary;
+      if (d.graph) controls = (state.show === "json" ? pick("view", [["compact", "compact"], ["full", "full"]], state.view) : "")
+        + pick("show", [["json", "json"], ["drawn", "drawn"]], state.show);
+      const lines = [
+        ...s.problems.map((p) => `<div class="warn">Problem: ${esc(p)}</div>`),
+        ...(s.extras.length ? [`<div><span class="what">Extras the model added:</span> ${s.extras.map(esc).join(", ")}</div>`] : []),
+      ];
+      notes = lines.length ? `<div class="notes">${lines.join("")}</div>` : "";
+      body = !d.graph ? `<div class="nothing">No graph: the extract step did not finish. The call tab shows what came back.</div>`
+        : state.show === "json" ? `<div class="body">${col("", pre(rows(d.graph[state.view])))}</div>`
+        : `<div class="body">${col("", `<div id="graph"></div>`)}</div>`;
+    }
   }
 
-  box.innerHTML = `<div class="tabbar"><div class="tabs">${tabs}</div><div class="controls">${controls}</div></div>${notes}${body}`;
-  box.querySelectorAll("[data-tab]").forEach((b) => b.onclick = () => { state.tab = b.dataset.tab; remember("tab", state.tab); drawStep(); });
+  box.innerHTML = (tabbar || controls ? `<div class="tabbar"><div class="tabs">${tabbar}</div><div class="controls">${controls}</div></div>` : "") + notes + body;
+  box.querySelectorAll("[data-tab]").forEach((b) => b.onclick = () => {
+    state.tabs[step] = b.dataset.tab; remember("tab-" + step, b.dataset.tab); drawStep();
+  });
   box.querySelectorAll("[data-pick]").forEach((b) => b.onclick = () => {
     state[b.dataset.pick] = b.dataset.value; remember(b.dataset.pick, b.dataset.value); drawStep();
   });
-  if (state.tab === "graph" && x.graph && state.show === "drawn") drawGraph(x.graph.full);
+  if (step === "extract" && state.tabs.extract === "graph" && d.graph && state.show === "drawn") drawGraph(d.graph.full);
 }
 
 /* the drawing: each node shows its id, then anything extra the model added */

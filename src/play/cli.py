@@ -9,7 +9,11 @@
     play prompt                      show the prompt that would be sent
     play prompt --save-as-base NAME  keep the base + add-ons you chose as a new base
 
-Settings (for run and prompt): --model, --reasoning, --base, --addon (repeat for several).
+Settings for extract (run and prompt): --model, --reasoning, --base, --addon (repeat for several),
+    --no-images (don't send pages along with the text).
+Settings for the other steps: --longest-side, --quality (shrink); --transcribe-model,
+    --transcribe-reasoning, --transcribe-base, --transcribe-addon (transcribe).
+    play prompt --step transcribe shows or saves the transcribe prompt.
 Views (for run and show): --view compact (short keys, the default) or --view full.
 """
 
@@ -23,25 +27,32 @@ from play.settings import Settings
 
 
 def settings_from(args: argparse.Namespace) -> Settings:
+    """The default settings, with whatever was given on the command line instead."""
     s = Settings()
-    return s.model_copy(
-        update={
-            "model": args.model or s.model,
-            "reasoning": args.reasoning or s.reasoning,
-            "base": args.base or s.base,
-            "addons": args.addon or s.addons,
-        }
-    )
+    if args.longest_side:
+        s.shrink.longest_side = args.longest_side
+    if args.quality:
+        s.shrink.quality = args.quality
+    for step, prefix in ((s.transcribe, "transcribe_"), (s.extract, "")):
+        for name in ("model", "reasoning", "base"):
+            if value := getattr(args, prefix + name):
+                setattr(step, name, value)
+        if addons := getattr(args, prefix + "addon"):
+            step.addons = addons
+    if args.no_images:
+        s.extract.send_images = False
+    return s
 
 
 def describe(s: runs.Summary) -> str:
     """One line for a run: what it used and what it found."""
-    st = s.settings
+    st = s.settings.extract
     prompt = st.base + "".join(f" + {a}" for a in st.addons)
+    pages = f"{s.pages} page{'s' if s.pages != 1 else ''}, " if s.pages else ""
     if s.error:
         found = "ERROR"
     else:
-        found = f"{s.nodes} nodes, {s.edges} edges"
+        found = f"{pages}{s.nodes} nodes, {s.edges} edges"
         if s.problems:
             found += f", {len(s.problems)} problems"
         if s.extras:
@@ -59,7 +70,7 @@ def print_run(folder: Path, view: str) -> None:
         print(f"problem: {p}")
     if s.error:
         print(f"error: {s.error}")
-    if s.input_tokens is not None:
+    if s.input_tokens:
         print(f"# {s.seconds}s, {s.input_tokens} tokens in, {s.output_tokens} out")
     print(f"# saved in {folder}")
 
@@ -75,6 +86,8 @@ def list_runs(args: argparse.Namespace) -> int:
     if args.word:
         lines = [line for line in lines if args.word.lower() in line.lower()]
     print("\n".join(lines) if lines else "no runs")
+    if old := runs.old_runs():
+        print(f"({len(old)} older runs can't be shown; play delete --all clears them)")
     return 0
 
 
@@ -85,7 +98,7 @@ def show(args: argparse.Namespace) -> int:
 
 def delete(args: argparse.Namespace) -> int:
     if args.all:
-        count = len(runs.all_runs())
+        count = len(list(runs.RUNS.glob("*/summary.json")))
         if not args.yes and input(f"Delete all {count} runs? [y/N] ").strip().lower() != "y":
             print("nothing deleted")
             return 0
@@ -107,10 +120,10 @@ def studio(args: argparse.Namespace) -> int:
 
 
 def prompt(args: argparse.Namespace) -> int:
-    s = settings_from(args)
-    text = prompts.compose("extract", s.base, s.addons)
+    step = getattr(settings_from(args), args.step)
+    text = prompts.compose(args.step, step.base, step.addons)
     if args.save_as_base:
-        print(f"saved {prompts.save_base('extract', args.save_as_base, text)}")
+        print(f"saved {prompts.save_base(args.step, args.save_as_base, text)}")
     else:
         print(text, end="")
     return 0
@@ -121,10 +134,18 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
 
     def add_settings(p: argparse.ArgumentParser) -> None:
+        levels = ["none", "low", "medium", "high"]
         p.add_argument("--model")
-        p.add_argument("--reasoning", choices=["none", "low", "medium", "high"])
+        p.add_argument("--reasoning", choices=levels)
         p.add_argument("--base", help="a name in prompts/extract/base/")
         p.add_argument("--addon", action="append", help="a name in prompts/extract/addons/")
+        p.add_argument("--no-images", action="store_true", help="extract gets text only")
+        p.add_argument("--longest-side", type=int, help="shrink pages to this many pixels")
+        p.add_argument("--quality", type=int, help="JPEG quality for shrunk pages, 1-100")
+        p.add_argument("--transcribe-model")
+        p.add_argument("--transcribe-reasoning", choices=levels)
+        p.add_argument("--transcribe-base", help="a name in prompts/transcribe/base/")
+        p.add_argument("--transcribe-addon", action="append", help="in prompts/transcribe/addons/")
 
     def add_view(p: argparse.ArgumentParser) -> None:
         p.add_argument("--view", choices=["compact", "full"], default="compact")
@@ -155,6 +176,7 @@ def main(argv: list[str] | None = None) -> int:
     p.set_defaults(go=studio)
 
     p = commands.add_parser("prompt", help="show the prompt, or save it as a new base")
+    p.add_argument("--step", choices=["extract", "transcribe"], default="extract")
     p.add_argument("--save-as-base", metavar="NAME")
     add_settings(p)
     p.set_defaults(go=prompt)

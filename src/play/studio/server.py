@@ -7,6 +7,7 @@ folders in work/runs/; it knows nothing the command line doesn't.
 """
 
 import json
+import mimetypes
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote
@@ -20,29 +21,51 @@ def text_of(path: Path) -> str | None:
     return path.read_text() if path.exists() else None
 
 
+def json_of(path: Path):
+    return json.loads(path.read_text()) if path.exists() else None
+
+
+def pages_in(folder: Path) -> list[str]:
+    return sorted(p.name for p in folder.glob("page-*"))
+
+
 def run_info(folder: Path) -> dict:
-    """Everything the page shows for one run."""
+    """Everything the page shows for one run. Files (pages, the original) are fetched by name."""
     summary = json.loads((folder / "summary.json").read_text())
-    graph = runs.graph_of(folder)
-    call = text_of(folder / "4-extract" / "call.json")
-    originals = sorted((folder / "1-read").glob("original.*"))
-    return {
-        "summary": summary,
-        "read": {
-            "original": text_of(originals[0]) if originals else None,
-            "text": text_of(folder / "1-read" / "text.txt"),
-        },
-        "extract": {
-            "prompt": text_of(folder / "4-extract" / "prompt.md"),
-            "call": json.loads(call) if call else None,
-            "graph": {
-                "compact": graph.model_dump(by_alias=True),
-                "full": graph.model_dump(),
-            }
-            if graph
+    f = {step: folder / name for step, name in runs.FOLDERS.items()}
+    info: dict = {"summary": summary, "steps": {}}
+    if f["read"].exists():
+        originals = sorted(f["read"].glob("original.*"))
+        original = originals[0] if originals else None
+        info["steps"]["read"] = {
+            "original": f"{runs.FOLDERS['read']}/{original.name}" if original else None,
+            "original_text": text_of(original)
+            if original and original.suffix in (".txt", ".md")
             else None,
-        },
-    }
+            "text": text_of(f["read"] / "text.txt"),
+            "pages": pages_in(f["read"]),
+        }
+    if f["shrink"].exists():
+        info["steps"]["shrink"] = {
+            "pages": pages_in(f["shrink"]),
+            "sizes": json_of(f["shrink"] / "sizes.json") or [],
+        }
+    for step in ("transcribe", "extract"):
+        if f[step].exists():
+            info["steps"][step] = {
+                "prompt": text_of(f[step] / "prompt.md"),
+                "call": json_of(f[step] / "call.json"),
+            }
+    if "transcribe" in info["steps"]:
+        info["steps"]["transcribe"]["text"] = text_of(f["transcribe"] / "text.txt")
+    if "extract" in info["steps"]:
+        graph = runs.graph_of(folder)
+        info["steps"]["extract"]["graph"] = (
+            {"compact": graph.model_dump(by_alias=True), "full": graph.model_dump()}
+            if graph
+            else None
+        )
+    return info
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -59,17 +82,28 @@ class Handler(BaseHTTPRequestHandler):
     def run_name(self) -> str:
         return unquote(self.path.removeprefix("/api/runs/"))
 
+    def send_file(self) -> None:
+        """/files/<run>/<step folder>/<file>: a page or the original, as saved in the run."""
+        run, step, name = unquote(self.path.removeprefix("/files/")).split("/")
+        path = runs.find(run) / Path(step).name / Path(name).name
+        if not path.is_file():
+            raise FileNotFoundError(name)
+        kind = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+        self.send(200, path.read_bytes(), kind)
+
     def do_GET(self) -> None:
         try:
             if self.path == "/":
                 self.send(200, PAGE.read_bytes(), "text/html; charset=utf-8")
             elif self.path == "/api/runs":
                 self.send_json([s.model_dump(mode="json") for s in runs.all_runs()])
+            elif self.path.startswith("/files/"):
+                self.send_file()
             elif self.path.startswith("/api/runs/"):
                 self.send_json(run_info(runs.find(self.run_name())))
             else:
                 self.send_json({"error": "not found"}, 404)
-        except FileNotFoundError as e:
+        except (FileNotFoundError, ValueError) as e:
             self.send_json({"error": str(e)}, 404)
 
     def do_DELETE(self) -> None:

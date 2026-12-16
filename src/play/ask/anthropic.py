@@ -1,17 +1,35 @@
 """Sending to Anthropic (Messages API). Reasoning is set with the effort setting."""
 
+import base64
+
 from anthropic import Anthropic
+
+from play.pages import Page
 
 MAX_TOKENS = 16000
 
 
-def send(model: str, instructions: str, text: str, reasoning: str) -> tuple[str, int, int]:
+def send(
+    model: str, instructions: str, text: str, reasoning: str, pages: list[Page], json: bool
+) -> tuple[str, int, int]:
     """Returns the answer text, input tokens and output tokens."""
+    content = [
+        {
+            "type": "image",
+            "source": {
+                "type": "base64",
+                "media_type": p.media_type,
+                "data": base64.b64encode(p.data).decode(),
+            },
+        }
+        for p in pages
+    ]
+    content.append({"type": "text", "text": text})
     kwargs = {
         "model": model,
         "max_tokens": MAX_TOKENS,
         "system": instructions,
-        "messages": [{"role": "user", "content": text}],
+        "messages": [{"role": "user", "content": content}],
     }
     if reasoning != "none":
         kwargs["output_config"] = {"effort": reasoning}

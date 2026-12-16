@@ -1,35 +1,29 @@
-from play.ask import Call
-from play.settings import Settings
+from play.pages import Page
+from play.settings import Extract
 from play.steps.extract import extract
+from tests.fakes import fake
 
-
-def fake(answer="", error=""):
-    def ask(model, instructions, text, reasoning):
-        return Call(
-            model=model,
-            reasoning=reasoning,
-            instructions=instructions,
-            text=text,
-            answer=answer,
-            error=error,
-        )
-
-    return ask
+PAGE = Page("page-1.jpg", "image/jpeg", b"x")
 
 
 def test_a_graph_comes_back():
     done = extract(
-        "Maya lent Sam a bike.", Settings(), ask=fake('{"nodes": [{"id": "n1"}], "edges": []}')
+        "Maya lent Sam a bike.", Extract(), ask=fake('{"nodes": [{"id": "n1"}], "edges": []}')
     )
     assert done.graph and done.graph.nodes[0].id == "n1"
     assert "Graph this document." in done.call.instructions
 
 
+def test_pages_go_along_unless_turned_off():
+    assert extract("x", Extract(), [PAGE], ask=fake()).call.images == ["page-1.jpg"]
+    assert extract("x", Extract(send_images=False), [PAGE], ask=fake()).call.images == []
+
+
 def test_a_failed_call_is_an_error_not_a_crash():
-    done = extract("x", Settings(), ask=fake(error="no key"))
+    done = extract("x", Extract(), ask=fake(error="no key"))
     assert done.graph is None and done.error == "no key"
 
 
 def test_an_answer_that_is_not_json_is_an_error():
-    done = extract("x", Settings(), ask=fake("sorry"))
+    done = extract("x", Extract(), ask=fake("sorry"))
     assert done.error.startswith("could not read a graph")
