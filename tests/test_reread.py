@@ -60,3 +60,11 @@ def test_a_clean_reading_is_not_read_again(tmp_path):
         and summary_of(folder)["transcribe_from"] == "compressed"
     )
     assert not (folder / "3-transcribe" / "first.txt").exists()
+
+
+def test_question_marks_standing_for_unreadable_characters_are_counted():
+    assert unclear_count("Lot # 89?A2\nVIS 2013") == 1
+    assert unclear_count("Patient name: Ana la V?x") == 1
+    assert unclear_count("Lot # 72?04 and D?K") == 2
+    # a question mark that ends a sentence is not a gap
+    assert unclear_count("Is it paid? Yes.\nWho paid?") == 0
