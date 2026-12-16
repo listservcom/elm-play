@@ -9,8 +9,8 @@ from play.pages import Page
 
 def send(
     model: str, instructions: str, text: str, reasoning: str, pages: list[Page], json: bool
-) -> tuple[str, int, int]:
-    """Returns the answer text, input tokens and output tokens."""
+) -> tuple[str, int, int, dict]:
+    """Returns the answer text, input tokens, output tokens and the whole response."""
     if json:
         text += "\n\nAnswer with one json object."  # OpenAI's JSON mode needs the word "json"
     content = [{"type": "input_text", "text": text}]
@@ -31,4 +31,9 @@ def send(
     if response.status != "completed":
         raise RuntimeError(f"the answer was not completed ({response.status})")
     usage = response.usage
-    return response.output_text, usage.input_tokens, usage.output_tokens
+    return (
+        response.output_text,
+        usage.input_tokens,
+        usage.output_tokens,
+        response.model_dump(mode="json"),
+    )

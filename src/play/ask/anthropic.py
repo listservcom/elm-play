@@ -11,8 +11,8 @@ MAX_TOKENS = 16000
 
 def send(
     model: str, instructions: str, text: str, reasoning: str, pages: list[Page], json: bool
-) -> tuple[str, int, int]:
-    """Returns the answer text, input tokens and output tokens."""
+) -> tuple[str, int, int, dict]:
+    """Returns the answer text, input tokens, output tokens and the whole response."""
     content = [
         {
             "type": "image",
@@ -37,4 +37,9 @@ def send(
     if response.stop_reason == "max_tokens":
         raise RuntimeError(f"the answer was cut off at {MAX_TOKENS} tokens")
     answer = "".join(b.text for b in response.content if b.type == "text")
-    return answer, response.usage.input_tokens, response.usage.output_tokens
+    return (
+        answer,
+        response.usage.input_tokens,
+        response.usage.output_tokens,
+        response.model_dump(mode="json"),
+    )

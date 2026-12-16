@@ -25,6 +25,10 @@ class Call(BaseModel):
     input_tokens: int | None = None
     output_tokens: int | None = None
     seconds: float = 0.0
+    request: dict = {}
+    """What was asked, as sent: the instructions and text, and the names of the pages (not their data)."""
+    response: dict = {}
+    """What the service sent back, as it came: the whole response object."""
 
 
 def company(model: str) -> str:
@@ -49,13 +53,21 @@ def ask(
         text=text,
         images=[p.name for p in pages],
     )
+    call.request = {
+        "model": model,
+        "reasoning": reasoning,
+        "json": json,
+        "instructions": instructions,
+        "text": text,
+        "images": call.images,
+    }
     start = time.monotonic()
     try:
         if company(model) == "anthropic":
             from .anthropic import send
         else:
             from .openai import send
-        call.answer, call.input_tokens, call.output_tokens = send(
+        call.answer, call.input_tokens, call.output_tokens, call.response = send(
             model, instructions, text, reasoning, pages, json
         )
     except Exception as e:  # any failure is shown, not hidden

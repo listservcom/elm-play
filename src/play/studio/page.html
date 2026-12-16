@@ -28,14 +28,13 @@
   code { font-family: var(--mono); }
   .ic { width: 18px; height: 18px; flex: none; display: block; }
 
-  /* runs, on the left: also where files are dropped */
+  /* the rail: files or runs, and where files are dropped */
   aside { width: 290px; flex: none; border-right: 1px solid var(--line); display: flex;
           flex-direction: column; background: var(--side); }
   aside.dropping { box-shadow: inset 0 0 0 2px var(--accent); }
   .bar { display: flex; align-items: center; justify-content: space-between; min-height: 52px;
          padding: 0 10px 0 18px; border-bottom: 1px solid var(--line); }
   .bar h1 { font-size: 15px; margin: 0; letter-spacing: .02em; }
-  .bar h1 span { color: var(--soft); font-weight: 400; }
   .ibtn { border: 0; background: none; color: var(--soft); padding: 6px; border-radius: 8px; display: flex; }
   .ibtn:hover { background: var(--hover); color: var(--ink); }
   .ibtn.on { background: var(--hover); color: var(--ink); }
@@ -44,6 +43,15 @@
             font: inherit; color: var(--ink); outline: none; }
   #filter:focus { background: var(--card); }
   #runs { overflow-y: auto; flex: 1; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; margin: 10px 18px 4px; padding: 3px 6px 3px 10px;
+          border: 1px solid var(--line); border-radius: 99px; font-size: 12px; background: var(--card); }
+  .chip button { border: 0; background: none; color: var(--soft); display: flex; padding: 0; }
+  .chip button:hover { color: var(--ink); }
+  .file { padding: 10px 18px; border-bottom: 1px solid var(--line); cursor: pointer; border-left: 3px solid transparent; }
+  .file:hover { background: var(--hover); }
+  .file.on { background: var(--accent-soft); border-left-color: var(--accent); }
+  .file .name { font-weight: 600; }
+  .file .when { color: var(--soft); font-size: 12px; }
   .swipe { position: relative; overflow: hidden; border-bottom: 1px solid var(--line); }
   .swipe .behind { position: absolute; inset: 0; display: flex; align-items: center; justify-content: flex-end;
                    padding-right: 22px; background: var(--hover); color: var(--soft); }
@@ -71,14 +79,16 @@
   aside.collapsed .bar { flex-direction: column; justify-content: center; gap: 12px; padding: 12px 0; }
   aside.collapsed .bar h1, aside.collapsed #filter, aside.collapsed #runs { display: none; }
 
-  /* the run, on the right */
+  /* the main area */
   main { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; }
   #head header { padding: 16px var(--in) 14px; border-bottom: 1px solid var(--line); }
-  #head header:empty { display: none; }
   .head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 30px; }
   .head h2 { margin: 0; font-size: 19px; }
-  .head .ibtn { margin-right: -6px; }
+  .hbtns { display: flex; gap: 2px; margin-right: -6px; }
   #head header .when { color: var(--soft); font-size: 12px; }
+  .th-sun { display: none; }
+  :root[data-theme="dark"] .th-sun { display: flex; }
+  :root[data-theme="dark"] .th-moon { display: none; }
   .error { margin-top: 10px; color: var(--red); font-size: 13px; cursor: pointer; }
   .error pre { margin: 6px 0 0; padding: 8px 12px; background: var(--red-soft); border-radius: 6px;
                white-space: pre-wrap; color: var(--ink); font: 12px var(--mono); }
@@ -111,7 +121,7 @@
   .play.running .ic { animation: spin 1s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
 
-  /* the bar above what a step shows: text tabs on the left, icon slots on the right */
+  /* the bar above what a step shows: text tabs on the left, two icon slots on the right */
   .tabbar { display: flex; align-items: stretch; justify-content: space-between;
             border-bottom: 1px solid var(--line); padding: 0 var(--in); min-height: 42px; }
   .tabs { display: flex; gap: 22px; align-items: center; }
@@ -128,16 +138,25 @@
   .notes div + div { margin-top: 2px; }
   .notes .warn { color: var(--warn); }
   .notes .what { color: var(--soft); }
-  .body { flex: 1; min-height: 0; display: grid; grid-auto-columns: 1fr; grid-auto-flow: column; }
+  .body { flex: 1; min-height: 0; display: grid; }
   .col { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
-  .col + .col { border-left: 1px solid var(--line); }
-  .col h3 { margin: 0; padding: 7px var(--in); font-size: 12px; color: var(--soft); font-weight: 600;
-            border-bottom: 1px solid var(--line); background: var(--side); }
+  .sash { position: relative; cursor: col-resize; }
+  .sash::after { content: ""; position: absolute; top: 0; bottom: 0; left: 4px; width: 1px; background: transparent;
+                 transition: background .15s; }
+  .sash:hover::after, .sash.dragging::after { background: var(--line); }
+  .ph { display: flex; align-items: center; gap: 10px; min-height: 32px; padding: 4px 8px 4px var(--in);
+        border-bottom: 1px solid var(--line); background: var(--side); font-size: 12px; color: var(--soft); }
+  .ph .pt { font-weight: 600; }
+  .ph .pv { margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ph .ptog { border: 0; background: var(--hover); color: var(--soft); border-radius: 6px; padding: 4px 6px;
+              display: flex; }
+  .ph .ptog:hover { color: var(--ink); }
+  .pbody { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   .col pre { margin: 0; padding: 14px var(--in) 30px; font: 12.5px/1.55 var(--mono); white-space: pre-wrap;
              overflow: auto; flex: 1; }
   #graph { flex: 1; min-height: 0; }
   .imgs { overflow: auto; flex: 1; padding: 14px var(--in) 30px; display: flex; flex-direction: column; gap: 18px; }
-  .col pre + .imgs { flex: none; padding-top: 0; }
+  .pbody pre + .imgs { flex: none; padding-top: 0; }
   figure { margin: 0; }
   figure img { display: block; max-width: 100%; max-height: 70vh; border: 1px solid var(--line); background: var(--side); }
   figcaption { margin-top: 5px; font-size: 12px; color: var(--soft); }
@@ -173,17 +192,16 @@
          justify-content: center; box-shadow: 0 4px 14px rgba(0, 0, 0, .18); }
   .fab[hidden] { display: none; }
   .fab .ic { width: 22px; height: 22px; }
-  .plain { padding: 0 var(--in); }
 </style>
 </head>
 <body>
 <aside id="rail">
   <div class="bar">
-    <h1>play <span>studio</span></h1>
+    <h1>studio</h1>
     <span class="ends">
       <button class="ibtn" id="add" data-icon="plus"></button>
+      <button class="ibtn" id="mode"></button>
       <button class="ibtn" id="panel" data-icon="panel"></button>
-      <button class="ibtn" id="theme"><span data-icon="sun"></span><span data-icon="moon"></span></button>
     </span>
   </div>
   <input id="filter" placeholder="Filter runs" autocomplete="off">
@@ -194,7 +212,7 @@
   <div id="head"></div>
   <div id="cards"></div>
   <div id="pane" style="flex:1;min-height:0;display:flex;flex-direction:column"></div>
-  <button class="fab" id="fab" hidden title="" data-empty-archive></button>
+  <button class="fab" id="fab" hidden data-empty-archive></button>
 </main>
 
 <script>
@@ -204,11 +222,13 @@ const ICONS = {
   loader: '<path d="M21 12a9 9 0 1 1-6.219-8.56"/>',
   gear: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
   braces: '<path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1"/><path d="M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1"/>',
+  type: '<path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/>',
   network: '<rect x="16" y="16" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="9" y="2" width="6" height="6" rx="1"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"/><path d="M12 12V8"/>',
   minimize: '<path d="M4 14h6v6"/><path d="M20 10h-6V4"/><path d="m14 10 7-7"/><path d="m3 21 7-7"/>',
   maximize: '<path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/>',
   columns2: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M12 3v18"/>',
-  fileCode: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="m10 13-2 2 2 2"/><path d="m14 17 2-2-2-2"/>',
+  file: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/>',
+  list: '<path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M3 6h.01"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M8 6h13"/>',
   archive: '<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>',
   trash2: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/>',
   x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
@@ -237,6 +257,8 @@ function rows(g) {
     return `  "${k}": ${JSON.stringify(v)}${comma}`;
   }).join("\n") + "\n}";
 }
+const fmt = (n) => (n == null ? "—" : Number(n).toLocaleString("en-US"));
+const secs = (s) => (s == null ? "—" : `${Number(s).toFixed(1)} s`);
 
 const STEPS = [
   { key: "read", n: 1, t: "read", d: "file → text" },
@@ -244,7 +266,7 @@ const STEPS = [
   { key: "transcribe", n: 3, t: "transcribe", d: "pages → text" },
   { key: "extract", n: 4, t: "extract", d: "text → graph" },
 ];
-const TABS = { transcribe: ["text", "prompt", "call"], extract: ["graph", "prompt", "call"] };
+const TABS = { transcribe: ["text", "prompt", "call", "response"], extract: ["graph", "prompt", "call", "response"] };
 const FOLDERS = { read: "1-read", compress: "2-compress", transcribe: "3-transcribe", extract: "4-extract" };
 const LEVELS = ["none", "low", "medium", "high"];
 const MODELS = ["gpt-6-luna", "claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"];
@@ -266,6 +288,8 @@ function loadSettings() {
 // everything the page shows is remembered, so a reload comes back to the same place
 const state = {
   runs: [], archived: [], run: null, info: null,
+  railMode: remembered("railMode", "files"),  // files or runs
+  file: remembered("file", ""),               // the file the runs list is filtered to
   main: remembered("main", "run"),
   step: remembered("step", "extract"),
   editing: remembered("editing", "") || null,
@@ -274,33 +298,30 @@ const state = {
   keys: {}, samples: [], prompts: { transcribe: { base: [], addons: [] }, extract: { base: [], addons: [] } },
   settings: loadSettings(),
   tabs: { transcribe: remembered("tab-transcribe", "text"), extract: remembered("tab-extract", "graph") },
-  show: remembered("show", "json"),         // the graph: json or drawn
-  view: remembered("view", "compact"),      // json keys: compact or full
-  callShow: remembered("callShow", "both"), // the call: sent and answer, or whole
+  show: remembered("show", "json"),    // the graph: json or drawn
+  view: remembered("view", "compact"), // json keys: compact or full
 };
 function keep(key, value) { state[key] = value; remember(key, value ?? ""); }
 
 /* light and dark: follows your system until you click the toggle */
-function setTheme(theme) {
-  document.documentElement.dataset.theme = theme;
-  $("theme").querySelector('[data-icon="sun"]').style.display = theme === "dark" ? "" : "none";
-  $("theme").querySelector('[data-icon="moon"]').style.display = theme === "dark" ? "none" : "";
-}
+function setTheme(theme) { document.documentElement.dataset.theme = theme; }
 setTheme(remembered("theme", matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
-$("theme").onclick = () => {
+function toggleTheme() {
   const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
   remember("theme", next); setTheme(next);
   $("pane")._html = null; // the drawing takes the new colors
   renderAll();
-};
+}
+const themeButton = () => `<button class="ibtn" data-theme-toggle><span class="th-moon">${icon("moon")}</span><span class="th-sun">${icon("sun")}</span></button>`;
 
-/* the runs list can be hidden to give the run more room */
+/* the rail can be hidden to give the run more room */
 function setRail(open) {
   document.querySelector("aside").classList.toggle("collapsed", !open);
   remember("rail", open ? "open" : "closed");
 }
 setRail(remembered("rail", "open") === "open");
 $("panel").onclick = () => setRail(document.querySelector("aside").classList.contains("collapsed"));
+$("mode").onclick = () => { keep("railMode", state.railMode === "files" ? "runs" : "files"); drawRuns(); };
 
 function sampleName(s) { return s.sample.split("/").pop(); }
 function when(s) { return s.started.replace("T", " ").slice(0, 16); }
@@ -325,7 +346,6 @@ function stepRan(key) { return !!state.info && key in state.info.steps; }
 
 async function loadRuns() {
   state.runs = await (await fetch("/api/runs")).json();
-  drawRuns();
 }
 async function loadArchive() {
   state.archived = await (await fetch("/api/archive")).json();
@@ -342,32 +362,50 @@ async function loadRun(name) {
 }
 async function openRun(name) {
   keep("main", "run");
-  if (!(await loadRun(name))) { drawRuns(); return renderAll(); }
+  if (!(await loadRun(name))) return renderAll();
   state.showError = false;
   if (!stepRan(state.step)) keep("step", STEPS.map((p) => p.key).filter(stepRan).pop() || "read");
   location.hash = encodeURIComponent(name);
-  drawRuns(); renderAll();
+  renderAll();
 }
 
-/* runs, on the left */
+/* the rail: files, or runs filtered to the chosen file */
 
 function drawRuns() {
-  const word = $("filter").value.toLowerCase();
-  const shown = state.runs.filter((s) => !word || JSON.stringify(s).toLowerCase().includes(word));
-  const html = shown.length ? shown.map((s) => `
-    <div class="swipe" ${s.running ? "" : `data-swipe="${esc(s.run)}" data-kind="run"`}>
-      <div class="behind">${icon("archive")}</div>
-      <div class="face run ${s.run === state.run ? "on" : ""}" data-run="${esc(s.run)}">
-        <div class="name">${esc(sampleName(s))}<span class="when">${esc(when(s))}</span></div>
-        <div class="how">${esc(how(s.settings))}</div>
-        <div class="found">${found(s)}</div>
-        <button class="x" data-archive="${esc(s.run)}" ${s.running ? "disabled" : ""}>${icon("x")}</button>
-      </div>
-    </div>`).join("") : `<div class="empty">${state.runs.length ? "No runs match." : "No runs yet. Drop a sample here, or press +."}</div>`;
+  const filesMode = state.railMode === "files";
+  setHTML($("mode"), icon(filesMode ? "file" : "list"));
+  let html;
+  if (filesMode) {
+    html = state.samples.length ? state.samples.map((name) => {
+      const mine = state.runs.filter((s) => sampleName(s) === name);
+      const last = mine.length ? `last ${when(mine[0])}` : "no runs yet";
+      return `<div class="file ${state.file === name ? "on" : ""}" data-file="${esc(name)}">
+        <div class="name">${esc(name)}</div>
+        <div class="when">${mine.length} run${mine.length === 1 ? "" : "s"} · ${last}</div></div>`;
+    }).join("") : `<div class="empty">No files yet. Drop one here, or press +.</div>`;
+  } else {
+    const word = $("filter").value.toLowerCase();
+    const shown = state.runs.filter((s) => (!state.file || sampleName(s) === state.file)
+      && (!word || JSON.stringify(s).toLowerCase().includes(word)));
+    const chip = state.file ? `<div class="chip">${esc(state.file)}<button data-clearfile>${icon("x")}</button></div>` : "";
+    html = chip + (shown.length ? shown.map((s) => `
+      <div class="swipe" ${s.running ? "" : `data-swipe="${esc(s.run)}" data-kind="run"`}>
+        <div class="behind">${icon("archive")}</div>
+        <div class="face run ${s.run === state.run ? "on" : ""}" data-run="${esc(s.run)}">
+          <div class="name">${esc(sampleName(s))}<span class="when">${esc(when(s))}</span></div>
+          <div class="how">${esc(how(s.settings))}</div>
+          <div class="found">${found(s)}</div>
+          <button class="x" data-archive="${esc(s.run)}" ${s.running ? "disabled" : ""}>${icon("x")}</button>
+        </div>
+      </div>`).join("") : `<div class="empty">${state.runs.length ? "No runs match." : "No runs yet. Drop a sample here, or press +."}</div>`);
+  }
   setHTML($("runs"), html);
 }
 
 $("runs").addEventListener("click", async (e) => {
+  if (e.target.closest("[data-clearfile]")) { keep("file", ""); return drawRuns(); }
+  const file = e.target.closest("[data-file]");
+  if (file) { keep("file", file.dataset.file); keep("railMode", "runs"); return drawRuns(); }
   const arch = e.target.closest("[data-archive]");
   if (arch) { e.stopPropagation(); return archiveRun(arch.dataset.archive); }
   if (justSwiped) return;
@@ -425,6 +463,39 @@ async function deleteArchived(name) {
   renderAll();
 }
 
+/* panes can be widened or narrowed; each view keeps its own width */
+
+let sashing = null;
+document.addEventListener("pointerdown", (e) => {
+  const sash = e.target.closest("[data-sash]");
+  if (!sash) return;
+  sashing = sash.parentElement;
+  sash.classList.add("dragging");
+  e.preventDefault();
+});
+document.addEventListener("pointermove", (e) => {
+  if (!sashing) return;
+  const r = sashing.getBoundingClientRect();
+  const pct = Math.min(85, Math.max(15, ((e.clientX - r.left) / r.width) * 100));
+  sashing.style.gridTemplateColumns = `${pct}% 9px 1fr`;
+  sashing._pct = pct;
+});
+function endSash() {
+  if (!sashing) return;
+  const body = sashing;
+  sashing = null;
+  body.querySelector("[data-sash]").classList.remove("dragging");
+  if (body._pct != null) remember("split:" + body.dataset.split, Math.round(body._pct));
+  body._pct = null;
+}
+document.addEventListener("pointerup", endSash);
+document.addEventListener("pointercancel", endSash);
+function applySplits() {
+  document.querySelectorAll("#pane .body[data-split]").forEach((b) => {
+    b.style.gridTemplateColumns = `${Number(remembered("split:" + b.dataset.split, "50"))}% 9px 1fr`;
+  });
+}
+
 /* adding samples: the + button, or files dropped on the list */
 
 async function addFiles(files) {
@@ -464,20 +535,22 @@ function archiveButton(mode) {
     ? `<button class="ibtn on" data-main="run">${icon("archive")}</button>`
     : `<button class="ibtn" data-main="archive">${icon("archive")}</button>`;
 }
+const headBar = (title, mode, extra = "") => `<header><div class="head">
+    ${title}
+    <div class="hbtns">${archiveButton(mode)}${themeButton()}</div></div>${extra}</header>`;
 
 function runHead() {
-  if (!state.info) return `<header><div class="head"><span></span>${archiveButton("run")}</div></header>`;
+  if (!state.info) return headBar(`<span></span>`, "run");
   const s = state.info.summary;
   const failedAt = s.error ? s.error.split(":")[0] : null;
   const cost = s.input_tokens ? ` · ${s.seconds}s · ${s.input_tokens} tokens in · ${s.output_tokens} out` : "";
-  return `<header>
-      <div class="head"><h2>${esc(sampleName(s))}</h2>${archiveButton("run")}</div>
+  const extra = `
       <div class="when">${esc(when(s))} · ${esc(s.run)}${cost}</div>
       ${s.error ? `<div class="error" id="error"><span class="dot"></span>Something failed in ${esc(failedAt)}.
         <span class="label">${state.showError ? "Hide" : "Show"}</span>
         ${state.showError ? `<pre>${esc(s.error)}</pre>` : ""}</div>` : ""}
-      ${s.reused_from ? `<div class="reused">Steps ${s.reused.map(esc).join(", ")} reused from run ${esc(s.reused_from)}, with the settings they ran with.</div>` : ""}
-    </header>`;
+      ${s.reused_from ? `<div class="reused">Steps ${s.reused.map(esc).join(", ")} reused from run ${esc(s.reused_from)}, with the settings they ran with.</div>` : ""}`;
+  return headBar(`<h2>${esc(sampleName(s))}</h2>`, "run", extra);
 }
 
 function card(p, s, failedAt) {
@@ -507,8 +580,7 @@ function cardsHTML() {
 }
 
 function archiveHead() {
-  return `<header><div class="head"><h2>Archived</h2>${archiveButton("archive")}</div>
-    <div class="when">Swipe a row left to delete it for good.</div></header>`;
+  return headBar(`<h2>Archived</h2>`, "archive", `<div class="when">Swipe a row left to delete it for good.</div>`);
 }
 
 function archiveList() {
@@ -525,22 +597,24 @@ function archiveList() {
 }
 
 function renderAll() {
-  const head = $("head"), cards = $("cards"), pane = $("pane"), fab = $("fab");
+  const head = $("head"), cards = $("cards"), paneEl = $("pane"), fab = $("fab");
+  drawRuns();
   if (state.main === "archive" && !state.archived.length) keep("main", "run");
   if (state.main === "archive") {
     fab.hidden = false;
-    setHTML(head, archiveHead()); setHTML(cards, ""); setHTML(pane, archiveList());
+    setHTML(head, archiveHead()); setHTML(cards, ""); setHTML(paneEl, archiveList());
     return;
   }
   fab.hidden = true;
   setHTML(head, runHead());
   if (!state.info) {
     setHTML(cards, "");
-    setHTML(pane, `<div class="nothing">Pick a run on the left. To add a sample, drop a file on the list or press +.</div>`);
+    setHTML(paneEl, `<div class="nothing">Pick a run on the left. To add a sample, drop a file on the list or press +.</div>`);
     return;
   }
   setHTML(cards, cardsHTML());
-  if (setHTML(pane, paneHTML())) postPane();
+  if (setHTML(paneEl, paneHTML())) postPane();
+  applySplits();
 }
 
 // the pane is replaced only when its html changes, so the PDF is loaded once
@@ -557,11 +631,22 @@ function tabbar(step) {
   const tabsHtml = tabs.map((t) => `<button class="tab ${tab === t ? "on" : ""}" data-tab="${t}">${t}</button>`).join("");
   const a = graphOn ? `<button class="slot" data-toggleshow>${icon(state.show === "json" ? "braces" : "network")}</button>` : `<span class="slot ghost"></span>`;
   const b = graphOn && state.show === "json" ? `<button class="slot" data-toggleview>${icon(state.view === "compact" ? "minimize" : "maximize")}</button>` : `<span class="slot ghost"></span>`;
-  const c = tab === "call" && TABS[step] ? `<button class="slot" data-togglecall>${icon(state.callShow === "both" ? "columns2" : "fileCode")}</button>` : `<span class="slot ghost"></span>`;
-  return `<div class="tabbar"><div class="tabs">${tabsHtml}</div><div class="controls">${a}${b}${c}</div></div>`;
+  return `<div class="tabbar"><div class="tabs">${tabsHtml}</div><div class="controls">${a}${b}</div></div>`;
 }
 
-function col(title, body) { return `<div class="col">${title ? `<h3>${title}</h3>` : ""}${body}</div>`; }
+// one pane: a header with a title, a value on the right, and optionally a text/json button
+function pane(title, value, body, jsonKey) {
+  const json = jsonKey && remembered("json:" + jsonKey, "text") === "json";
+  const toggle = jsonKey ? `<button class="ptog" data-json="${jsonKey}">${icon(json ? "braces" : "type")}</button>` : "";
+  return `<div class="col"><div class="ph"><span class="pt">${esc(title)}</span><span class="pv">${esc(value ?? "")}</span>${toggle}</div>
+    <div class="pbody">${typeof body === "function" ? body(json) : body}</div></div>`;
+}
+// two panes side by side, with a line between them that can be dragged
+function split(key, left, right) {
+  return `<div class="body" data-split="${key}">${left}<div class="sash" data-sash></div>${right}</div>`;
+}
+function one(html) { return `<div class="body">${html}</div>`; }
+
 function pre(text) { return `<pre>${esc(text)}</pre>`; }
 function images(step, names, sizes) {
   return `<div class="imgs">${names.map((n, k) => `<figure>
@@ -585,36 +670,43 @@ function stepHTML() {
 
   if (step === "read") {
     const name = d.original ? d.original.split("/").pop() : "";
+    const out = d.text != null ? pre(d.text) : d.pages && d.pages.length ? images("read", d.pages) : pre("(nothing)");
+    const outTitle = d.text != null ? "Text" : "Pages";
     if (d.original && name.endsWith(".pdf")) {
-      const paper = `<div class="paper"><iframe src="${file("read", name)}#toolbar=0&navpanes=0&view=FitH" scrolling="no"></iframe></div>`;
-      const text = d.text != null ? pre(d.text) : d.pages && d.pages.length ? images("read", d.pages) : pre("(nothing)");
-      return `<div class="body">${paper}${col(d.text != null ? "Text" : "Pages", text)}</div>`;
+      const paper = `<div class="col"><div class="paper"><iframe src="${file("read", name)}#toolbar=0&navpanes=0&view=FitH" scrolling="no"></iframe></div></div>`;
+      return tabbar(step) + split("read:original", paper, pane(outTitle, "", out));
     }
     const original = !d.original ? pre("(not saved)")
       : d.original_text != null ? pre(d.original_text)
       : images("read", [name]);
-    const out = d.text != null ? pre(d.text) : d.pages && d.pages.length ? images("read", d.pages) : pre("(nothing)");
-    return `${tabbar(step)}<div class="body">${col("Original file", original)}${col(d.text != null ? "Text" : "Pages", out)}</div>`;
+    return tabbar(step) + split("read:original", pane("Original file", "", original), pane(outTitle, "", out));
   }
   if (step === "compress") {
     const before = d.sizes.map((x) => x.before), after = d.sizes.map((x) => x.after);
-    const kb = (xs) => xs.reduce((a, x) => a + x.kb, 0).toFixed(1);
-    const notes = `<div class="notes"><span class="what">All pages:</span> ${kb(before)} KB → ${kb(after)} KB</div>`;
-    return `${tabbar(step)}${notes}<div class="body">${col("Before", images("read", i.steps.read.pages, before))}${col("After: sent to models", images("compress", d.pages, after))}</div>`;
+    const kb = (xs) => `${xs.reduce((a, x) => a + x.kb, 0).toFixed(1)} KB`;
+    return tabbar(step) + split("compress:pages",
+      pane("Before", kb(before), images("read", i.steps.read.pages, before)),
+      pane("After", kb(after), images("compress", d.pages, after)));
   }
 
   const tab = state.tabs[step];
   const c = d.call || {};
-  let bar = tabbar(step), notes = "", body = "";
+  let notes = "", body;
   if (tab === "prompt") {
-    body = `<div class="body">${col("", pre(d.prompt))}</div>`;
+    body = one(pane("Prompt", "", pre(d.prompt)));
   } else if (tab === "call") {
     const sentImages = c.images && c.images.length ? images("compress", c.images) : "";
-    body = state.callShow === "whole"
-      ? `<div class="body">${col("", pre(JSON.stringify(c, null, 2)))}</div>`
-      : `<div class="body">${col("Sent", pre(c.text || "") + sentImages)}${col("Came back", pre(c.error ? "ERROR: " + c.error + "\n\n" + (c.answer || "") : c.answer || ""))}</div>`;
+    body = split(`${step}:call`,
+      pane("Request", fmt(c.input_tokens), (json) => json ? pre(JSON.stringify(c.request || {}, null, 2)) : pre(c.text || "") + sentImages, `${step}:request`),
+      pane("Response", `${fmt(c.input_tokens)} · ${secs(c.seconds)}`,
+        (json) => json ? pre(JSON.stringify(c.response || { error: c.error }, null, 2))
+          : pre(c.error ? "ERROR: " + c.error + "\n\n" + (c.answer || "") : c.answer || ""), `${step}:response`));
+  } else if (tab === "response") {
+    body = one(pane("Response", "", pre(JSON.stringify(c.response || { error: c.error }, null, 2))));
   } else if (step === "transcribe" && tab === "text") {
-    body = `<div class="body">${col("Pages sent", images("compress", c.images || []))}${col("Text that came back", pre(d.text ?? "(none: see the call)"))}</div>`;
+    body = split("transcribe:text",
+      pane("Sent", fmt(c.input_tokens), images("compress", c.images || [])),
+      pane("Text back", `${fmt(c.input_tokens)} · ${secs(c.seconds)}`, pre(d.text ?? "(none: see the call)")));
   } else if (step === "extract") {
     const s = i.summary;
     const lines = [
@@ -622,13 +714,13 @@ function stepHTML() {
       ...(s.extras.length ? [`<div><span class="what">Extras the model added:</span> ${s.extras.map(esc).join(", ")}</div>`] : []),
     ];
     notes = lines.length ? `<div class="notes">${lines.join("")}</div>` : "";
-    body = !d.graph ? `<div class="nothing">No graph: the extract step did not finish. The call tab shows what came back.</div>`
-      : state.show === "json" ? `<div class="body">${col("", pre(rows(d.graph[state.view])))}</div>`
-      : `<div class="body">${col("", `<div id="graph"></div>`)}</div>`;
+    body = !d.graph ? one(`<div class="nothing">No graph: the extract step did not finish. The call tab shows what came back.</div>`)
+      : state.show === "json" ? one(pane("Graph", "", pre(rows(d.graph[state.view]))))
+      : one(pane("Graph", "", `<div id="graph"></div>`));
   } else {
-    body = `<div class="nothing">Nothing to show here.</div>`;
+    body = one(`<div class="nothing">Nothing to show here.</div>`);
   }
-  return `${bar}${notes}${body}`;
+  return tabbar(step) + notes + body;
 }
 
 // after the pane changes: the drawing, when that is what is shown
@@ -677,7 +769,8 @@ function editorHTML(step) {
 $("main").addEventListener("click", (e) => {
   const hit = (sel) => e.target.closest(sel);
   let el;
-  if ((el = hit("[data-main]"))) return keep("main", el.dataset.main) || renderAll();
+  if ((el = hit("[data-theme-toggle]"))) return toggleTheme();
+  if ((el = hit("[data-main]"))) { keep("main", el.dataset.main); return renderAll(); }
   if ((el = hit("#fab"))) return emptyArchive();
   if ((el = hit("[data-play]"))) return runFrom(el.dataset.play);
   if ((el = hit("[data-run-here]"))) return runFrom(el.dataset.runHere);
@@ -694,7 +787,11 @@ $("main").addEventListener("click", (e) => {
   }
   if ((el = hit("[data-toggleshow]"))) { keep("show", state.show === "json" ? "drawn" : "json"); return renderAll(); }
   if ((el = hit("[data-toggleview]"))) { keep("view", state.view === "compact" ? "full" : "compact"); return renderAll(); }
-  if ((el = hit("[data-togglecall]"))) { keep("callShow", state.callShow === "both" ? "whole" : "both"); return renderAll(); }
+  if ((el = hit("[data-json]"))) {
+    const key = "json:" + el.dataset.json;
+    remember(key, remembered(key, "text") === "json" ? "text" : "json");
+    return renderAll();
+  }
   if ((el = hit("[data-set]"))) {
     const v = el.dataset.kind === "num" ? Number(el.dataset.value)
       : el.dataset.kind === "bool" ? el.dataset.value === "true" : el.dataset.value;

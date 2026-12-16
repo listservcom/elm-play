@@ -25,6 +25,8 @@ def fake(answer=GRAPH, error="", transcript=TRANSCRIPT):
             input_tokens=10,
             output_tokens=5,
             seconds=1.0,
+            request={"model": model, "text": text},
+            response={"fake": True, "answer": answer if json else transcript},
         )
 
     return ask
