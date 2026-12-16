@@ -20,7 +20,8 @@
     --side: #1f1e1b; --hover: #2a2824; --warn: #d6a564; --edge: #5c5750; --on-ink: #1b1a18;
     color-scheme: dark;
   }
-  * { box-sizing: border-box; }
+  * { box-sizing: border-box; scrollbar-width: none; }
+  *::-webkit-scrollbar { display: none; }
   body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
          color: var(--ink); background: var(--card); display: flex; height: 100vh; overflow: hidden; }
   button { font: inherit; color: inherit; cursor: pointer; }
@@ -86,7 +87,9 @@
   .empty, .nothing { color: var(--soft); padding: 18px var(--in); }
   aside.collapsed { width: 64px; }
   aside.collapsed .bar { flex-direction: column; justify-content: center; gap: 12px; padding: 12px 0; }
-  aside.collapsed .bar h1, aside.collapsed #filter, aside.collapsed #runs { display: none; }
+  aside.collapsed .bar { justify-content: center; padding: 0; }
+  aside.collapsed .bar h1, aside.collapsed .bar #add, aside.collapsed .bar #mode,
+  aside.collapsed .filterrow, aside.collapsed #runs { display: none; }
 
   /* the main area */
   main { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; }
@@ -157,8 +160,10 @@
         border-bottom: 1px solid var(--line); background: var(--side); font-size: 12px; color: var(--soft); }
   .ph .pt { font-weight: 600; }
   .ph .pv { margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .ph .ptog { border: 0; background: var(--hover); color: var(--soft); border-radius: 6px; padding: 4px 6px;
-              display: flex; }
+  .phbtns { display: flex; gap: 4px; }
+  .ph .ptog, .ph .pslot { width: 28px; height: 26px; flex: none; }
+  .ph .ptog { border: 0; background: var(--hover); color: var(--soft); border-radius: 6px; padding: 0;
+              display: flex; align-items: center; justify-content: center; }
   .ph .ptog:hover { color: var(--ink); }
   .pbody { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   .col pre { margin: 0; padding: 14px var(--in) 30px; font: 12.5px/1.55 var(--mono); white-space: pre-wrap;
@@ -176,6 +181,20 @@
 
   /* the settings view for a step */
   .editor { flex: 1; overflow: auto; padding: 18px var(--in) 40px; display: flex; flex-direction: column; gap: 16px; }
+  .pwrap { display: flex; flex-direction: column; gap: 6px; }
+  .ptabs { position: sticky; top: -18px; z-index: 3; margin: 0 calc(-1 * var(--in)); padding: 0 var(--in);
+           min-height: 42px; display: flex; align-items: center; justify-content: space-between;
+           background: var(--card); border-bottom: 1px solid var(--line); }
+  .ptabs .controls { display: flex; gap: 4px; }
+  .pico { width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; border: 0;
+          border-radius: 8px; background: var(--hover); color: var(--soft); padding: 0; }
+  .pico:hover { color: var(--ink); }
+  .pico.off { visibility: hidden; }
+  .plabel { color: var(--soft); font-size: 12px; margin-top: 10px; }
+  .ptext { font: 13px/1.65 var(--mono); white-space: pre-wrap; padding: 8px 10px; margin: 0 -10px;
+           border-radius: 6px; outline: 1px solid transparent; outline-offset: 2px; cursor: text; min-height: 1.65em; }
+  .ptext:focus { outline-color: var(--line); }
+  .ptext.full { cursor: default; }
   .etitle { display: flex; align-items: center; gap: 22px; font-weight: 600; }
   .etitle .tab { font-weight: 400; }
   .etitle .tab.on { font-weight: 600; }
@@ -305,6 +324,9 @@ const state = {
   step: remembered("step", "extract"),
   editing: remembered("editing", "") || null,
   settingsTab: remembered("settingsTab", "config"),
+  promptPart: remembered("promptPart", "base"),           // base, add, or full
+  drafts: JSON.parse(remembered("drafts", "{}")),         // unsaved prompt text, by draft key
+  texts: { transcribe: { base: {}, addons: {} }, extract: { base: {}, addons: {} } }, // saved prompt text
   showError: false,
   keys: {}, samples: [], prompts: { transcribe: { base: [], addons: [] }, extract: { base: [], addons: [] } },
   settings: loadSettings(),
@@ -666,6 +688,49 @@ function renderAll() {
   applySplits();
 }
 
+const draftKey = (step, part, name) => `${step}|${part}|${name}`;
+const promptKeys = (step, part) => (part === "base" ? [state.settings[step].base] : state.settings[step].addons);
+const savedText = (step, part, name) => (state.texts[step][part] || {})[name] ?? "";
+const shownText = (step, part, name) => {
+  const k = draftKey(step, part, name);
+  return k in state.drafts ? state.drafts[k] : savedText(step, part, name);
+};
+const isDirty = (step, part, name) => {
+  const k = draftKey(step, part, name);
+  return k in state.drafts && state.drafts[k].trim() !== savedText(step, part, name).trim();
+};
+const partDirty = (step, part) => promptKeys(step, part).some((n) => isDirty(step, part, n));
+function saveDrafts() { remember("drafts", JSON.stringify(state.drafts)); }
+async function loadPromptTexts() { state.texts = await (await fetch("/api/prompts")).json(); }
+
+// the whole prompt as the model will get it, drafts included
+function composedText(step) {
+  const c = state.settings[step];
+  return [shownText(step, "base", c.base), ...c.addons.map((a) => shownText(step, "addons", a))]
+    .map((s) => s.trim()).join("\n\n") + "\n";
+}
+
+function promptPanel(step) {
+  const part = state.promptPart;
+  const dirty = part !== "full" && partDirty(step, part);
+  const tabs = [["base", "base"], ["addons", "add"], ["full", "full"]]
+    .map(([v, label]) => `<button class="tab ${part === v ? "on" : ""}" data-part="${v}">${label}</button>`).join("");
+  const bar = `<div class="ptabs"><div class="tabs">${tabs}</div><div class="controls">
+      <button class="pico ${dirty ? "" : "off"}" data-revert>${icon("rotate-ccw")}</button>
+      <button class="pico ${dirty ? "" : "off"}" data-save>${icon("save")}</button></div></div>`;
+  let text;
+  if (part === "full") {
+    text = `<pre class="ptext full">${esc(composedText(step))}</pre>`;
+  } else if (part === "base") {
+    const n = state.settings[step].base;
+    text = `<div class="ptext" contenteditable="true" spellcheck="false" data-edit="${esc(draftKey(step, "base", n))}">${esc(shownText(step, "base", n))}</div>`;
+  } else {
+    text = state.settings[step].addons.map((n) => `<div class="plabel">${esc(n)}</div>
+      <div class="ptext" contenteditable="true" spellcheck="false" data-edit="${esc(draftKey(step, "addons", n))}">${esc(shownText(step, "addons", n))}</div>`).join("");
+  }
+  return `<div class="pwrap">${bar}${text}</div>`;
+}
+
 // the pane is replaced only when its html changes, so the PDF is loaded once
 function paneHTML() {
   if (state.editing) return editorHTML(state.editing);
@@ -684,10 +749,14 @@ function tabbar(step) {
 }
 
 // one pane: a header with a title, a value on the right, and optionally a text/json button
-function pane(title, value, body, jsonKey) {
-  const json = jsonKey && remembered("json:" + jsonKey, "text") === "json";
-  const toggle = jsonKey ? `<button class="ptog" data-json="${jsonKey}">${icon(json ? "braces" : "type")}</button>` : "";
-  return `<div class="col"><div class="ph"><span class="pt">${esc(title)}</span><span class="pv">${esc(value ?? "")}</span>${toggle}</div>
+const COPIED = {};
+// one pane: a header with a title, a value, copy and text/json slots, then the body
+function pane(title, value, body, key, copy, toggle = true) {
+  const json = key && toggle && remembered("json:" + key, "text") === "json";
+  if (key && copy) COPIED[key] = typeof copy === "function" ? copy(json) : copy;
+  const copyBtn = key && copy ? `<button class="ptog" data-copy="${key}">${icon("copy")}</button>` : `<span class="pslot"></span>`;
+  const togBtn = key && toggle ? `<button class="ptog" data-json="${key}">${icon(json ? "braces" : "type")}</button>` : `<span class="pslot"></span>`;
+  return `<div class="col"><div class="ph"><span class="pt">${esc(title)}</span><span class="pv">${esc(value ?? "")}</span><span class="phbtns">${copyBtn}${togBtn}</span></div>
     <div class="pbody">${typeof body === "function" ? body(json) : body}</div></div>`;
 }
 // two panes side by side, with a line between them that can be dragged
@@ -746,12 +815,15 @@ function stepHTML() {
   } else if (tab === "call") {
     const sentImages = c.images && c.images.length ? images("compress", c.images) : "";
     body = split(`${step}:call`,
-      pane("Request", fmt(c.input_tokens), (json) => json ? pre(JSON.stringify(c.request || {}, null, 2)) : pre(c.text || "") + sentImages, `${step}:request`),
+      pane("Request", fmt(c.input_tokens), (json) => json ? pre(JSON.stringify(c.request || {}, null, 2)) : pre(c.text || "") + sentImages, `${step}:request`, (json) => json ? JSON.stringify(c.request || {}, null, 2) : c.text || ""),
       pane("Response", `${fmt(c.input_tokens)} · ${secs(c.seconds)}`,
         (json) => json ? pre(JSON.stringify(c.response || { error: c.error }, null, 2))
-          : pre(c.error ? "ERROR: " + c.error + "\n\n" + (c.answer || "") : c.answer || ""), `${step}:response`));
+          : pre(c.error ? "ERROR: " + c.error + "\n\n" + (c.answer || "") : c.answer || ""), `${step}:response`,
+        (json) => json ? JSON.stringify(c.response || { error: c.error }, null, 2)
+          : (c.error ? "ERROR: " + c.error + "\n\n" + (c.answer || "") : c.answer || "")));
   } else if (tab === "response") {
-    body = one(pane("Response", "", pre(JSON.stringify(c.response || { error: c.error }, null, 2))));
+    body = one(pane("Response", "", pre(JSON.stringify(c.response || { error: c.error }, null, 2)), "tab:response",
+      () => JSON.stringify(c.response || { error: c.error }, null, 2), false));
   } else if (step === "transcribe" && tab === "text") {
     body = split("transcribe:text",
       pane("Sent", fmt(c.input_tokens), images("compress", c.images || [])),
@@ -793,14 +865,14 @@ function editorHTML(step) {
   } else {
     stabs = ["prompt", "config"].map((t) => `<button class="tab ${state.settingsTab === t ? "on" : ""}" data-stab="${t}">${t}</button>`).join("");
     if (state.settingsTab === "prompt") {
-      const p = state.prompts[step];
-      body = row("base prompt", pills(`${step}.base`, "text", p.base.map((b) => [b, b]), c.base))
-        + row("add-ons", addonPills(`${step}.addons`, p.addons, c.addons));
+      body = promptPanel(step);
     } else {
-      const names = MODELS.includes(c.model) ? MODELS : [...MODELS, c.model];
-      body = row("model", pills(`${step}.model`, "text", names.map((m) => [m, m]), c.model)
+      const models = MODELS.includes(c.model) ? MODELS : [...MODELS, c.model];
+      body = row("model", pills(`${step}.model`, "text", models.map((m) => [m, m]), c.model)
           + (keysMissing(c.model) ? ` <span class="warn">key not set</span>` : ""))
-        + row("reasoning", pills(`${step}.reasoning`, "text", LEVELS.map((l) => [l, l]), c.reasoning));
+        + row("reasoning", pills(`${step}.reasoning`, "text", LEVELS.map((l) => [l, l]), c.reasoning))
+        + row("base prompt", pills(`${step}.base`, "text", state.prompts[step].base.map((b) => [b, b]), c.base))
+        + row("add-ons", addonPills(`${step}.addons`, state.prompts[step].addons, c.addons));
       if (step === "extract") {
         body += row("pages", pills("extract.send_images", "bool", [[true, "sent with the text"], [false, "text only"]], c.send_images));
       }
@@ -831,6 +903,15 @@ $("main").addEventListener("click", (e) => {
   }
   if ((el = hit("[data-step]"))) { keep("step", el.dataset.step); keep("editing", null); return renderAll(); }
   if ((el = hit("[data-stab]"))) { keep("settingsTab", el.dataset.stab); return renderAll(); }
+  if ((el = hit("[data-part]"))) { keep("promptPart", el.dataset.part); return renderAll(); }
+  if ((el = hit("[data-save]"))) return savePart();
+  if ((el = hit("[data-revert]"))) { revertPart(); return; }
+  if ((el = hit("[data-copy]"))) {
+    navigator.clipboard.writeText(COPIED[el.dataset.copy] ?? "");
+    el.innerHTML = icon("check");
+    setTimeout(() => { el.innerHTML = icon("copy"); }, 900);
+    return;
+  }
   if ((el = hit("[data-tab]"))) {
     state.tabs[state.step] = el.dataset.tab; remember("tab-" + state.step, el.dataset.tab); return renderAll();
   }
@@ -852,10 +933,44 @@ $("main").addEventListener("click", (e) => {
 });
 $("main").addEventListener("input", (e) => {
   if (e.target.matches("[data-range]")) e.target.parentElement.querySelector(".pct").textContent = e.target.value + "%";
+  const edit = e.target.closest && e.target.closest("[data-edit]");
+  if (edit) {
+    const [step, part, name] = edit.dataset.edit.split("|");
+    const k = edit.dataset.edit;
+    const text = edit.innerText;
+    if (text.trim() === savedText(step, part, name).trim()) delete state.drafts[k];
+    else state.drafts[k] = text;
+    saveDrafts();
+    const dirty = partDirty(step, part);
+    document.querySelectorAll("[data-save], [data-revert]").forEach((b) => b.classList.toggle("off", !dirty));
+  }
 });
 $("main").addEventListener("change", (e) => {
   if (e.target.matches("[data-range]")) setSetting("compress.compression", Number(e.target.value));
 });
+
+async function savePart() {
+  const step = state.editing, part = state.promptPart;
+  for (const name of promptKeys(step, part)) {
+    if (!isDirty(step, part, name)) continue;
+    const res = await fetch(`/api/prompts/${step}/${part}/${encodeURIComponent(name)}`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: state.drafts[draftKey(step, part, name)] }),
+    });
+    if (!res.ok) return alert((await res.json()).error);
+  }
+  for (const name of promptKeys(step, part)) delete state.drafts[draftKey(step, part, name)];
+  saveDrafts();
+  await loadPromptTexts();
+  renderAll();
+}
+
+function revertPart() {
+  const step = state.editing, part = state.promptPart;
+  for (const name of promptKeys(step, part)) delete state.drafts[draftKey(step, part, name)];
+  saveDrafts();
+  renderAll();
+}
 
 function saveSettings() { remember("settings", JSON.stringify(state.settings)); }
 function setSetting(path, value) {
@@ -928,7 +1043,7 @@ function drawGraph(g) {
 /* start, and keep up with runs, archive, samples and keys */
 
 (async () => {
-  await Promise.all([loadStatus(), loadRuns(), loadArchive()]);
+  await Promise.all([loadStatus(), loadRuns(), loadArchive(), loadPromptTexts()]);
   await syncMain();
   renderAll();
 })();
@@ -937,7 +1052,9 @@ setInterval(async () => {
   await Promise.all([loadRuns(), loadStatus(), loadArchive()]);
   await syncMain();
   if (state.info && state.info.summary.running) await loadRun(state.run);
-  renderAll();
+  // a prompt being typed in is not redrawn under the cursor
+  const typing = document.activeElement && document.activeElement.closest && document.activeElement.closest("[data-edit]");
+  if (!typing) renderAll();
 }, 1500);
 </script>
 </body>

@@ -84,6 +84,17 @@ def run_info(folder: Path) -> dict:
     return info
 
 
+def prompt_texts() -> dict:
+    """The text of every base and add-on, for the steps that ask a model."""
+    return {
+        step: {
+            part: {name: prompts.read(step, part, name) for name in prompts.names(step, part)}
+            for part in ("base", "addons")
+        }
+        for step in ("transcribe", "extract")
+    }
+
+
 def prompt_options() -> dict:
     """The base prompts and add-ons there are for the steps that ask a model."""
     return {
@@ -209,6 +220,8 @@ class Handler(BaseHTTPRequestHandler):
                 )
             elif self.path == "/api/runs":
                 self.send_json([s.model_dump(mode="json") for s in runs.all_runs()])
+            elif self.path == "/api/prompts":
+                self.send_json(prompt_texts())
             elif self.path == "/api/archive":
                 self.send_json([s.model_dump(mode="json") for s in runs.archived_runs()])
             elif self.path.startswith("/files/"):
@@ -232,6 +245,14 @@ class Handler(BaseHTTPRequestHandler):
                 name = unquote(self.path.removeprefix("/api/runs/").removesuffix("/archive"))
                 runs.archive(runs.find(name))
                 self.send_json({"archived": name})
+            elif self.path.startswith("/api/prompts/"):
+                step, part, name = (
+                    unquote(x) for x in self.path.removeprefix("/api/prompts/").split("/", 2)
+                )
+                if step not in ("transcribe", "extract") or part not in ("base", "addons"):
+                    raise ValueError("no such prompt")
+                prompts.write(step, part, name, json.loads(data or b"{}")["text"])
+                self.send_json({"saved": name})
             elif self.path == "/api/samples":
                 name = save_upload(unquote(self.headers.get("X-Filename", "")), data)
                 self.send_json({"sample": name})
@@ -239,6 +260,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json({"error": "not found"}, 404)
         except (
             ValueError,
+            KeyError,
+            FileNotFoundError,
             json.JSONDecodeError,
         ) as e:  # a pydantic ValidationError is a ValueError
             self.send_json({"error": str(e)}, 400)

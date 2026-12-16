@@ -31,6 +31,15 @@ def compose(step: str, base: str, addons: list[str], root: Path = PROMPTS) -> st
     return "\n\n".join(parts) + "\n"
 
 
+def write(step: str, part: str, name: str, text: str, root: Path = PROMPTS) -> Path:
+    """Save new text for a base or add-on that already exists. Names are never made up here."""
+    if name not in names(step, part, root):
+        raise FileNotFoundError(f"no {part} called {name!r} for {step}")
+    path = root / step / part / f"{name}.md"
+    path.write_text(text.strip() + "\n")
+    return path
+
+
 def save_base(step: str, name: str, text: str, root: Path = PROMPTS) -> Path:
     """Save text as a new base. Refuses to overwrite one that exists."""
     path = root / step / "base" / f"{name}.md"
