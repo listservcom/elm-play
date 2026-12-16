@@ -24,6 +24,8 @@ from play.steps.read import IMAGE_FILES, TEXT_FILES
 
 PAGE = Path(__file__).with_name("page.html")
 SAMPLES = Path("work/samples")
+ARCHIVED_SAMPLES = Path("work/archived-samples")  # a file taken off the list waits here
+HIDDEN = Path("work/hidden-samples.json")  # examples taken off the list (they stay in examples/)
 EXAMPLES = Path("examples")
 SAMPLE_SUFFIXES = TEXT_FILES | set(IMAGE_FILES) | {".pdf"}
 UPLOAD_LIMIT = 30 * 1024 * 1024
@@ -121,6 +123,10 @@ def keys_status() -> dict:
     }
 
 
+def hidden_samples() -> set[str]:
+    return set(json.loads(HIDDEN.read_text())) if HIDDEN.is_file() else set()
+
+
 def sample_names() -> list[str]:
     found: set[str] = set()
     for folder in (EXAMPLES, SAMPLES):
@@ -130,7 +136,7 @@ def sample_names() -> list[str]:
                 for p in folder.iterdir()
                 if p.is_file() and p.suffix.lower() in SAMPLE_SUFFIXES
             }
-    return sorted(found)
+    return sorted(found - hidden_samples())
 
 
 SAMPLE_TYPES = {
@@ -313,6 +319,19 @@ class Handler(BaseHTTPRequestHandler):
             data = self.rfile.read(length)
             if self.path == "/api/runs":
                 self.send_json({"run": start_run(json.loads(data or b"{}"))})
+            elif self.path.startswith("/api/samples/") and self.path.endswith("/archive"):
+                name = Path(
+                    unquote(self.path.removeprefix("/api/samples/").removesuffix("/archive"))
+                ).name
+                if not (SAMPLES / name).is_file() and not (EXAMPLES / name).is_file():
+                    raise FileNotFoundError(f"no sample called {name!r} to archive")
+                if (SAMPLES / name).is_file():  # an upload moves out of the way
+                    ARCHIVED_SAMPLES.mkdir(parents=True, exist_ok=True)
+                    os.replace(SAMPLES / name, ARCHIVED_SAMPLES / name)
+                if (EXAMPLES / name).is_file():  # an example stays in examples/, but is hidden
+                    HIDDEN.parent.mkdir(parents=True, exist_ok=True)
+                    HIDDEN.write_text(json.dumps(sorted(hidden_samples() | {name})))
+                self.send_json({"archived": name})
             elif self.path.startswith("/api/runs/") and self.path.endswith("/archive"):
                 name = unquote(self.path.removeprefix("/api/runs/").removesuffix("/archive"))
                 runs.archive(runs.find(name))

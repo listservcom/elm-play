@@ -68,14 +68,16 @@
   .swipe .behind { position: absolute; inset: 0; display: flex; align-items: center; justify-content: flex-end;
                    padding-right: 22px; background: var(--hover); color: var(--soft); }
   .swipe[data-kind="archived"] .behind { background: var(--red-soft); color: var(--red); }
-  .file-play { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); border: 0; background: none;
-               color: var(--soft); padding: 5px; border-radius: 8px; display: flex; opacity: 0; }
-  .file-play:hover { opacity: 1; color: var(--ink); background: var(--card); }
-  .file-eye { position: absolute; right: 10px; top: 8px; border: 0; background: none; color: var(--soft);
-              padding: 4px; border-radius: 6px; display: flex; opacity: 0; }
-  .swipe:hover .file-eye { opacity: 1; }
-  .file-eye:hover { color: var(--ink); background: var(--card); }
-  .file-eye .ic { width: 16px; height: 16px; }
+  /* a file row: the name on the left, and a fixed right rail with the eye and play slots */
+  .face.file { display: flex; align-items: center; gap: 8px; }
+  .face.file .ftext { flex: 1; min-width: 0; }
+  .face.file .name, .face.file .when { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .frail { flex: none; display: flex; gap: 2px; }
+  .file-eye, .file-play { border: 0; background: none; color: var(--soft); width: 26px; height: 26px; padding: 4px;
+                          border-radius: 6px; display: flex; align-items: center; justify-content: center; opacity: 0; }
+  .swipe:hover .file-eye, .swipe:hover .file-play { opacity: 1; }
+  .file-eye:hover, .file-play:hover { color: var(--ink); background: var(--card); }
+  .file-eye .ic, .file-play .ic { width: 15px; height: 15px; }
 
   /* the viewer: the file framed on a plain canvas, no chrome */
   .viewer { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center;
@@ -89,7 +91,6 @@
               display: flex; flex-direction: column; gap: 14px; }
   .pdfpages canvas { display: block; width: 100%; height: auto; border: 1px solid var(--line); background: #fff; }
   .vframe pre { margin: 0; padding: 16px; font: 13px/1.6 var(--mono); white-space: pre-wrap; }
-  .file-play .ic { width: 16px; height: 16px; }
   .swipe .face { position: relative; background: var(--side); transition: transform .18s ease; touch-action: pan-y; }
   .swipe.dragging .face { transition: none; }
   .run { position: relative; padding: 10px 18px; cursor: pointer; border-left: 3px solid transparent; }
@@ -755,10 +756,14 @@ function drawRuns() {
       return `<div class="swipe" data-swipe="${esc(name)}" data-kind="file">
         <div class="behind">${icon("archive")}</div>
         <div class="face file ${state.file === name ? "on" : ""}" data-file="${esc(name)}">
-          <div class="name">${esc(name)}</div>
-          <div class="when">${mine.length} run${mine.length === 1 ? "" : "s"} · ${last}</div>
-          <button class="file-play" data-fplay="${esc(name)}">${icon("play")}</button>
-          <button class="file-eye" data-eye="${esc(name)}">${icon("eye")}</button></div>
+          <div class="ftext">
+            <div class="name">${esc(name)}</div>
+            <div class="when">${mine.length} run${mine.length === 1 ? "" : "s"} · ${last}</div>
+          </div>
+          <div class="frail">
+            <button class="file-eye" data-eye="${esc(name)}">${icon("eye")}</button>
+            <button class="file-play" data-fplay="${esc(name)}">${icon("play")}</button>
+          </div></div>
       </div>`;
     }).join("") : `<div class="empty">${state.samples.length ? "No files match." : "No files yet. Drop one here, or press +."}</div>`;
   } else if (!state.file) {
@@ -787,15 +792,19 @@ $("runs").addEventListener("click", async (e) => {
 });
 $("filter").addEventListener("input", drawRuns);
 
-// swipe right on a file: its runs are archived, the file stays in the list
+// swipe left on a file: its runs are archived, and the file leaves the list (kept under work/archived-samples/).
+// A file with a run still going stays put, so that run can finish.
 async function archiveFile(name) {
   await loadRuns();
+  const busy = runsOf(name).some((s) => s.running);
   for (const s of runsOf(name)) {
     if (s.running) continue;
     await fetch(`/api/runs/${encodeURIComponent(s.run)}/archive`, { method: "POST" });
   }
+  if (!busy) await fetch(`/api/samples/${encodeURIComponent(name)}/archive`, { method: "POST" });
   delete state.selectedRuns[name]; remember_selected();
-  await Promise.all([loadRuns(), loadArchive()]);
+  if (!busy && state.file === name) keep("file", null);
+  await Promise.all([loadRuns(), loadArchive(), loadStatus()]);
   await syncMain();
   renderAll();
 }
@@ -1037,6 +1046,7 @@ function renderAll() {
   if (state.main === "archive" && !state.archived.length) keep("main", "run");
   if (state.main === "archive") {
     fab.hidden = false;
+    if (!fab.firstChild) fab.innerHTML = icon("trash2");
     setHTML(head, archiveHead()); setHTML(cards, ""); setHTML(paneEl, archiveList());
     return;
   }
