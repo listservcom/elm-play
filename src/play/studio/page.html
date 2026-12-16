@@ -200,6 +200,16 @@
   .item .fld { color: var(--soft); font-size: 12px; white-space: pre-wrap; word-break: break-word; }
   .eline { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
   .eid, .arrow { color: var(--soft); font-variant-numeric: tabular-nums; }
+  .eid { border: 0; background: none; padding: 0; font: inherit; cursor: pointer; }
+  .item.sel { background: var(--hover); }
+  /* the header: details on the left, step cards on the right; a fixed height */
+  .hsplit { display: grid; grid-template-columns: 1fr 1fr; height: 260px; border-bottom: 1px solid var(--line); }
+  .hleft { min-width: 0; overflow-y: auto; border-right: 1px solid var(--line); padding: 10px var(--in); }
+  .hright { min-width: 0; overflow-y: auto; }
+  .dtl { font: 12px/1.25 var(--mono); }
+  .dtl .dh { color: var(--soft); margin-bottom: 4px; }
+  .dtl .dl { white-space: pre-wrap; word-break: break-word; }
+  .dtl .dk { color: var(--soft); }
   .ref { border: 0; background: none; padding: 0; font: inherit; color: var(--ink); cursor: pointer; }
   .ref.dim { color: var(--soft); }
   .ref.on { color: var(--ink); font-weight: 700; }
@@ -374,9 +384,17 @@ const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<
 function remembered(key, fallback) { try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; } }
 function remember(key, value) { try { localStorage.setItem(key, value); } catch {} }
 // replace an element's content only when its html changed, so nothing reloads on every poll
+// scroll areas marked data-scroll keep their position when the page redraws
+const SCROLLS = {};
+document.addEventListener("scroll", (e) => {
+  const key = e.target.dataset && e.target.dataset.scroll;
+  if (key) SCROLLS[key] = e.target.scrollTop;
+}, true);
 function setHTML(el, html) {
   if (el._html === html) return false;
-  el._html = html; el.innerHTML = html; return true;
+  el._html = html; el.innerHTML = html;
+  el.querySelectorAll("[data-scroll]").forEach((x) => { x.scrollTop = SCROLLS[x.dataset.scroll] || 0; });
+  return true;
 }
 // a graph as JSON with one node or edge per line, like `play show`
 function rows(g) {
@@ -864,8 +882,24 @@ function card(p, s, failedAt, compact) {
 function cardsHTML() {
   const s = state.info.summary;
   const failedAt = s.error ? s.error.split(":")[0] : null;
-  return `<div class="prep">${STEPS.slice(0, 3).map((p) => card(p, s, failedAt, true)).join("")}</div>
-    <div class="full-row">${card(STEPS[3], s, failedAt, false)}</div>`;
+  return `<div class="hsplit"><div class="hleft" data-scroll="detail">${detailHTML()}</div>
+    <div class="hright" data-scroll="cards"><div class="prep">${STEPS.slice(0, 3).map((p) => card(p, s, failedAt, true)).join("")}</div>
+    <div class="full-row">${card(STEPS[3], s, failedAt, false)}</div></div></div>`;
+}
+
+// the left half of the header: the node or edge picked in the panes or the drawing, in compact keys
+function detailHTML() {
+  const d = state.info.steps.extract, sel = state.sel;
+  const inGraph = state.step === "extract" && state.tabs.extract === "graph" && d && d.graph
+    && (state.show === "panes" || state.show === "drawn");
+  if (!inGraph) return "";
+  if (!sel) return `<div class="nothing">Select a node or edge.</div>`;
+  const list = sel.kind === "node" ? d.graph.compact.nodes : d.graph.compact.edges;
+  const thing = list.find((x) => x.id === sel.id);
+  if (!thing) return `<div class="nothing">Not in this graph.</div>`;
+  const lines = Object.entries(thing).filter(([k]) => k !== "id")
+    .map(([k, v]) => `<div class="dl"><span class="dk">${esc(k)}</span> ${esc(typeof v === "string" ? v : JSON.stringify(v))}</div>`).join("");
+  return `<div class="dtl"><div class="dh">${sel.kind} ${esc(sel.id)}</div>${lines}</div>`;
 }
 
 function archiveHead() {
@@ -1097,15 +1131,15 @@ function fields(thing, skip) {
     .map(([k, v]) => `<div class="fld">${k === "label" ? "" : `<span class="what">${esc(k)}:</span> `}${esc(typeof v === "string" ? v : JSON.stringify(v))}</div>`).join("");
 }
 function graphPanes(g) {
-  const pick = state.pick;
+  const pick = state.pick, sel = state.sel || {};
   const ref = (id) => `<button class="ref${pick ? (id === pick ? " on" : " dim") : ""}" data-pick="${esc(id)}">${esc(id)}</button>`;
-  const nodes = g.nodes.map((n) => `<div class="item"><div class="eline">${ref(n.id)}</div>${fields(n, ["id"])}</div>`).join("");
+  const nodes = g.nodes.map((n) => `<div class="item${sel.kind === "node" && sel.id === n.id ? " sel" : ""}"><div class="eline">${ref(n.id)}</div>${fields(n, ["id"])}</div>`).join("");
   // with a node picked, only the edges that touch it
   const shown = pick ? g.edges.filter((e) => e.source === pick || e.target === pick) : g.edges;
-  const edges = shown.map((e) => `<div class="item"><div class="eline"><span class="eid">${esc(e.id)}</span>${ref(e.source)}<span class="arrow">→</span>${ref(e.target)}</div>${fields(e, ["id", "source", "target"])}</div>`).join("");
+  const edges = shown.map((e) => `<div class="item${sel.kind === "edge" && sel.id === e.id ? " sel" : ""}"><div class="eline"><button class="eid" data-edge="${esc(e.id)}">${esc(e.id)}</button>${ref(e.source)}<span class="arrow">→</span>${ref(e.target)}</div>${fields(e, ["id", "source", "target"])}</div>`).join("");
   return split("extract:panes",
-    pane("Nodes", String(g.nodes.length), `<div class="list">${nodes || `<div class="nothing">No nodes.</div>`}</div>`),
-    pane("Edges", pick ? `${shown.length} of ${g.edges.length}` : String(g.edges.length), `<div class="list">${edges || `<div class="nothing">${pick ? "No edges for this node." : "No edges."}</div>`}</div>`));
+    pane("Nodes", String(g.nodes.length), `<div class="list" data-scroll="nodes">${nodes || `<div class="nothing">No nodes.</div>`}</div>`),
+    pane("Edges", pick ? `${shown.length} of ${g.edges.length}` : String(g.edges.length), `<div class="list" data-scroll="edges">${edges || `<div class="nothing">${pick ? "No edges for this node." : "No edges."}</div>`}</div>`));
 }
 
 // after the pane changes: the drawing, when that is what is shown
@@ -1201,7 +1235,16 @@ $("main").addEventListener("click", (e) => {
     state.tabs[state.step] = el.dataset.tab; remember("tab-" + state.step, el.dataset.tab); return renderAll();
   }
   if ((el = hit("[data-show]"))) { keep("show", el.dataset.show); return renderAll(); }
-  if ((el = hit("[data-pick]"))) { state.pick = state.pick === el.dataset.pick ? null : el.dataset.pick; return renderAll(); }
+  if ((el = hit("[data-pick]"))) {
+    state.pick = state.pick === el.dataset.pick ? null : el.dataset.pick;
+    state.sel = state.pick ? { kind: "node", id: state.pick } : null;
+    return renderAll();
+  }
+  if ((el = hit("[data-edge]"))) {
+    const id = el.dataset.edge;
+    state.sel = state.sel && state.sel.kind === "edge" && state.sel.id === id ? null : { kind: "edge", id };
+    return renderAll();
+  }
   if ((el = hit("[data-toggleview]"))) { keep("view", state.view === "compact" ? "full" : "compact"); return renderAll(); }
   if ((el = hit("[data-json]"))) {
     const key = "json:" + el.dataset.json;
@@ -1348,7 +1391,7 @@ function drawGraph(g) {
       data: { id: "edge:" + e.id, source: "node:" + e.source, target: "node:" + e.target, label: caption(e, ["id", "source", "target"]) },
     })),
   ];
-  cytoscape({
+  const cy = cytoscape({
     container: $("graph"), elements, wheelSensitivity: 0.3, maxZoom: 1.3,
     layout: { name: "cose", animate: false, padding: 40, randomize: true, gravity: 0.2,
               nodeRepulsion: () => 250000, idealEdgeLength: () => 80, nodeOverlap: 40 },
@@ -1363,6 +1406,11 @@ function drawGraph(g) {
         "width": 1.5, "line-color": v("--edge"), "target-arrow-color": v("--edge"),
         "target-arrow-shape": "triangle", "curve-style": "bezier" } },
     ],
+  });
+  cy.on("tap", (e) => {
+    const t = e.target;
+    state.sel = t === cy ? null : { kind: t.isNode() ? "node" : "edge", id: t.id().slice(5) };
+    renderAll();
   });
 }
 
