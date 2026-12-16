@@ -259,6 +259,10 @@
   .list { flex: 1; min-height: 0; overflow-y: auto; }
   .item { padding: 12px var(--in); border-bottom: 1px solid var(--line); font-size: 13px; line-height: 1.5; }
   .item .fld { color: var(--soft); font-size: 12px; white-space: pre-wrap; word-break: break-word; }
+  .item.tight { padding: 5px var(--in); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .item.tight .eline { display: inline-flex; flex-wrap: nowrap; }
+  .item.tight .tx { color: var(--soft); font-size: 12px; margin-left: 6px; }
+  .item.tight .seen { margin-left: 8px; }
   .eline { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
   .eid, .arrow { color: var(--soft); font-variant-numeric: tabular-nums; }
   .eid { border: 0; background: none; padding: 0; font: inherit; cursor: pointer; }
@@ -1131,7 +1135,7 @@ function graphControls(on) {
   const ghost = `<span class="slot ghost"></span>`;
   const modes = [["json", "braces"], ["drawn", "network"], ["panes", "columns"]];
   const a = on ? modes.map(([m, ic]) => `<button class="slot ${state.show === m ? "on" : ""}" data-show="${m}">${icon(ic)}</button>`).join("") : ghost.repeat(3);
-  const b = on && state.show === "json" ? `<button class="slot" data-toggleview>${icon(state.view === "compact" ? "minimize" : "maximize")}</button>` : ghost;
+  const b = on ? `<button class="slot" data-toggleview>${icon(state.view === "compact" ? "minimize" : "maximize")}</button>` : ghost;
   return a + b;
 }
 
@@ -1237,14 +1241,21 @@ function fields(thing, skip) {
   return Object.entries(thing).filter(([k]) => !skip.includes(k))
     .map(([k, v]) => `<div class="fld">${k === "label" ? "" : `<span class="what">${esc(k)}:</span> `}${esc(typeof v === "string" ? v : JSON.stringify(v))}</div>`).join("");
 }
+// compact: one line per item, the label bare and the other keys as key: value
+function inline(thing, skip) {
+  const bits = Object.entries(thing).filter(([k]) => !skip.includes(k))
+    .map(([k, v]) => (k === "label" ? "" : k + ": ") + (typeof v === "string" ? v : JSON.stringify(v)));
+  return bits.length ? `<span class="tx">${esc(bits.join(" · "))}</span>` : "";
+}
 function graphPanes(g) {
+  const tight = state.view === "compact";
   const pick = state.pick, sel = state.sel || {};
   const ref = (id) => `<button class="ref${pick ? (id === pick ? " on" : " dim") : ""}" data-pick="${esc(id)}">${esc(id)}</button>`;
   const seen = (x) => (x.seen ? `<span class="seen${/^1\//.test(x.seen) && !/^1\/1$/.test(x.seen) ? " one" : ""}">${esc(x.seen)}</span>` : "");
-  const nodes = g.nodes.map((n) => `<div class="item${sel.kind === "node" && sel.id === n.id ? " sel" : ""}"><div class="eline">${ref(n.id)}${seen(n)}</div>${fields(n, ["id", "seen"])}</div>`).join("");
+  const nodes = g.nodes.map((n) => `<div class="item${tight ? " tight" : ""}${sel.kind === "node" && sel.id === n.id ? " sel" : ""}"><div class="eline">${ref(n.id)}${tight ? inline(n, ["id", "seen"]) : ""}${seen(n)}</div>${tight ? "" : fields(n, ["id", "seen"])}</div>`).join("");
   // with a node picked, only the edges that touch it
   const shown = pick ? g.edges.filter((e) => e.source === pick || e.target === pick) : g.edges;
-  const edges = shown.map((e) => `<div class="item${sel.kind === "edge" && sel.id === e.id ? " sel" : ""}"><div class="eline"><button class="eid" data-edge="${esc(e.id)}">${esc(e.id)}</button>${ref(e.source)}<span class="arrow">→</span>${ref(e.target)}${seen(e)}</div>${fields(e, ["id", "source", "target", "seen"])}</div>`).join("");
+  const edges = shown.map((e) => `<div class="item${tight ? " tight" : ""}${sel.kind === "edge" && sel.id === e.id ? " sel" : ""}"><div class="eline"><button class="eid" data-edge="${esc(e.id)}">${esc(e.id)}</button>${ref(e.source)}<span class="arrow">→</span>${ref(e.target)}${tight ? inline(e, ["id", "source", "target", "seen"]) : ""}${seen(e)}</div>${tight ? "" : fields(e, ["id", "source", "target", "seen"])}</div>`).join("");
   return split("extract:panes",
     pane("Nodes", String(g.nodes.length), `<div class="list" data-scroll="nodes">${nodes || `<div class="nothing">No nodes.</div>`}</div>`),
     pane("Edges", pick ? `${shown.length} of ${g.edges.length}` : String(g.edges.length), `<div class="list" data-scroll="edges">${edges || `<div class="nothing">${pick ? "No edges for this node." : "No edges."}</div>`}</div>`));
@@ -1520,6 +1531,7 @@ async function runFrom(step) {
 /* the drawing: each node shows its id, then anything extra the model added */
 
 function caption(thing, skip) {
+  if (state.view === "compact") return [thing.id, thing.label].filter((x) => x).join("\n");
   const extra = Object.entries(thing).filter(([k]) => !skip.includes(k))
     .map(([k, v]) => (k === "label" ? "" : k + ": ") + (typeof v === "string" ? v : JSON.stringify(v)));
   return [thing.id, ...extra].join("\n");
