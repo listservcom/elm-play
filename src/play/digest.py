@@ -177,4 +177,18 @@ def run_digest(name: str) -> str:
     if graph.exists():
         lines.append("graph (compact):")
         lines.append(graph.read_text().rstrip())
+    # the source, so the results can be checked against it: a text sample as it was, or for an
+    # image or PDF the transcription (the image itself does not go in text)
+    read_dir = folder / runs.FOLDERS["read"]
+    originals = sorted(read_dir.glob("original.*")) if read_dir.exists() else []
+    text_file = next((o for o in originals if o.suffix in (".txt", ".md")), None)
+    if text_file:
+        lines += ["original text:", text_file.read_text().rstrip()]
+    else:
+        lines.append(
+            f"original: {originals[0].name if originals else 'none'} (transcription below)"
+        )
+        spoken = folder / runs.FOLDERS["transcribe"] / "text.txt"
+        if spoken.exists():
+            lines += ["transcription:", spoken.read_text().rstrip()]
     return "\n".join(lines)
