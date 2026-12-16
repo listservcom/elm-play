@@ -44,14 +44,15 @@
   .bar h1 { font-size: 15px; margin: 0; letter-spacing: .02em; }
   .ibtn { border: 0; background: none; color: var(--soft); padding: 6px; border-radius: 8px; display: flex; }
   .ibtn:hover { background: var(--hover); color: var(--ink); }
-  .ibtn.on { background: var(--hover); color: var(--ink); }
+  .ibtn.on { background: none; color: var(--accent); }
   /* icon buttons share one style and three sizes (see ICON_SIZES in the script): a visible tile
      that changes softly on hover and press, so the glyph reads on any card colour */
   .ico { border: 0; padding: 0; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center;
-         background: var(--tile); color: var(--glyph); flex: none; cursor: pointer; transition: background .12s, color .12s; }
+         background: transparent; color: var(--glyph); flex: none; cursor: pointer; transition: background .12s, color .12s; }
   .ico:hover { background: var(--tile-hover); color: var(--ink); }
-  .ico:active, .ico.on { background: var(--tile-press); color: var(--ink); }
-  .ico:disabled { opacity: .4; cursor: default; background: var(--tile); color: var(--glyph); }
+  .ico:active { background: var(--tile-press); color: var(--ink); }
+  .ico.on { color: var(--accent); }
+  .ico:disabled { opacity: .4; cursor: default; background: transparent; color: var(--glyph); }
   .ico .ic { display: block; }
   .ico-s { width: 22px; height: 22px; } .ico-s .ic { width: 13px; height: 13px; }
   .ico-m { width: 28px; height: 28px; } .ico-m .ic { width: 16px; height: 16px; }
@@ -245,7 +246,8 @@
   .tab.on { color: var(--ink); font-weight: 600; box-shadow: inset 0 -2px 0 var(--ink); }
   .controls { display: flex; gap: 4px; align-items: center; }
   .slot { width: 34px; height: 34px; display: flex; align-items: center; justify-content: center;
-          border: 0; border-radius: 8px; background: var(--tile); color: var(--glyph); padding: 0; }
+          border: 0; border-radius: 8px; background: transparent; color: var(--glyph); padding: 0; }
+  button.slot.on { color: var(--accent); }
   button.slot:hover { color: var(--ink); background: var(--tile-hover); }
   .slot.wide { width: 84px; gap: 6px; font-size: 12px; color: var(--soft); }
   .slot.wide span.on { color: var(--ink); font-weight: 600; }
@@ -279,7 +281,7 @@
   .gmenu { position: absolute; z-index: 3; padding: 3px; border-radius: 6px; background: var(--card); box-shadow: 0 2px 10px rgba(0,0,0,.12); }
   .gmenu button { display: block; border: 0; background: transparent; color: var(--ink); font: 12px var(--mono); padding: 4px 8px; border-radius: 4px; cursor: pointer; }
   .gmenu button:hover { background: var(--tile-hover); }
-  .tabbar .slot.on { color: var(--ink); background: var(--tile-press); }
+  .tabbar .slot.on { color: var(--accent); background: transparent; }
   .list { flex: 1; min-height: 0; overflow-y: auto; }
   .item { padding: 12px var(--in); border-bottom: 1px solid var(--line); font-size: 13px; line-height: 1.5; }
   .item .fld { color: var(--soft); font-size: 12px; white-space: pre-wrap; word-break: break-word; }
@@ -321,7 +323,7 @@
   .pwrap.detail { flex: 1; min-height: 0; overflow: auto; gap: 6px; padding: 0 var(--in) 30px; }
   .pwrap.detail .ptabs { top: 0; }
   .plab { font-weight: 600; color: var(--ink); }
-  .ptabs .controls .pico.on { color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
+  .ptabs .controls .pico.on { color: var(--accent); box-shadow: none; }
   .ptabs .controls .pico:disabled { opacity: .35; cursor: default; }
   .vbtn { display: flex; align-items: center; gap: 7px; border: 0; background: none; color: var(--soft); font: inherit;
           padding: 4px 6px; margin-left: -6px; border-radius: 6px; }
@@ -342,12 +344,12 @@
            min-height: 42px; display: flex; align-items: center; justify-content: space-between;
            background: var(--card); border-bottom: 1px solid var(--line); }
   .ptabs .controls { display: flex; gap: 4px; }
-  .ptabs .controls .pico { background: var(--card); color: var(--ink); box-shadow: inset 0 0 0 1px var(--edge); }
-  .ptabs .controls .pico:hover { background: var(--hover); }
-  .ptabs .controls .pico.on { box-shadow: inset 0 0 0 1px var(--ink); }
+  .ptabs .controls .pico { background: transparent; color: var(--glyph); box-shadow: none; }
+  .ptabs .controls .pico:hover { background: var(--tile-hover); color: var(--ink); }
+  .ptabs .controls .pico.on { box-shadow: none; }
   .pico { width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; border: 0;
-          border-radius: 8px; background: var(--hover); color: var(--soft); padding: 0; }
-  .pico:hover { color: var(--ink); }
+          border-radius: 8px; background: transparent; color: var(--glyph); padding: 0; }
+  .pico:hover { color: var(--ink); background: var(--tile-hover); }
   .pico.off { visibility: hidden; }
   .plabel { color: var(--soft); font-size: 12px; margin-top: 10px; }
   .ptext { font: 13px/1.65 var(--mono); white-space: pre-wrap; padding: 8px 10px; margin: 0 -10px;
@@ -462,6 +464,7 @@ const ICONS = {
   x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
   hash: '<line x1="4" x2="20" y1="9" y2="9"/><line x1="4" x2="20" y1="15" y2="15"/><line x1="10" x2="8" y1="3" y2="21"/><line x1="16" x2="14" y1="3" y2="21"/>',
   target: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+  camera: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>',
   copy: '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
   'rotate-ccw': '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
   'scroll-text': '<path d="M15 12h-5"/><path d="M15 8h-5"/><path d="M19 17V5a2 2 0 0 0-2-2H4"/><path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"/>',
@@ -588,7 +591,11 @@ const state = {
 function keep(key, value) { state[key] = value; remember(key, value ?? ""); }
 
 /* light and dark: follows your system until you click the toggle */
-function setTheme(theme) { document.documentElement.dataset.theme = theme; }
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const cy = $("graph") && $("graph")._cy; // the drawing re-reads its colours
+  if (cy) cy.style(graphStyle());
+}
 setTheme(remembered("theme", matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
 function toggleTheme() {
   const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
@@ -1190,7 +1197,8 @@ function graphControls(on) {
       + `<button class="slot ${state.showLabels ? "on" : ""}" data-labels title="show labels">${icon("type")}</button>`
       + `<button class="slot ${state.focus ? "on" : ""}" data-focus title="highlight neighbours">${icon("target")}</button>`
       + `<button class="slot" data-reset title="reset arrangement">${icon("rotate-ccw")}</button>`
-    : ghost.repeat(4);
+      + `<button class="slot" data-shot title="save picture of the graph">${icon("camera")}</button>`
+    : ghost.repeat(5);
   return a + b + c;
 }
 
@@ -1474,6 +1482,16 @@ $("main").addEventListener("click", async (e) => {
   if ((el = hit("[data-toggleview]"))) { keep("view", state.view === "compact" ? "full" : "compact"); return renderAll(); }
   if ((el = hit("[data-ids]"))) { remember("showIds", state.showIds ? "no" : "yes"); state.showIds = !state.showIds; return renderAll(); }
   if ((el = hit("[data-labels]"))) { remember("showLabels", state.showLabels ? "no" : "yes"); state.showLabels = !state.showLabels; return renderAll(); }
+  if ((el = hit("[data-shot]"))) {
+    // a PNG of the drawing as it is now, on the page's background colour (light or dark)
+    const cy = $("graph") && $("graph")._cy;
+    if (!cy) return;
+    const a = document.createElement("a");
+    a.href = cy.png({ full: true, scale: 2, bg: cssVar("--card") });
+    a.download = (state.run ? state.run + "-" : "") + "graph.png";
+    a.click();
+    return;
+  }
   if ((el = hit("[data-reset]"))) {
     // forget the saved arrangement and lay the graph out again (the pane is redrawn because its HTML is cleared)
     clearTimeout(layoutSaveTimer);
@@ -1679,22 +1697,41 @@ function untangle(cy) {
   }
 }
 
-// move the highlighted neighbours of the anchor into a ring around the target node
-function gatherNeighbours(cy, anchor, target) {
-  const movers = anchor.closedNeighborhood("node").toArray().filter((n) => n.id() !== anchor.id() && n.id() !== target.id());
-  if (!movers.length) return;
-  const c = target.position(), r = 30 + movers.length * 7;
-  movers.forEach((m, i) => {
-    const a = (2 * Math.PI * i) / movers.length - Math.PI / 2;
-    m.position({ x: c.x + r * Math.cos(a), y: c.y + r * Math.sin(a) });
-  });
-  saveLayout(cy);
+// the focus button and the drawing's attribute follow the state, and the pane's cached HTML is brought up to date,
+// so changing focus does not redraw the drawing (its layout stays where it is)
+function focusButtonInPlace() {
+  const btn = document.querySelector("[data-focus]");
+  if (btn) btn.classList.toggle("on", state.focus);
+  const g = $("graph");
+  if (g) g.dataset.modeFocus = String(state.focus);
+  $("pane")._html = paneHTML();
+}
+
+// the drawing's colours come from the page's theme variables; a theme switch re-applies them
+const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+function graphStyle() {
+  return [
+    // no grey disc where the pointer is pressed on the empty canvas
+    { selector: "core", style: { "active-bg-opacity": 0, "selection-box-opacity": 0 } },
+    { selector: "node", style: {
+      "label": labelOf, "text-wrap": "wrap", "text-max-width": 180, "font-size": 13,
+      "text-valign": "bottom", "text-margin-y": 5, "color": cssVar("--ink"),
+      "background-color": cssVar("--accent"), "width": 16, "height": 16, "opacity": "mapData(support, 0, 1, 0.3, 1)",
+      "overlay-opacity": 0, "active-bg-opacity": 0 } },
+    { selector: ".dim", style: { "opacity": 0.12 } },
+    { selector: ".picked", style: { "background-color": cssVar("--orange"), "line-color": cssVar("--orange"), "target-arrow-color": cssVar("--orange") } },
+    { selector: "edge", style: {
+      "label": labelOf, "text-wrap": "wrap", "font-size": 11, "color": cssVar("--soft"),
+      "text-background-color": cssVar("--card"), "text-background-opacity": 1, "text-background-padding": 2,
+      "width": 1.5, "line-color": cssVar("--edge"), "target-arrow-color": cssVar("--edge"),
+      "target-arrow-shape": "triangle", "curve-style": "bezier", "opacity": "mapData(support, 0, 1, 0.3, 1)",
+      "overlay-opacity": 0, "active-bg-opacity": 0 } },
+  ];
 }
 
 // the item in the header pane: a single tap selects it (orange), a double tap zooms to it and its neighbours
 function drawGraph(g) {
   if (!window.cytoscape) { $("graph").innerHTML = `<div class="nothing">The drawing library didn't load (no internet?). Switch to json to see the graph.</div>`; return; }
-  const css = getComputedStyle(document.documentElement), v = (name) => css.getPropertyValue(name).trim();
   const ids = new Set(g.nodes.map((n) => n.id));
   const elements = [
     ...g.nodes.map((n) => ({ data: { id: "node:" + n.id, label: shortLabel(n.label ?? n.id), idText: n.id, full: caption(n, []), support: supportOf(n) } })),
@@ -1715,21 +1752,7 @@ function drawGraph(g) {
   $("graph").appendChild(tip);
   const cy = cytoscape({
     container: $("graph"), elements, wheelSensitivity: 0.3, maxZoom: 1.3, layout,
-    style: [
-      { selector: "node", style: {
-        "label": labelOf, "text-wrap": "wrap", "text-max-width": 180, "font-size": 13,
-        "text-valign": "bottom", "text-margin-y": 5, "color": v("--ink"),
-        "background-color": v("--accent"), "width": 16, "height": 16, "opacity": "mapData(support, 0, 1, 0.3, 1)",
-        "overlay-opacity": 0, "active-bg-opacity": 0 } },
-      { selector: ".dim", style: { "opacity": 0.12 } },
-      { selector: ".picked", style: { "background-color": v("--orange"), "line-color": v("--orange"), "target-arrow-color": v("--orange") } },
-      { selector: "edge", style: {
-        "label": labelOf, "text-wrap": "wrap", "font-size": 11, "color": v("--soft"),
-        "text-background-color": v("--card"), "text-background-opacity": 1, "text-background-padding": 2,
-        "width": 1.5, "line-color": v("--edge"), "target-arrow-color": v("--edge"),
-        "target-arrow-shape": "triangle", "curve-style": "bezier", "opacity": "mapData(support, 0, 1, 0.3, 1)",
-        "overlay-opacity": 0, "active-bg-opacity": 0 } },
-    ],
+    style: graphStyle(),
   });
   $("graph")._cy = cy; // for the browser checks: the drawing's instance
   if (placed && saved.zoom) { cy.zoom(saved.zoom); cy.pan(saved.pan); }
@@ -1760,9 +1783,12 @@ function drawGraph(g) {
     const t = e.target;
     closeMenu();
     if (t === cy || Date.now() - movedAt < 400) return; // a drag is not a tap
-    // while neighbours are highlighted, a tap on another node gathers them around it
-    const anchor = state.focus && state.focusAnchor && state.focusAnchor.kind === "node" ? cy.getElementById("node:" + state.focusAnchor.id) : null;
-    if (anchor && anchor.length && t.isNode() && t.id() !== anchor.id()) gatherNeighbours(cy, anchor, t);
+    // while neighbours are highlighted, a faded node (not a neighbour of the anchor) takes the focus
+    if (t.isNode() && state.focus) {
+      const anchor = state.focusAnchor ? cy.getElementById("node:" + state.focusAnchor.id) : null;
+      if (!anchor || !anchor.length || !anchor.closedNeighborhood("node").contains(t)) state.focusAnchor = { kind: "node", id: t.id().slice(5) };
+      focusOn();
+    }
     state.sel = { kind: t.isNode() ? "node" : "edge", id: t.id().slice(5) };
     markPicked();
     renderAll();
@@ -1788,11 +1814,13 @@ function drawGraph(g) {
     menuEl.addEventListener("click", (ev) => {
       ev.stopPropagation();
       closeMenu();
-      const anchor = state.focus && state.focusAnchor && state.focusAnchor.kind === "node" ? cy.getElementById("node:" + state.focusAnchor.id) : null;
-      if (anchor && anchor.length && anchor.id() !== node.id()) { gatherNeighbours(cy, anchor, node); saveLayout(cy); return; }
-      remember("focus", "yes");
-      state.focus = true;
+      // the node turns orange and the others fade; the drawing itself is not redrawn
+      if (!state.focus) { remember("focus", "yes"); state.focus = true; }
       state.focusAnchor = { kind: "node", id: node.id().slice(5) };
+      state.sel = { kind: "node", id: node.id().slice(5) };
+      markPicked();
+      focusOn();
+      focusButtonInPlace();
       renderAll();
     });
     menuOff = (ev) => { if (menuEl && !menuEl.contains(ev.target)) closeMenu(); };
