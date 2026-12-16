@@ -88,9 +88,7 @@ def test_run_digest_has_settings_and_the_graph(work):
     bid = run_batch(work, repeats=1)
     name = batch.info(bid)["files"]["a.txt"]["runs"][0]["run"]
     text = digest.run_digest(name)
-    assert (
-        "steps: read, extract" in text and "graph (compact):" in text and '"label": "Maya"' in text
-    )
+    assert "steps: read, extract" in text and "graph (compact):" in text and '"l": "Maya"' in text
 
 
 def test_sweep_clears_work_and_keeps_samples_sets_and_running_runs(work):
@@ -106,3 +104,21 @@ def test_sweep_clears_work_and_keeps_samples_sets_and_running_runs(work):
     assert [p.name for p in (work / "runs").iterdir()] == ["still-going"]
     assert (work / "samples" / "a.txt").exists() and batch.read_set("trial") == ["a.txt"]
     assert not (work / "batches" / bid).exists()
+
+
+def test_digest_names_the_temperature_only_when_it_was_sent(work):
+    low = run_batch(work, repeats=1)
+    assert "temp" not in digest.file_digest(low, "a.txt").splitlines()[0]  # reasoning low: not sent
+    cycle = itertools.cycle(VARIANTS)
+
+    def varying(*args, **kw):
+        return fake(answer=json.dumps(next(cycle)))(*args, **kw)
+
+    s = Settings()
+    s.extract.reasoning = "none"
+    bid = batch.start("t", ["a.txt"], s, 1, "extract", 1, lambda n: work / "samples" / n, varying)
+    finish(bid)
+    assert (
+        "gpt-6-luna · none · temp 0.0" in digest.file_digest(bid, "a.txt").splitlines()[0]
+        or "temp 0" in digest.file_digest(bid, "a.txt").splitlines()[0]
+    )

@@ -29,6 +29,9 @@ class AskSettings(BaseModel):
     """Which model to ask. Names starting with 'claude' go to Anthropic, the rest to OpenAI."""
     reasoning: Reasoning = "low"
     """How hard the model thinks before answering."""
+    temperature: float | None = Field(default=0, ge=0, le=2)
+    """How much the answer varies. None leaves it out. Only sent to OpenAI models, and only with reasoning
+    'none': reasoning models refuse it, and the newer Claude models reject any value but their default."""
     base: str
     """The stable part of the prompt: prompts/<step>/base/<base>.md"""
     addons: list[str] = []

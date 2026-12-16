@@ -80,19 +80,17 @@ def combine(graphs: list[Graph]) -> dict:
         need = math.ceil(STABLE_AT * runs)
         stable = round(100 * sum(c >= need for c in counts) / len(counts))
         oneoffs = sum(c == 1 for c in counts)
-    compact_edges = [
-        {
-            "id": e["id"],
-            "s": e["source"],
-            "t": e["target"],
-            **{k: v for k, v in e.items() if k not in ("id", "source", "target")},
-        }
-        for e in out_edges
-    ]
+
+    def short(item: dict) -> dict:
+        keys = {"label": "l", "source": "s", "target": "t"}
+        return {keys.get(k, k): v for k, v in item.items()}
+
+    compact_nodes = [short(n) for n in out_nodes]
+    compact_edges = [short(e) for e in out_edges]
     return {
         "runs": runs,
         "stable": stable,
         "oneoffs": oneoffs,
         "full": {"nodes": out_nodes, "edges": out_edges},
-        "compact": {"nodes": out_nodes, "edges": compact_edges},
+        "compact": {"nodes": compact_nodes, "edges": compact_edges},
     }

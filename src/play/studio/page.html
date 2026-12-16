@@ -183,6 +183,7 @@
   .sline:hover { background: var(--hover); }
   .sline .err { color: var(--red); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sline .grow { flex: 1; }
+  .note { color: var(--soft); font-size: 12px; }
   .error { margin-top: 10px; color: var(--red); font-size: 13px; cursor: pointer; }
   .error pre { margin: 6px 0 0; padding: 8px 12px; background: var(--red-soft); border-radius: 6px;
                white-space: pre-wrap; color: var(--ink); font: 12px var(--mono); }
@@ -512,7 +513,7 @@ const state = {
   appMode: remembered("appMode", "work"),     // work (one file at a time) or sets (batches)
   setName: remembered("setName", ""),         // the set that is open
   sets: [], batches: [], binfo: {},           // saved sets, batches, and each batch's runs by id
-  bset: JSON.parse(remembered("bset", "null")) || { repeats: 5, reasoning: "low", model: "gpt-6-luna", from: "extract", parallel: 2 },
+  bset: { temp: 0, ...(JSON.parse(remembered("bset", "null")) || { repeats: 5, reasoning: "low", model: "gpt-6-luna", from: "extract", parallel: 2 }) },
   setView: remembered("setView", "compact"),  // sets: compact or detailed rows
   logOpen: remembered("logOpen", "no") === "yes",
   logLevels: remembered("logLevels", "error,warn,info").split(",").filter(Boolean),
@@ -1274,6 +1275,8 @@ function editorHTML(step) {
       body = row("model", pills(`${step}.model`, "text", models.map((m) => [m, m]), c.model)
           + (keysMissing(c.model) ? ` <span class="warn">key not set</span>` : ""))
         + row("reasoning", pills(`${step}.reasoning`, "text", LEVELS.map((l) => [l, l]), c.reasoning))
+        + row("temperature", pills(`${step}.temperature`, "temp", [["off", "off"], [0, "0"], [0.3, "0.3"], [0.7, "0.7"], [1, "1"]], c.temperature === null ? "off" : (c.temperature ?? 0))
+          + (c.temperature !== null && (c.model.startsWith("claude") || c.reasoning !== "none") ? ` <span class="note">not sent</span>` : ""))
         + row("base prompt", pills(`${step}.base`, "text", state.prompts[step].base.map((b) => [b, b]), c.base))
         + row("add-ons", addonPills(`${step}.addons`, state.prompts[step].addons, c.addons));
       if (step === "extract") {
@@ -1305,7 +1308,7 @@ $("main").addEventListener("click", async (e) => {
     if ((el = hit("[data-bstep]"))) return setBset("repeats", Math.max(1, Math.min(20, state.bset.repeats + Number(el.dataset.bstep))));
     if ((el = hit("[data-bset]"))) {
       const k = el.dataset.bset, v = el.dataset.value;
-      return setBset(k, k === "parallel" ? Number(v) : v);
+      return setBset(k, (k === "parallel" || k === "temp") && v !== "off" ? Number(v) : v);
     }
     if ((el = hit("[data-bgear]"))) { state.spop = state.spop === "gear" ? null : "gear"; return renderAll(); }
     if ((el = hit("[data-blog]"))) { state.logOpen = !state.logOpen; remember("logOpen", state.logOpen ? "yes" : "no"); return renderAll(); }
@@ -1389,7 +1392,8 @@ $("main").addEventListener("click", async (e) => {
     return renderAll();
   }
   if ((el = hit("[data-set]"))) {
-    const v = el.dataset.kind === "num" ? Number(el.dataset.value)
+    const v = el.dataset.kind === "temp" ? (el.dataset.value === "off" ? null : Number(el.dataset.value))
+      : el.dataset.kind === "num" ? Number(el.dataset.value)
       : el.dataset.kind === "bool" ? el.dataset.value === "true" : el.dataset.value;
     return setSetting(el.dataset.set, v);
   }
@@ -1733,6 +1737,7 @@ function setsHead() {
   const pop = state.spop === "gear" ? `<div class="infopop">
       ${row("model", chip("model", MODELS.map((m) => [m, m])))}
       ${row("repeat from", chip("from", [["extract", "extract"], ["read", "everything"]]))}
+      ${row("temperature", chip("temp", [["off", "off"], [0, "0"], [0.3, "0.3"], [0.7, "0.7"], [1, "1"]]))}
       ${row("parallel", chip("parallel", [1, 2, 3, 4].map((n) => [n, String(n)])))}</div>` : "";
   const progress = stat.planned ? `<span class="progress">${stat.done} / ${stat.planned}</span>` : "";
   return `<header><div class="head"><span class="ctrls">${play}${stepper}${chips}</span>
@@ -1792,7 +1797,10 @@ async function startBatch(files) {
   const set = currentSet();
   if (!set) return;
   const b = state.bset, settings = JSON.parse(JSON.stringify(state.settings));
-  for (const step of ["transcribe", "extract"]) { settings[step].model = b.model; settings[step].reasoning = b.reasoning; }
+  for (const step of ["transcribe", "extract"]) {
+    settings[step].model = b.model; settings[step].reasoning = b.reasoning;
+    settings[step].temperature = b.temp === "off" ? null : b.temp;
+  }
   const res = await fetch("/api/batches", { method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ set: set.name, files, settings, repeats: b.repeats, repeat_from: b.from, concurrency: b.parallel }) });
   const got = await res.json();

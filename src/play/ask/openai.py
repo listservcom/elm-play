@@ -8,7 +8,13 @@ from play.pages import Page
 
 
 def send(
-    model: str, instructions: str, text: str, reasoning: str, pages: list[Page], json: bool
+    model: str,
+    instructions: str,
+    text: str,
+    reasoning: str,
+    pages: list[Page],
+    json: bool,
+    temperature: float | None = None,
 ) -> tuple[str, int, int, dict]:
     """Returns the answer text, input tokens, output tokens and the whole response."""
     if json:
@@ -27,6 +33,11 @@ def send(
         kwargs["text"] = {"format": {"type": "json_object"}}
     if reasoning != "none":
         kwargs["reasoning"] = {"effort": reasoning}
+    elif temperature is not None:
+        # temperature is only accepted with reasoning switched off, and some models think by default
+        # when the setting is left out, so say 'none' outright
+        kwargs["reasoning"] = {"effort": "none"}
+        kwargs["temperature"] = temperature
     response = OpenAI().responses.create(**kwargs)
     if response.status != "completed":
         raise RuntimeError(f"the answer was not completed ({response.status})")

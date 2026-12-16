@@ -30,7 +30,7 @@ def test_a_text_run_is_a_readable_folder(tmp_path):
     summary = json.loads((folder / "summary.json").read_text())
     assert summary["steps"] == ["read", "extract"]
     assert (summary["nodes"], summary["edges"]) == (2, 1)
-    assert summary["extras"] == ["nodes[].label"]
+    assert summary["extras"] == ["nodes[].kind"]
     assert summary["problems"] == ["edge e1: its target n3 is not a node"]
 
 

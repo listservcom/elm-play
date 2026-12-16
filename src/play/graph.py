@@ -1,6 +1,6 @@
 """The graph: nodes, and edges that connect them.
 
-In code we use clear names (source, target). The model writes short keys (s, t) to save tokens.
+In code we use clear names (source, target, label). The model writes short keys (s, t, l) to save tokens.
 Both are accepted when reading. When showing a graph, "compact" uses the short keys and
 "full" uses the clear names.
 
@@ -10,22 +10,37 @@ find out what the shape is missing.
 
 import json
 import re
+from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_serializer
 
 SHAPE = ConfigDict(validate_by_name=True, validate_by_alias=True, extra="allow")
 
 
-class Node(BaseModel):
+class _Labelled(BaseModel):
+    """A node or edge with an optional label. It is left out of the output when there is none."""
+
+    @model_serializer(mode="wrap")
+    def _without_empty_label(self, handler):
+        data = handler(self)
+        for key in ("label", "l"):
+            if key in data and data[key] is None:
+                del data[key]
+        return data
+
+
+class Node(_Labelled):
     model_config = SHAPE
     id: str
+    label: Any = Field(default=None, alias="l")
 
 
-class Edge(BaseModel):
+class Edge(_Labelled):
     model_config = SHAPE
     id: str
     source: str = Field(alias="s")
     target: str = Field(alias="t")
+    label: Any = Field(default=None, alias="l")
 
 
 class Graph(BaseModel):

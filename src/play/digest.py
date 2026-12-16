@@ -12,6 +12,7 @@ from collections import Counter
 from pathlib import Path
 
 from play import batch, runs, stability
+from play.ask import applied_temperature
 
 UNSTABLE_SHOWN = 20
 
@@ -86,11 +87,10 @@ def file_digest(
     s = data["settings"]
     again = "extract repeated" if data["repeat_from"] == "extract" else "each run in full"
     steps = {x for r in made for x in r["steps"]}
-    head = [
-        file,
-        f"{s['extract']['model']} · {s['extract']['reasoning']}",
-        f"{len(done)} runs ({again})",
-    ]
+    e = s["extract"]
+    temp = applied_temperature(e["model"], e["reasoning"], e.get("temperature"))
+    model = f"{e['model']} · {e['reasoning']}" + (f" · temp {temp}" if temp is not None else "")
+    head = [file, model, f"{len(done)} runs ({again})"]
     lines = [" · ".join(head)]
     if "transcribe" in steps:
         t = s["transcribe"]
@@ -154,7 +154,10 @@ def run_digest(name: str) -> str:
     folder = runs.find(name)
     s = runs.Summary.model_validate_json((folder / "summary.json").read_text())
     c = s.settings
-    lines = [f"{s.run} · {Path(s.sample).name} · {c.extract.model} · {c.extract.reasoning}"]
+    x = c.extract
+    temp = applied_temperature(x.model, x.reasoning, x.temperature)
+    model = f"{x.model} · {x.reasoning}" + (f" · temp {temp}" if temp is not None else "")
+    lines = [f"{s.run} · {Path(s.sample).name} · {model}"]
     steps = ", ".join(x + (" (reused)" if x in s.reused else "") for x in s.steps)
     lines.append(f"steps: {steps}")
     lines.append(

@@ -26,7 +26,14 @@ def extract(text: str, settings: Extract, pages: list[Page] | None = None, ask=a
     message = f"The document:\n\n{text}"
     if sent:
         message += "\n\nThe document's pages are attached; the text above was read from them."
-    call = ask(settings.model, instructions, message, settings.reasoning, sent)
+    call = ask(
+        settings.model,
+        instructions,
+        message,
+        settings.reasoning,
+        sent,
+        temperature=settings.temperature,
+    )
     if call.error:
         return Extracted(call=call, error=call.error)
     try:

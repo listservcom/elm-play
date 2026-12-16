@@ -35,6 +35,12 @@ def company(model: str) -> str:
     return "anthropic" if model.startswith("claude") else "openai"
 
 
+def applied_temperature(model: str, reasoning: str, temperature: float | None) -> float | None:
+    """The temperature that is really sent, or None when it is left out. OpenAI reasoning models refuse
+    it (so it goes only with reasoning 'none'), and the newer Claude models reject non-default values."""
+    return temperature if company(model) == "openai" and reasoning == "none" else None
+
+
 def ask(
     model: str,
     instructions: str,
@@ -42,10 +48,12 @@ def ask(
     reasoning: str = "low",
     pages: list[Page] | None = None,
     json: bool = True,
+    temperature: float | None = None,
 ) -> Call:
     """Ask the model. json=True asks for one JSON object. Never raises: a failure comes back
     as a Call with an error."""
     pages = pages or []
+    temperature = applied_temperature(model, reasoning, temperature)
     call = Call(
         model=model,
         reasoning=reasoning,
@@ -56,6 +64,7 @@ def ask(
     call.request = {
         "model": model,
         "reasoning": reasoning,
+        "temperature": temperature,
         "json": json,
         "instructions": instructions,
         "text": text,
@@ -67,8 +76,9 @@ def ask(
             from .anthropic import send
         else:
             from .openai import send
+        extra = {"temperature": temperature} if company(model) == "openai" else {}
         call.answer, call.input_tokens, call.output_tokens, call.response = send(
-            model, instructions, text, reasoning, pages, json
+            model, instructions, text, reasoning, pages, json, **extra
         )
     except Exception as e:  # any failure is shown, not hidden
         call.error = f"{type(e).__name__}: {e}"
