@@ -578,7 +578,8 @@ const state = {
   tabs: { transcribe: remembered("tab-transcribe", "text"), extract: remembered("tab-extract", "graph") },
   show: remembered("show", "json"),    // the graph: json or drawn
   view: remembered("view", "compact"), // json keys: compact or full
-  idsOnly: remembered("idsOnly", "no") === "yes", // drawn: show ids instead of labels
+  showIds: remembered("showIds", "no") === "yes", // drawn: show each item's id (can be combined with labels)
+  showLabels: remembered("showLabels", "yes") === "yes", // drawn: show each item's label
   focus: remembered("focus", "no") === "yes", // drawn: dim everything but the selection's neighbours
 };
 function keep(key, value) { state[key] = value; remember(key, value ?? ""); }
@@ -1182,9 +1183,11 @@ function graphControls(on) {
   const b = on ? `<button class="slot" data-toggleview>${icon(state.view === "compact" ? "minimize" : "maximize")}</button>` : ghost;
   // the drawing's own switches; the slots stay in place in the other views
   const c = on && state.show === "drawn"
-    ? `<button class="slot wide" data-ids title="show ids or labels"><span class="${state.idsOnly ? "on" : ""}">ids</span><span class="${state.idsOnly ? "" : "on"}">labels</span></button>`
+    ? `<button class="slot ${state.showIds ? "on" : ""}" data-ids title="show ids">${icon("hash")}</button>`
+      + `<button class="slot ${state.showLabels ? "on" : ""}" data-labels title="show labels">${icon("type")}</button>`
       + `<button class="slot ${state.focus ? "on" : ""}" data-focus title="highlight neighbours">${icon("target")}</button>`
-    : `<span class="slot ghost wide"></span>` + ghost;
+      + `<button class="slot" data-reset title="reset arrangement">${icon("rotate-ccw")}</button>`
+    : ghost.repeat(4);
   return a + b + c;
 }
 
@@ -1291,7 +1294,7 @@ function stepHTML() {
     body = !d.graph ? one(`<div class="nothing">No graph: the extract step did not finish. The call tab shows what came back.</div>`)
       : state.show === "json" ? one(pane("Graph", "", pre(rows(d.graph[state.view]))))
       : state.show === "panes" ? graphPanes(d.graph.full)
-      : one(pane("Graph", "", `<div id="graph" data-for="${esc(state.run)}" data-mode-ids="${state.idsOnly}" data-mode-focus="${state.focus}"></div>`));
+      : one(pane("Graph", "", `<div id="graph" data-for="${esc(state.run)}" data-mode-ids="${state.showIds}" data-mode-labels="${state.showLabels}" data-mode-focus="${state.focus}"></div>`));
   } else {
     body = one(`<div class="nothing">Nothing to show here.</div>`);
   }
@@ -1466,7 +1469,15 @@ $("main").addEventListener("click", async (e) => {
     return renderAll();
   }
   if ((el = hit("[data-toggleview]"))) { keep("view", state.view === "compact" ? "full" : "compact"); return renderAll(); }
-  if ((el = hit("[data-ids]"))) { remember("idsOnly", state.idsOnly ? "no" : "yes"); state.idsOnly = !state.idsOnly; return renderAll(); }
+  if ((el = hit("[data-ids]"))) { remember("showIds", state.showIds ? "no" : "yes"); state.showIds = !state.showIds; return renderAll(); }
+  if ((el = hit("[data-labels]"))) { remember("showLabels", state.showLabels ? "no" : "yes"); state.showLabels = !state.showLabels; return renderAll(); }
+  if ((el = hit("[data-reset]"))) {
+    // forget the saved arrangement and lay the graph out again (the pane is redrawn because its HTML is cleared)
+    clearTimeout(layoutSaveTimer);
+    try { localStorage.removeItem(layoutKey()); } catch {}
+    $("pane")._html = null;
+    return renderAll();
+  }
   if ((el = hit("[data-focus]"))) {
     remember("focus", state.focus ? "no" : "yes");
     state.focus = !state.focus;
@@ -1618,6 +1629,8 @@ function supportOf(x) {
 
 // labels on the drawing are cut to LABEL_MAX characters; the full caption shows on hover
 const LABEL_MAX = 24;
+// what an item shows as its text: its id, its label, or both
+const labelOf = (ele) => [state.showIds ? ele.data("idText") : null, state.showLabels ? ele.data("label") : null].filter(Boolean).join("  ·  ");
 const shortLabel = (s) => (s && s.length > LABEL_MAX ? s.slice(0, LABEL_MAX - 1) + "…" : s || "");
 // the drawing's layout and view are kept per graph, so redrawing (for a switch) keeps them where they were
 const layoutKey = () => "layout:" + ($("graph").dataset.for || "graph");
@@ -1630,6 +1643,37 @@ function saveLayout(cy) {
     cy.nodes().forEach((n) => { nodes[n.id().slice(5)] = n.position(); });
     remember(layoutKey(), JSON.stringify({ nodes, zoom: cy.zoom(), pan: cy.pan() }));
   }, 250);
+}
+
+// move nodes apart until their dots and labels no longer overlap (boxes estimated from the label text)
+function untangle(cy) {
+  const z = cy.zoom() || 1, nodes = cy.nodes().toArray();
+  const box = (n) => {
+    const p = n.position(), text = labelOf(n), w = Math.min(text.length * 7, 180);
+    const lines = Math.max(1, Math.ceil((text.length * 7) / 180));
+    const half = Math.max(8, w / 2) / z;
+    return { x1: p.x - half, x2: p.x + half, y1: p.y - 8 / z, y2: p.y + (13 + lines * 16) / z };
+  };
+  for (let pass = 0; pass < 200; pass++) {
+    let moved = false;
+    for (let i = 0; i < nodes.length; i++) {
+      for (let j = i + 1; j < nodes.length; j++) {
+        const a = nodes[i], b = nodes[j], A = box(a), B = box(b);
+        const ox = Math.min(A.x2, B.x2) - Math.max(A.x1, B.x1), oy = Math.min(A.y2, B.y2) - Math.max(A.y1, B.y1);
+        if (ox <= 0 || oy <= 0) continue;
+        const pa = a.position(), pb = b.position(), gap = 4 / z;
+        if (ox < oy) {
+          const s = pa.x <= pb.x ? 1 : -1, d = ox / 2 + gap;
+          a.position({ x: pa.x - s * d, y: pa.y }); b.position({ x: pb.x + s * d, y: pb.y });
+        } else {
+          const s = pa.y <= pb.y ? 1 : -1, d = oy / 2 + gap;
+          a.position({ x: pa.x, y: pa.y - s * d }); b.position({ x: pb.x, y: pb.y + s * d });
+        }
+        moved = true;
+      }
+    }
+    if (!moved) break;
+  }
 }
 
 // the item in the header pane: a single tap selects it (orange), a double tap zooms to it and its neighbours
@@ -1658,13 +1702,13 @@ function drawGraph(g) {
     container: $("graph"), elements, wheelSensitivity: 0.3, maxZoom: 1.3, layout,
     style: [
       { selector: "node", style: {
-        "label": (ele) => (state.idsOnly ? ele.data("idText") : ele.data("label")), "text-wrap": "wrap", "text-max-width": 180, "font-size": 13,
+        "label": labelOf, "text-wrap": "wrap", "text-max-width": 180, "font-size": 13,
         "text-valign": "bottom", "text-margin-y": 5, "color": v("--ink"),
         "background-color": v("--accent"), "width": 16, "height": 16, "opacity": "mapData(support, 0, 1, 0.3, 1)" } },
       { selector: ".dim", style: { "opacity": 0.12 } },
       { selector: ".picked", style: { "background-color": v("--orange"), "line-color": v("--orange"), "target-arrow-color": v("--orange") } },
       { selector: "edge", style: {
-        "label": (ele) => (state.idsOnly ? ele.data("idText") : ele.data("label")), "text-wrap": "wrap", "font-size": 11, "color": v("--soft"),
+        "label": labelOf, "text-wrap": "wrap", "font-size": 11, "color": v("--soft"),
         "text-background-color": v("--card"), "text-background-opacity": 1, "text-background-padding": 2,
         "width": 1.5, "line-color": v("--edge"), "target-arrow-color": v("--edge"),
         "target-arrow-shape": "triangle", "curve-style": "bezier", "opacity": "mapData(support, 0, 1, 0.3, 1)" } },
@@ -1672,7 +1716,7 @@ function drawGraph(g) {
   });
   $("graph")._cy = cy; // for the browser checks: the drawing's instance
   if (placed && saved.zoom) { cy.zoom(saved.zoom); cy.pan(saved.pan); }
-  else if (!placed) saveLayout(cy); // a fresh layout is done by now (no animation), so keep it
+  else if (!placed) { untangle(cy); saveLayout(cy); } // a fresh layout is done by now (no animation), so keep it
   else cy.fit(undefined, 40);
 
   // the item last tapped is orange; the focus dimming follows the item chosen when focus was switched on
@@ -1715,7 +1759,10 @@ function drawGraph(g) {
     if (!(oe.ctrlKey || oe.metaKey)) return;
     const n = e.target;
     anchor = { node: n, start: null, pos: { ...n.position() },
-      others: n.neighborhood("node").map((m) => [m, { ...m.position() }]) };
+      // direct targets only, and not those that also point to another node (a link back to the selected node is fine)
+      others: n.outgoers("node").toArray()
+        .filter((m) => m.outgoers("node").toArray().every((x) => x.id() === n.id()))
+        .map((m) => [m, { ...m.position() }]) };
   });
   cy.on("mousemove", (e) => {
     if (!anchor) return;
@@ -1969,7 +2016,7 @@ function stableHTML(file) {
   const bar = `<div class="tabbar"><div class="tabs"></div><div class="controls">${graphControls(true)}</div></div>`;
   if (state.show === "json") return bar + one(pane("Graph", `${d.runs} runs`, pre(rows(d[state.view]))));
   if (state.show === "panes") return bar + graphPanes(g);
-  return bar + one(pane("Graph", `${d.runs} runs`, `<div id="graph" data-for="stable|${esc(file)}|${esc(got.key)}" data-mode-ids="${state.idsOnly}" data-mode-focus="${state.focus}"></div>`));
+  return bar + one(pane("Graph", `${d.runs} runs`, `<div id="graph" data-for="stable|${esc(file)}|${esc(got.key)}" data-mode-ids="${state.showIds}" data-mode-labels="${state.showLabels}" data-mode-focus="${state.focus}"></div>`));
 }
 function postSets() {
   const got = state.setFile && state.stable[state.setFile];

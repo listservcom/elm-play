@@ -12,7 +12,7 @@ import json
 import re
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field, model_serializer
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, model_serializer
 
 SHAPE = ConfigDict(validate_by_name=True, validate_by_alias=True, extra="allow")
 
@@ -40,7 +40,8 @@ class Edge(_Labelled):
     id: str
     source: str = Field(alias="s")
     target: str = Field(alias="t")
-    label: Any = Field(default=None, alias="l")
+    # the predicate: written as p in some prompts, as l in others; both are read, and the drawing shows it
+    label: Any = Field(default=None, alias="l", validation_alias=AliasChoices("l", "p", "label"))
 
 
 class Graph(BaseModel):
