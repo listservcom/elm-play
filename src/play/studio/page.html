@@ -39,9 +39,18 @@
   .ibtn:hover { background: var(--hover); color: var(--ink); }
   .ibtn.on { background: var(--hover); color: var(--ink); }
   .bar .ends { display: flex; gap: 2px; }
-  #filter { border: 0; border-bottom: 1px solid var(--line); padding: 11px 18px; background: transparent;
+  .filterrow { display: flex; align-items: center; border-bottom: 1px solid var(--line); padding-right: 6px; }
+  #filter { flex: 1; min-width: 0; border: 0; padding: 11px 18px; background: transparent;
             font: inherit; color: var(--ink); outline: none; }
   #filter:focus { background: var(--card); }
+  .sub { padding: 8px 18px; color: var(--soft); font-size: 12px; border-bottom: 1px solid var(--line); }
+  .ibtn { position: relative; }
+  .ibtn .dot { position: absolute; top: 5px; right: 5px; margin: 0; width: 6px; height: 6px; }
+  #head header { position: relative; }
+  .infopop { position: absolute; right: var(--in); top: calc(100% - 4px); z-index: 5; width: min(540px, 80vw);
+             background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px;
+             box-shadow: 0 8px 24px rgba(0, 0, 0, .12); font-size: 12.5px; }
+  .infopop .when { color: var(--soft); font-size: 12px; }
   #runs { overflow-y: auto; flex: 1; }
   .chip { display: inline-flex; align-items: center; gap: 6px; margin: 10px 18px 4px; padding: 3px 6px 3px 10px;
           border: 1px solid var(--line); border-radius: 99px; font-size: 12px; background: var(--card); }
@@ -200,11 +209,10 @@
     <h1>studio</h1>
     <span class="ends">
       <button class="ibtn" id="add" data-icon="plus"></button>
-      <button class="ibtn" id="mode"></button>
       <button class="ibtn" id="panel" data-icon="panel"></button>
     </span>
   </div>
-  <input id="filter" placeholder="Filter runs" autocomplete="off">
+  <div class="filterrow"><input id="filter" placeholder="filter" autocomplete="off"><button class="ibtn" id="mode"></button></div>
   <div id="runs"></div>
   <input type="file" id="picker" multiple hidden accept=".txt,.md,.jpg,.jpeg,.png,.webp,.pdf">
 </aside>
@@ -232,6 +240,7 @@ const ICONS = {
   archive: '<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>',
   trash2: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/>',
   x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
   panel: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
   moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
@@ -289,7 +298,9 @@ function loadSettings() {
 const state = {
   runs: [], archived: [], run: null, info: null,
   railMode: remembered("railMode", "files"),  // files or runs
-  file: remembered("file", ""),               // the file the runs list is filtered to
+  file: remembered("file", ""),               // the selected file
+  selectedRuns: JSON.parse(remembered("selectedRuns", "{}")), // the run picked for each file
+  showInfo: remembered("showInfo", "no") === "yes",
   main: remembered("main", "run"),
   step: remembered("step", "extract"),
   editing: remembered("editing", "") || null,
@@ -360,64 +371,99 @@ async function loadRun(name) {
   state.run = name; state.info = await res.json();
   return true;
 }
-async function openRun(name) {
-  keep("main", "run");
-  if (!(await loadRun(name))) return renderAll();
-  state.showError = false;
-  if (!stepRan(state.step)) keep("step", STEPS.map((p) => p.key).filter(stepRan).pop() || "read");
-  location.hash = encodeURIComponent(name);
-  renderAll();
-}
 
 /* the rail: files, or runs filtered to the chosen file */
+
+function runsOf(file) { return state.runs.filter((s) => sampleName(s) === file); }
+
+// the run shown for a file: the one picked for it, or else its newest run
+function runForFile(file) {
+  const picked = state.selectedRuns[file];
+  if (picked && (state.runs.some((s) => s.run === picked) || picked === state.run)) return picked;
+  const mine = runsOf(file);
+  return mine.length ? mine[0].run : null;
+}
+
+// load the run that the selected file should show
+async function syncMain() {
+  if (state.main === "archive") return;
+  const target = state.file ? runForFile(state.file) : null;
+  if (!target) { state.run = null; state.info = null; return; }
+  if (target !== state.run || !state.info) await loadRun(target);
+}
+
+function remember_selected() { remember("selectedRuns", JSON.stringify(state.selectedRuns)); }
+
+async function chooseRun(file, name) {
+  await loadRuns();
+  keep("main", "run"); keep("file", file);
+  state.selectedRuns[file] = name; remember_selected();
+  state.run = null; state.info = null;
+  await syncMain(); renderAll();
+}
+
+async function selectFile(file) {
+  keep("file", file); keep("railMode", "runs"); keep("main", "run");
+  await syncMain(); renderAll();
+}
+
+function runRow(s) {
+  return `
+    <div class="swipe" ${s.running ? "" : `data-swipe="${esc(s.run)}" data-kind="run"`}>
+      <div class="behind">${icon("archive")}</div>
+      <div class="face run ${s.run === state.run ? "on" : ""}" data-run="${esc(s.run)}">
+        <div class="name">${esc(sampleName(s))}<span class="when">${esc(when(s))}</span></div>
+        <div class="how">${esc(how(s.settings))}</div>
+        <div class="found">${found(s)}</div>
+        <button class="x" data-archive="${esc(s.run)}" ${s.running ? "disabled" : ""}>${icon("x")}</button>
+      </div>
+    </div>`;
+}
 
 function drawRuns() {
   const filesMode = state.railMode === "files";
   setHTML($("mode"), icon(filesMode ? "file" : "list"));
+  const word = $("filter").value.toLowerCase();
   let html;
   if (filesMode) {
-    html = state.samples.length ? state.samples.map((name) => {
-      const mine = state.runs.filter((s) => sampleName(s) === name);
+    const names = state.samples.filter((n) => !word || n.toLowerCase().includes(word));
+    html = names.length ? names.map((name) => {
+      const mine = runsOf(name);
       const last = mine.length ? `last ${when(mine[0])}` : "no runs yet";
       return `<div class="file ${state.file === name ? "on" : ""}" data-file="${esc(name)}">
         <div class="name">${esc(name)}</div>
         <div class="when">${mine.length} run${mine.length === 1 ? "" : "s"} · ${last}</div></div>`;
-    }).join("") : `<div class="empty">No files yet. Drop one here, or press +.</div>`;
+    }).join("") : `<div class="empty">${state.samples.length ? "No files match." : "No files yet. Drop one here, or press +."}</div>`;
+  } else if (!state.file) {
+    html = `<div class="empty">Pick a file to see its runs.</div>`;
   } else {
-    const word = $("filter").value.toLowerCase();
-    const shown = state.runs.filter((s) => (!state.file || sampleName(s) === state.file)
-      && (!word || JSON.stringify(s).toLowerCase().includes(word)));
-    const chip = state.file ? `<div class="chip">${esc(state.file)}<button data-clearfile>${icon("x")}</button></div>` : "";
-    html = chip + (shown.length ? shown.map((s) => `
-      <div class="swipe" ${s.running ? "" : `data-swipe="${esc(s.run)}" data-kind="run"`}>
-        <div class="behind">${icon("archive")}</div>
-        <div class="face run ${s.run === state.run ? "on" : ""}" data-run="${esc(s.run)}">
-          <div class="name">${esc(sampleName(s))}<span class="when">${esc(when(s))}</span></div>
-          <div class="how">${esc(how(s.settings))}</div>
-          <div class="found">${found(s)}</div>
-          <button class="x" data-archive="${esc(s.run)}" ${s.running ? "disabled" : ""}>${icon("x")}</button>
-        </div>
-      </div>`).join("") : `<div class="empty">${state.runs.length ? "No runs match." : "No runs yet. Drop a sample here, or press +."}</div>`);
+    const all = runsOf(state.file);
+    const shown = all.filter((s) => !word || JSON.stringify(s).toLowerCase().includes(word));
+    html = `<div class="sub">${esc(state.file)}</div>` + (shown.length ? shown.map(runRow).join("")
+      : `<div class="empty">${all.length ? "No runs match." : "No runs for this file yet."}</div>`);
   }
   setHTML($("runs"), html);
 }
 
 $("runs").addEventListener("click", async (e) => {
-  if (e.target.closest("[data-clearfile]")) { keep("file", ""); return drawRuns(); }
   const file = e.target.closest("[data-file]");
-  if (file) { keep("file", file.dataset.file); keep("railMode", "runs"); return drawRuns(); }
+  if (file) return selectFile(file.dataset.file);
   const arch = e.target.closest("[data-archive]");
   if (arch) { e.stopPropagation(); return archiveRun(arch.dataset.archive); }
   if (justSwiped) return;
   const row = e.target.closest(".run");
-  if (row) openRun(row.dataset.run);
+  if (row) chooseRun(state.file, row.dataset.run);
 });
 $("filter").addEventListener("input", drawRuns);
 
 async function archiveRun(name) {
+  const mine = state.runs.find((s) => s.run === name);
+  if (mine && state.selectedRuns[sampleName(mine)] === name) {
+    delete state.selectedRuns[sampleName(mine)]; remember_selected();
+  }
   await fetch(`/api/runs/${encodeURIComponent(name)}/archive`, { method: "POST" });
-  if (state.run === name) { state.run = null; state.info = null; location.hash = ""; }
   await Promise.all([loadRuns(), loadArchive()]);
+  await syncMain();
   renderAll();
 }
 
@@ -508,10 +554,10 @@ async function addFiles(files) {
       body: JSON.stringify({ sample: got.sample, settings: state.settings }) });
     const started = await res.json();
     if (!res.ok) { alert(`${f.name}: ${started.error}`); continue; }
-    last = started.run;
+    last = { file: got.sample, run: started.run };
   }
   await Promise.all([loadRuns(), loadStatus()]);
-  if (last) openRun(last);
+  if (last) await chooseRun(last.file, last.run);
 }
 $("add").onclick = () => $("picker").click();
 $("picker").onchange = () => { addFiles([...$("picker").files]); $("picker").value = ""; };
@@ -535,22 +581,23 @@ function archiveButton(mode) {
     ? `<button class="ibtn on" data-main="run">${icon("archive")}</button>`
     : `<button class="ibtn" data-main="archive">${icon("archive")}</button>`;
 }
-const headBar = (title, mode, extra = "") => `<header><div class="head">
-    ${title}
-    <div class="hbtns">${archiveButton(mode)}${themeButton()}</div></div>${extra}</header>`;
+function headBar(title, mode, infoHTML = "", failed = false) {
+  const info = infoHTML ? `<button class="ibtn ${state.showInfo ? "on" : ""}" data-info>${icon("info")}${failed ? `<span class="dot"></span>` : ""}</button>` : "";
+  const pop = infoHTML && state.showInfo ? `<div class="infopop">${infoHTML}</div>` : "";
+  return `<header><div class="head">${title}<div class="hbtns">${info}${archiveButton(mode)}${themeButton()}</div></div>${pop}</header>`;
+}
 
 function runHead() {
   if (!state.info) return headBar(`<span></span>`, "run");
   const s = state.info.summary;
-  const failedAt = s.error ? s.error.split(":")[0] : null;
   const cost = s.input_tokens ? ` · ${s.seconds}s · ${s.input_tokens} tokens in · ${s.output_tokens} out` : "";
-  const extra = `
+  const info = `
       <div class="when">${esc(when(s))} · ${esc(s.run)}${cost}</div>
-      ${s.error ? `<div class="error" id="error"><span class="dot"></span>Something failed in ${esc(failedAt)}.
+      ${s.error ? `<div class="error" id="error"><span class="dot"></span>Something failed in ${esc(s.error.split(":")[0])}.
         <span class="label">${state.showError ? "Hide" : "Show"}</span>
         ${state.showError ? `<pre>${esc(s.error)}</pre>` : ""}</div>` : ""}
       ${s.reused_from ? `<div class="reused">Steps ${s.reused.map(esc).join(", ")} reused from run ${esc(s.reused_from)}, with the settings they ran with.</div>` : ""}`;
-  return headBar(`<h2>${esc(sampleName(s))}</h2>`, "run", extra);
+  return headBar(`<h2>${esc(sampleName(s))}</h2>`, "run", info, !!s.error);
 }
 
 function card(p, s, failedAt) {
@@ -609,7 +656,9 @@ function renderAll() {
   setHTML(head, runHead());
   if (!state.info) {
     setHTML(cards, "");
-    setHTML(paneEl, `<div class="nothing">Pick a run on the left. To add a sample, drop a file on the list or press +.</div>`);
+    setHTML(paneEl, `<div class="nothing">${state.file
+      ? "This file has no runs yet. Drop it on the list again to run it."
+      : "Pick a file on the left. To add a sample, drop it on the list or press +."}</div>`);
     return;
   }
   setHTML(cards, cardsHTML());
@@ -798,6 +847,7 @@ $("main").addEventListener("click", (e) => {
     return setSetting(el.dataset.set, v);
   }
   if ((el = hit("[data-toggle]"))) return toggleAddon(el.dataset.toggle, el.dataset.value);
+  if ((el = hit("[data-info]"))) { state.showInfo = !state.showInfo; remember("showInfo", state.showInfo ? "yes" : "no"); return renderAll(); }
   if ((el = hit("#error"))) { state.showError = !state.showError; return renderAll(); }
 });
 $("main").addEventListener("input", (e) => {
@@ -835,8 +885,8 @@ async function runFrom(step) {
   const got = await res.json();
   if (!res.ok) return alert(got.error);
   keep("editing", null);
-  await Promise.all([loadRuns(), loadStatus()]);
-  openRun(got.run);
+  await loadStatus();
+  await chooseRun(state.file, got.run);
 }
 
 /* the drawing: each node shows its id, then anything extra the model added */
@@ -879,12 +929,13 @@ function drawGraph(g) {
 
 (async () => {
   await Promise.all([loadStatus(), loadRuns(), loadArchive()]);
-  if (location.hash) await loadRun(decodeURIComponent(location.hash.slice(1)));
+  await syncMain();
   renderAll();
 })();
 // every 1.5 seconds: follow a run that is going, and pick up new runs and archived ones
 setInterval(async () => {
   await Promise.all([loadRuns(), loadStatus(), loadArchive()]);
+  await syncMain();
   if (state.info && state.info.summary.running) await loadRun(state.run);
   renderAll();
 }, 1500);
