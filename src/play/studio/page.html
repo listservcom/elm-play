@@ -674,9 +674,9 @@ function runRow(s) {
 
 // the viewer shows the original file as it is: images, pdf, or text
 const TEXT_TYPES = [".txt", ".md"];
-async function openViewer(name) {
+// url is what to show; name tells the type. Samples come from /samples/, step outputs from /files/
+async function openViewer(url, name) {
   const frame = $("vframe");
-  const url = `/samples/${encodeURIComponent(name)}`;
   const ext = name.slice(name.lastIndexOf(".")).toLowerCase();
   frame.innerHTML = "";
   frame.className = "vframe";
@@ -782,7 +782,7 @@ $("runs").addEventListener("click", async (e) => {
   const play = e.target.closest("[data-fplay]");
   if (play) return runFile(play.dataset.fplay);
   const eye = e.target.closest("[data-eye]");
-  if (eye) return openViewer(eye.dataset.eye);
+  if (eye) return openViewer(`/samples/${encodeURIComponent(eye.dataset.eye)}`, eye.dataset.eye);
   const file = e.target.closest("[data-file]");
   if (file) return selectFile(file.dataset.file);
   const arch = e.target.closest("[data-archive]");
@@ -1174,7 +1174,7 @@ function one(html) { return `<div class="body">${html}</div>`; }
 function pre(text) { return `<pre>${esc(text)}</pre>`; }
 function images(step, names, sizes) {
   return `<div class="imgs">${names.map((n, k) => `<figure>
-    <a href="${file(step, n)}" target="_blank"><img src="${file(step, n)}" alt="${esc(n)}"></a>
+    <a href="${file(step, n)}" data-view="${file(step, n)}" data-name="${esc(n)}"><img src="${file(step, n)}" alt="${esc(n)}"></a>
     <figcaption>${esc(n)}${sizes && sizes[k] ? ` · ${sizes[k].width} × ${sizes[k].height} px · ${sizes[k].kb} KB` : ""}</figcaption>
   </figure>`).join("")}</div>`;
 }
@@ -1325,6 +1325,7 @@ function editorHTML(step) {
 $("main").addEventListener("click", async (e) => {
   const hit = (sel) => e.target.closest(sel);
   let el;
+  if ((el = hit("[data-view]"))) { e.preventDefault(); return openViewer(el.dataset.view, el.dataset.name); }
   // a version popup closes when you click anywhere else
   if (state.vpop && !hit(".vpop, [data-vpop], [data-vsave]")) { state.vpop = null; renderAll(); }
   if ((el = hit("[data-theme-toggle]"))) return toggleTheme();
