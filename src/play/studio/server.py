@@ -271,7 +271,12 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path == "/api/sets":
                 self.send_json([{"name": n, "files": batch.read_set(n)} for n in batch.set_names()])
             elif self.path == "/api/batches":
-                self.send_json([batch.read_batch(i) | {"files": None} for i in batch.batch_ids()])
+                self.send_json(
+                    [
+                        (b := batch.read_batch(i)) | {"files": list(b["files"])}
+                        for i in batch.batch_ids()
+                    ]
+                )
             elif self.path.startswith("/api/batches/"):
                 self.send_json(batch.info(unquote(self.path.removeprefix("/api/batches/"))))
             elif self.path.startswith("/files/"):

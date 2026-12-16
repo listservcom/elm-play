@@ -110,7 +110,7 @@
   aside.collapsed { width: 64px; }
   aside.collapsed .bar { flex-direction: column; justify-content: center; gap: 12px; padding: 12px 0; }
   aside.collapsed .bar { justify-content: center; padding: 0; }
-  aside.collapsed .bar h1, aside.collapsed .bar #add, aside.collapsed .bar #mode,
+  aside.collapsed .bar h1, aside.collapsed .bar #add, aside.collapsed .bar #mode, aside.collapsed .bar #appmode,
   aside.collapsed .filterrow, aside.collapsed #runs { display: none; }
 
   /* the main area */
@@ -123,6 +123,43 @@
   .th-sun { display: none; }
   :root[data-theme="dark"] .th-sun { display: flex; }
   :root[data-theme="dark"] .th-moon { display: none; }
+  /* sets mode: the rail holds two panes, files and the set */
+  aside.sets:not(.collapsed) { width: 480px; }
+  #runs.sets { overflow: hidden; display: grid; grid-template-columns: 1fr 1fr; }
+  .scol { display: flex; flex-direction: column; min-height: 0; min-width: 0; border-right: 1px solid var(--line); }
+  .scol:last-child { border-right: 0; }
+  .sh { position: relative; display: flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 6px 0 18px;
+        border-bottom: 1px solid var(--line); background: var(--side); font-size: 12px; color: var(--soft); }
+  .sh .grow { flex: 1; }
+  .sh .vpop { left: 8px; top: 100%; }
+  .setname { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--ink); font: inherit;
+             font-weight: 600; padding: 8px 0; outline: none; }
+  .slist { flex: 1; min-height: 0; overflow-y: auto; }
+  .scard { display: block; width: 100%; text-align: left; border: 0; background: none; color: var(--ink); font: inherit;
+           padding: 10px 18px; border-bottom: 1px solid var(--line); cursor: pointer;
+           overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .scard:hover { background: var(--hover); }
+  .ctrls { display: flex; align-items: center; gap: 12px; }
+  .stepper { display: flex; align-items: center; gap: 2px; }
+  .stepper .num { min-width: 22px; text-align: center; font-variant-numeric: tabular-nums; }
+  .progress { color: var(--soft); font-size: 12px; font-variant-numeric: tabular-nums; margin-right: 8px; }
+  .stbl { flex: 1; min-height: 0; overflow-y: auto; }
+  .srow { display: flex; align-items: center; gap: 16px; padding: 8px 8px 8px var(--in); border-bottom: 1px solid var(--line); }
+  .sname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .dots { display: flex; gap: 5px; }
+  .rd { width: 9px; height: 9px; border-radius: 50%; box-sizing: border-box; display: inline-block; flex: none; }
+  .rd.ok { background: var(--accent); }
+  .rd.bad { background: var(--red); }
+  .rd.q { border: 1.5px solid var(--edge); }
+  .rd.run { border: 1.5px solid var(--accent); border-top-color: transparent; animation: spin .8s linear infinite; }
+  .snum { color: var(--soft); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .srow .ibtn { opacity: 0; }
+  .srow:hover .ibtn { opacity: 1; }
+  .sline { display: flex; align-items: center; gap: 14px; padding: 5px 8px 5px 34px; font-size: 12px; color: var(--soft);
+           border-bottom: 1px solid var(--line); cursor: pointer; font-variant-numeric: tabular-nums; }
+  .sline:hover { background: var(--hover); }
+  .sline .err { color: var(--red); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sline .grow { flex: 1; }
   .error { margin-top: 10px; color: var(--red); font-size: 13px; cursor: pointer; }
   .error pre { margin: 6px 0 0; padding: 8px 12px; background: var(--red-soft); border-radius: 6px;
                white-space: pre-wrap; color: var(--ink); font: 12px var(--mono); }
@@ -332,6 +369,7 @@
   <div class="bar">
     <h1>studio</h1>
     <span class="ends">
+      <button class="ibtn" id="appmode"></button>
       <button class="ibtn" id="add" data-icon="plus"></button>
       <button class="ibtn" id="panel" data-icon="panel"></button>
     </span>
@@ -367,6 +405,8 @@ const ICONS = {
   trash2: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/>',
   x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
+  minus: '<path d="M5 12h14"/>',
+  layers: '<path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.84l8.57 3.9a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.84Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>',
   "up-from-line": '<path d="m5 9 7-7 7 7"/><path d="M12 16V2"/><path d="M5 22h14"/>',
   "rotate-ccw": '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
   save: '<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/>',
@@ -439,6 +479,12 @@ function loadSettings() {
 const state = {
   runs: [], archived: [], run: null, info: null,
   railMode: remembered("railMode", "files"),  // files or runs
+  appMode: remembered("appMode", "work"),     // work (one file at a time) or sets (batches)
+  setName: remembered("setName", ""),         // the set that is open
+  sets: [], batches: [], binfo: {},           // saved sets, batches, and each batch's runs by id
+  bset: JSON.parse(remembered("bset", "null")) || { repeats: 5, reasoning: "low", model: "gpt-6-luna", from: "extract", parallel: 2 },
+  setView: remembered("setView", "compact"),  // sets: compact or detailed rows
+  spop: null,                                 // an open sets popup: gear or list
   file: remembered("file", ""),               // the selected file
   selectedRuns: JSON.parse(remembered("selectedRuns", "{}")), // the run picked for each file
   showInfo: remembered("showInfo", "no") === "yes",
@@ -642,6 +688,11 @@ $("viewer").addEventListener("click", (e) => { if (e.target === $("viewer")) clo
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("viewer").hidden) closeViewer(); });
 
 function drawRuns() {
+  $("rail").classList.toggle("sets", state.appMode === "sets");
+  $("runs").className = state.appMode === "sets" ? "sets" : "";
+  setHTML($("appmode"), icon("layers"));
+  $("appmode").classList.toggle("on", state.appMode === "sets");
+  if (state.appMode === "sets") return drawSets();
   const filesMode = state.railMode === "files";
   setHTML($("mode"), icon(filesMode ? "file" : "list"));
   const word = $("filter").value.toLowerCase();
@@ -924,6 +975,11 @@ function archiveList() {
 function renderAll() {
   const head = $("head"), cards = $("cards"), paneEl = $("pane"), fab = $("fab");
   drawRuns();
+  if (state.appMode === "sets") {
+    fab.hidden = true;
+    setHTML(head, setsHead()); setHTML(cards, ""); setHTML(paneEl, setsBody());
+    return;
+  }
   if (state.main === "archive" && !state.archived.length) keep("main", "run");
   if (state.main === "archive") {
     fab.hidden = false;
@@ -1194,6 +1250,23 @@ $("main").addEventListener("click", (e) => {
   // a version popup closes when you click anywhere else
   if (state.vpop && !hit(".vpop, [data-vpop], [data-vsave]")) { state.vpop = null; renderAll(); }
   if ((el = hit("[data-theme-toggle]"))) return toggleTheme();
+  if (state.appMode === "sets") {
+    if (state.spop && !hit(".infopop, [data-bgear]")) { state.spop = null; renderAll(); }
+    if ((el = hit("[data-brun]"))) { const set = currentSet(); return startBatch(set.files); }
+    if ((el = hit("[data-frun]"))) return startBatch([el.dataset.frun]);
+    if ((el = hit("[data-bstep]"))) return setBset("repeats", Math.max(1, Math.min(20, state.bset.repeats + Number(el.dataset.bstep))));
+    if ((el = hit("[data-bset]"))) {
+      const k = el.dataset.bset, v = el.dataset.value;
+      return setBset(k, k === "parallel" ? Number(v) : v);
+    }
+    if ((el = hit("[data-bgear]"))) { state.spop = state.spop === "gear" ? null : "gear"; return renderAll(); }
+    if ((el = hit("[data-bview]"))) { keep("setView", state.setView === "compact" ? "detailed" : "compact"); return renderAll(); }
+    if ((el = hit("[data-openrun]"))) {
+      keep("appMode", "work");
+      return chooseRun(el.dataset.openfile, el.dataset.openrun);
+    }
+    return;
+  }
   if ((el = hit("[data-main]"))) { keep("main", el.dataset.main); return renderAll(); }
   if ((el = hit("#fab"))) return emptyArchive();
   if ((el = hit("[data-play]"))) return runFrom(el.dataset.play);
@@ -1416,20 +1489,215 @@ function drawGraph(g) {
   });
 }
 
+/* sets mode: a set of files, run several times, with progress per file */
+
+const currentSet = () => state.sets.find((s) => s.name === state.setName) || null;
+const latestBatch = (file) => state.batches.find((b) => b.files.includes(file));
+const entryFor = (file) => {
+  const b = latestBatch(file);
+  const info = b && state.binfo[b.id];
+  return info ? info.files[file] || null : null;
+};
+
+async function loadSets() {
+  state.sets = await (await fetch("/api/sets")).json();
+  if (!currentSet() && state.sets.length) keep("setName", state.sets[0].name);
+}
+async function loadBatches() {
+  state.batches = await (await fetch("/api/batches")).json();
+  const set = currentSet(), need = new Set();
+  for (const f of set ? set.files : []) { const b = latestBatch(f); if (b) need.add(b.id); }
+  await Promise.all([...need].filter((id) => !state.binfo[id] || state.binfo[id].running).map(async (id) => {
+    state.binfo[id] = await (await fetch("/api/batches/" + encodeURIComponent(id))).json();
+  }));
+}
+async function saveSet(name, files) {
+  const res = await fetch("/api/sets/" + encodeURIComponent(name), { method: "POST",
+    headers: { "Content-Type": "application/json" }, body: JSON.stringify({ files }) });
+  if (!res.ok) { alert((await res.json()).error); return false; }
+  await loadSets();
+  return true;
+}
+function freeName() {
+  let n = 1;
+  while (state.sets.some((s) => s.name === `set ${n}`)) n++;
+  return `set ${n}`;
+}
+async function moveFile(file, into) {
+  let set = currentSet();
+  if (!set) { set = { name: freeName(), files: [] }; keep("setName", set.name); }
+  const files = set.files.filter((f) => f !== file);
+  if (into) files.push(file);
+  state.spop = null;
+  await saveSet(set.name, files);
+  await loadBatches();
+  renderAll();
+}
+async function renameSet(to) {
+  to = to.trim();
+  const set = currentSet();
+  if (!to || (set && to === set.name) || state.sets.some((s) => s.name === to)) return renderAll();
+  if (!(await saveSet(to, set ? set.files : []))) return renderAll();
+  if (set) await fetch("/api/sets/" + encodeURIComponent(set.name), { method: "DELETE" });
+  keep("setName", to);
+  await loadSets(); await loadBatches();
+  $("runs")._html = null;
+  renderAll();
+}
+async function newSet() {
+  const name = freeName();
+  await saveSet(name, []);
+  keep("setName", name); state.spop = null;
+  await loadBatches(); renderAll();
+}
+async function openSet(name) {
+  keep("setName", name); state.spop = null;
+  await loadBatches(); renderAll();
+}
+async function dropSet(name) {
+  await fetch("/api/sets/" + encodeURIComponent(name), { method: "DELETE" });
+  await loadSets();
+  if (state.setName === name) keep("setName", state.sets.length ? state.sets[0].name : "");
+  state.spop = state.sets.length > 1 ? "list" : null;
+  await loadBatches(); renderAll();
+}
+
+function drawSets() {
+  const set = currentSet(), inSet = new Set(set ? set.files : []);
+  const word = $("filter").value.toLowerCase();
+  const files = state.samples.filter((n) => !inSet.has(n) && (!word || n.toLowerCase().includes(word)));
+  const list = state.spop === "list" ? `<div class="vpop">${state.sets.map((s) => `<div class="vrow">
+      <button class="vitem ${s.name === state.setName ? "on" : ""}" data-openset="${esc(s.name)}" style="flex:1">${esc(s.name)}</button>
+      <button class="ibtn" data-dropset="${esc(s.name)}">${icon("x")}</button></div>`).join("")}</div>` : "";
+  setHTML($("runs"), `
+    <div class="scol"><div class="sh"><span class="grow">files</span></div>
+      <div class="slist" data-scroll="sfiles">${files.map((n) => `<button class="scard" data-mv="${esc(n)}">${esc(n)}</button>`).join("")}</div></div>
+    <div class="scol"><div class="sh">
+        <input class="setname" data-setname value="${esc(set ? set.name : "")}" maxlength="40" autocomplete="off" spellcheck="false">
+        <button class="ibtn" data-slist ${state.sets.length > 1 ? "" : "disabled"}>${icon("list")}</button>
+        <button class="ibtn" data-newset>${icon("plus")}</button>${list}</div>
+      <div class="slist" data-scroll="sset">${(set ? set.files : []).map((n) => `<button class="scard" data-unmv="${esc(n)}">${esc(n)}</button>`).join("")}</div></div>`);
+}
+
+$("runs").addEventListener("click", (e) => {
+  if (state.appMode !== "sets") return;
+  const hit = (sel) => e.target.closest(sel);
+  let el;
+  if ((el = hit("[data-mv]"))) return moveFile(el.dataset.mv, true);
+  if ((el = hit("[data-unmv]"))) return moveFile(el.dataset.unmv, false);
+  if ((el = hit("[data-newset]"))) return newSet();
+  if ((el = hit("[data-openset]"))) return openSet(el.dataset.openset);
+  if ((el = hit("[data-dropset]"))) return dropSet(el.dataset.dropset);
+  if ((el = hit("[data-slist]"))) { state.spop = state.spop === "list" ? null : "list"; return renderAll(); }
+  if (state.spop && !hit(".vpop")) { state.spop = null; renderAll(); }
+});
+$("runs").addEventListener("change", (e) => { if (e.target.matches("[data-setname]")) renameSet(e.target.value); });
+$("runs").addEventListener("keydown", (e) => { if (e.target.matches("[data-setname]") && e.key === "Enter") e.target.blur(); });
+$("appmode").onclick = async () => {
+  keep("appMode", state.appMode === "sets" ? "work" : "sets");
+  state.spop = null;
+  if (state.appMode === "sets") { await loadSets(); await loadBatches(); }
+  renderAll();
+};
+
+// progress and numbers for the file rows
+function setStats() {
+  const set = currentSet();
+  let done = 0, planned = 0, running = false;
+  for (const f of set ? set.files : []) {
+    const e = entryFor(f);
+    if (!e) continue;
+    planned += e.planned;
+    done += e.runs.filter((r) => !r.running).length;
+    if (e.runs.some((r) => r.running) || e.runs.length < e.planned) running = true;
+  }
+  return { done, planned, running };
+}
+const tok = (n) => (n >= 1000 ? (n / 1000).toFixed(1).replace(/\.0$/, "") + "k" : String(n));
+const span = (xs) => {
+  if (!xs.length) return "–";
+  const lo = Math.min(...xs), hi = Math.max(...xs);
+  return lo === hi ? String(lo) : `${lo}–${hi}`;
+};
+
+function setsHead() {
+  const set = currentSet(), b = state.bset, stat = setStats();
+  const play = `<button class="ibtn" data-brun ${set && set.files.length && !stat.running ? "" : "disabled"}>${icon(stat.running ? "loader" : "play")}</button>`;
+  const stepper = `<span class="stepper"><button class="ibtn" data-bstep="-1">${icon("minus")}</button><span class="num">${b.repeats}</span><button class="ibtn" data-bstep="1">${icon("plus")}</button></span>`;
+  const chips = `<span class="pills">${LEVELS.map((l) => `<button class="pill ${b.reasoning === l ? "on" : ""}" data-bset="reasoning" data-value="${l}">${l}</button>`).join("")}</span>`;
+  const chip = (key, options) => `<span class="pills">${options.map(([v, label]) => `<button class="pill ${String(b[key]) === String(v) ? "on" : ""}" data-bset="${key}" data-value="${esc(v)}">${esc(label)}</button>`).join("")}</span>`;
+  const pop = state.spop === "gear" ? `<div class="infopop">
+      ${row("model", chip("model", MODELS.map((m) => [m, m])))}
+      ${row("repeat from", chip("from", [["extract", "extract"], ["read", "everything"]]))}
+      ${row("parallel", chip("parallel", [1, 2, 3, 4].map((n) => [n, String(n)])))}</div>` : "";
+  const progress = stat.planned ? `<span class="progress">${stat.done} / ${stat.planned}</span>` : "";
+  return `<header><div class="head"><span class="ctrls">${play}${stepper}${chips}</span>
+    <div class="hbtns">${progress}
+      <button class="ibtn" data-bview>${icon(state.setView === "compact" ? "minimize" : "maximize")}</button>
+      <button class="ibtn ${state.spop === "gear" ? "on" : ""}" data-bgear>${icon("gear")}</button>${themeButton()}</div></div>${pop}</header>`;
+}
+
+function dotFor(r) {
+  return `<span class="rd ${r.running ? "run" : r.error ? "bad" : "ok"}"></span>`;
+}
+function fileRow(file) {
+  const e = entryFor(file), runs = e ? e.runs : [];
+  const queued = e ? Math.max(0, e.planned - runs.length) : 0;
+  const done = runs.filter((r) => !r.running && !r.error && r.nodes != null);
+  const sum = (k) => runs.reduce((a, r) => a + (r[k] || 0), 0);
+  const nums = runs.length ? `nodes ${span(done.map((r) => r.nodes))} · edges ${span(done.map((r) => r.edges))} · ${tok(sum("input_tokens") + sum("output_tokens"))} tok · ${Math.round(sum("seconds"))} s` : "";
+  const dots = runs.map(dotFor).join("") + `<span class="rd q"></span>`.repeat(queued);
+  let html = `<div class="srow"><span class="sname">${esc(file)}</span><span class="dots">${dots}</span>
+    <span class="snum">${nums}</span><button class="ibtn" data-frun="${esc(file)}">${icon("play")}</button></div>`;
+  if (state.setView === "detailed") {
+    html += runs.map((r, i) => `<div class="sline" data-openrun="${esc(r.run)}" data-openfile="${esc(file)}">${dotFor(r)}
+      <span>r${i + 1}</span><span>${esc(r.steps.length ? r.steps[r.steps.length - 1] : "")}</span>
+      <span class="grow">${r.error ? `<span class="err">${esc(r.error.split("\n")[0])}</span>` : ""}</span>
+      <span>${r.nodes != null ? `${r.nodes} nodes · ${r.edges} edges` : ""}</span>
+      <span>${tok(r.input_tokens)} in · ${tok(r.output_tokens)} out</span><span>${Math.round(r.seconds)} s</span></div>`).join("");
+  }
+  return html;
+}
+function setsBody() {
+  const set = currentSet();
+  if (!set || !set.files.length) return `<div class="nothing"></div>`;
+  return `<div class="stbl" data-scroll="stbl">${set.files.map(fileRow).join("")}</div>`;
+}
+
+async function startBatch(files) {
+  const set = currentSet();
+  if (!set) return;
+  const b = state.bset, settings = JSON.parse(JSON.stringify(state.settings));
+  for (const step of ["transcribe", "extract"]) { settings[step].model = b.model; settings[step].reasoning = b.reasoning; }
+  const res = await fetch("/api/batches", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ set: set.name, files, settings, repeats: b.repeats, repeat_from: b.from, concurrency: b.parallel }) });
+  const got = await res.json();
+  if (!res.ok) return alert(got.error);
+  await loadBatches();
+  renderAll();
+}
+function setBset(key, value) {
+  state.bset[key] = value;
+  remember("bset", JSON.stringify(state.bset));
+  renderAll();
+}
+
 /* start, and keep up with runs, archive, samples and keys */
 
 (async () => {
-  await Promise.all([loadStatus(), loadRuns(), loadArchive(), loadPromptTexts()]);
+  await Promise.all([loadStatus(), loadRuns(), loadArchive(), loadPromptTexts(), loadSets()]);
+  await loadBatches();
   await syncMain();
   renderAll();
 })();
 // every 1.5 seconds: follow a run that is going, and pick up new runs and archived ones
 setInterval(async () => {
   await Promise.all([loadRuns(), loadStatus(), loadArchive()]);
+  if (state.appMode === "sets") await loadBatches();
   await syncMain();
   if (state.info && state.info.summary.running) await loadRun(state.run);
   // a prompt being typed in is not redrawn under the cursor
-  const typing = document.activeElement && document.activeElement.closest && document.activeElement.closest("[data-edit], [data-vname]");
+  const typing = document.activeElement && document.activeElement.closest && document.activeElement.closest("[data-edit], [data-vname], [data-setname]");
   if (!typing) renderAll();
 }, 1500);
 </script>
