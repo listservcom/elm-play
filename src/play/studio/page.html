@@ -110,18 +110,21 @@
 
   /* the steps: four cards in one flush row */
   .steps { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid var(--line); }
-  .step { position: relative; padding: 12px 52px 12px var(--in); min-height: 82px; border-right: 1px solid var(--line);
+  .step { position: relative; padding: 10px 14px 10px var(--in); border-right: 1px solid var(--line);
           box-shadow: inset 0 -2px 0 transparent; cursor: pointer; }
   .step:last-child { border-right: 0; }
   .step:hover { background: var(--hover); }
   .step.on { background: var(--accent-soft); box-shadow: inset 0 -2px 0 var(--accent); }
   .step.off { color: var(--soft); opacity: .6; }
   .step.editing { background: var(--hover); }
-  .step .n { color: var(--soft); font-size: 12px; }
   .step .t { font-weight: 600; }
-  .step .t .d { color: var(--soft); font-weight: 400; font-size: 12px; }
-  .step .v { color: var(--soft); font-size: 12px; margin-top: 3px; line-height: 1.35; }
-  .step .dot { position: absolute; left: 10px; top: 14px; }
+  .step .v { color: var(--soft); font-size: 12px; line-height: 1.35; }
+  .srow { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 26px; }
+  .step .t .dot { position: static; margin-right: 6px; vertical-align: 1px; }
+  .step .v { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .step .srow .play, .step .srow .gear { position: static; transform: none; flex: none; }
+  .step .srow .gear { bottom: auto; }
+  .step .srow .gspace { width: 28px; flex: none; }
   .step + .step::before { content: "→"; position: absolute; left: -8px; top: 50%; transform: translateY(-50%);
           background: var(--card); color: var(--soft); font-size: 12px; line-height: 1; padding: 3px 0; z-index: 2; }
   .play, .gear { position: absolute; right: 10px; border: 0; background: none; color: var(--soft);
@@ -369,9 +372,8 @@ function found(s) {
   return f;
 }
 function settingText(step, c) {
-  if (step === "compress") return `${c.longest_side ? c.longest_side + " px" : "original size"} · ${c.compression ?? "?"}% compression`;
-  const addons = (c.addons || []).map((a) => " + " + a).join("");
-  return `${c.model} · ${c.reasoning} · ${c.base}${addons}${step === "extract" && c.send_images ? " · with pages" : ""}`;
+  if (step === "compress") return `${c.longest_side ? c.longest_side + " px" : "original size"} · ${c.compression ?? "?"}%`;
+  return `${c.model} · ${c.reasoning}`;
 }
 function keysMissing(model) { return model.startsWith("claude") ? !state.keys.anthropic : !state.keys.openai; }
 function stepRan(key) { return !!state.info && key in state.info.steps; }
@@ -646,19 +648,25 @@ function card(p, s, failedAt) {
   const ran = stepRan(p.key);
   const applicable = p.key === "read" || ran || s.pages > 0;
   const running = s.running && s.steps.at(-1) === p.key;
+  // the card shows the settings you have now; a step that ran with other settings says so
   let text;
   if (p.key === "read") text = s.pages ? `${s.pages} page${s.pages > 1 ? "s" : ""}` : "text";
   else if (!applicable) text = "only for images";
-  else text = settingText(p.key, ran ? s.settings[p.key] : state.settings[p.key]);
+  else {
+    text = settingText(p.key, state.settings[p.key]);
+    if (ran && settingText(p.key, s.settings[p.key]) !== text) text += ` · ran ${settingText(p.key, s.settings[p.key])}`;
+  }
   const canPlay = !!state.run && !s.running && applicable;
   return `
     <div class="step ${ran ? (state.step === p.key ? "on" : "") : "off"} ${state.editing === p.key ? "editing" : ""}" data-step="${p.key}">
-      <div class="n">step ${p.n}</div>
-      <div class="t">${p.t} <span class="d">(${p.d})</span></div>
-      <div class="v">${esc(text)}</div>
-      ${failedAt === p.key ? `<span class="dot"></span>` : ""}
-      <button class="play ${running ? "running" : ""}" data-play="${p.key}" ${canPlay || running ? "" : "disabled"}>${running ? icon("loader") : icon("play")}</button>
-      ${p.key !== "read" ? `<button class="gear" data-gear="${p.key}">${icon("gear")}</button>` : ""}
+      <div class="srow">
+        <span class="t">${p.t}${failedAt === p.key ? `<span class="dot"></span>` : ""}</span>
+        <button class="play ${running ? "running" : ""}" data-play="${p.key}" ${canPlay || running ? "" : "disabled"}>${running ? icon("loader") : icon("play")}</button>
+      </div>
+      <div class="srow">
+        <span class="v">${esc(text)}</span>
+        ${p.key !== "read" ? `<button class="gear" data-gear="${p.key}">${icon("gear")}</button>` : `<span class="gspace"></span>`}
+      </div>
     </div>`;
 }
 
