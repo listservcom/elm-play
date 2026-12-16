@@ -66,6 +66,7 @@
   .swipe .behind { position: absolute; inset: 0; display: flex; align-items: center; justify-content: flex-end;
                    padding-right: 22px; background: var(--hover); color: var(--soft); }
   .swipe[data-kind="archived"] .behind { background: var(--red-soft); color: var(--red); }
+  .swipe[data-kind="file"] .behind { justify-content: flex-start; padding-left: 22px; padding-right: 0; }
   .swipe .face { position: relative; background: var(--side); transition: transform .18s ease; touch-action: pan-y; }
   .swipe.dragging .face { transition: none; }
   .run { position: relative; padding: 10px 18px; cursor: pointer; border-left: 3px solid transparent; }
@@ -425,7 +426,7 @@ async function chooseRun(file, name) {
 }
 
 async function selectFile(file) {
-  keep("file", file); keep("railMode", "runs"); keep("main", "run");
+  keep("file", file); keep("main", "run");
   await syncMain(); renderAll();
 }
 
@@ -452,9 +453,12 @@ function drawRuns() {
     html = names.length ? names.map((name) => {
       const mine = runsOf(name);
       const last = mine.length ? `last ${when(mine[0])}` : "no runs yet";
-      return `<div class="file ${state.file === name ? "on" : ""}" data-file="${esc(name)}">
-        <div class="name">${esc(name)}</div>
-        <div class="when">${mine.length} run${mine.length === 1 ? "" : "s"} · ${last}</div></div>`;
+      return `<div class="swipe" data-swipe="${esc(name)}" data-kind="file">
+        <div class="behind">${icon("archive")}</div>
+        <div class="face file ${state.file === name ? "on" : ""}" data-file="${esc(name)}">
+          <div class="name">${esc(name)}</div>
+          <div class="when">${mine.length} run${mine.length === 1 ? "" : "s"} · ${last}</div></div>
+      </div>`;
     }).join("") : `<div class="empty">${state.samples.length ? "No files match." : "No files yet. Drop one here, or press +."}</div>`;
   } else if (!state.file) {
     html = `<div class="empty">Pick a file to see its runs.</div>`;
@@ -468,15 +472,28 @@ function drawRuns() {
 }
 
 $("runs").addEventListener("click", async (e) => {
+  if (justSwiped) return;
   const file = e.target.closest("[data-file]");
   if (file) return selectFile(file.dataset.file);
   const arch = e.target.closest("[data-archive]");
   if (arch) { e.stopPropagation(); return archiveRun(arch.dataset.archive); }
-  if (justSwiped) return;
   const row = e.target.closest(".run");
   if (row) chooseRun(state.file, row.dataset.run);
 });
 $("filter").addEventListener("input", drawRuns);
+
+// swipe right on a file: its runs are archived, the file stays in the list
+async function archiveFile(name) {
+  await loadRuns();
+  for (const s of runsOf(name)) {
+    if (s.running) continue;
+    await fetch(`/api/runs/${encodeURIComponent(s.run)}/archive`, { method: "POST" });
+  }
+  delete state.selectedRuns[name]; remember_selected();
+  await Promise.all([loadRuns(), loadArchive()]);
+  await syncMain();
+  renderAll();
+}
 
 async function archiveRun(name) {
   const mine = state.runs.find((s) => s.run === name);
@@ -491,19 +508,20 @@ async function archiveRun(name) {
 
 /* swipe left on a row: a run is archived, an archived run is deleted for good */
 
-let swiping = null, swipeX = 0, swipeDx = 0, swiped = false, justSwiped = false;
+let swiping = null, swipeX = 0, swipeDx = 0, swiped = false, justSwiped = false, swipeRight = false;
 document.addEventListener("pointerdown", (e) => {
   justSwiped = false;
   if (e.target.closest("button")) return;
   const row = e.target.closest("[data-swipe]");
   if (!row || (e.pointerType === "mouse" && e.button !== 0)) return;
-  swiping = row; swipeX = e.clientX; swipeDx = 0; swiped = false;
+  swiping = row; swipeX = e.clientX; swipeDx = 0; swiped = false; swipeRight = row.dataset.kind === "file";
   row.classList.add("dragging");
 });
 document.addEventListener("pointermove", (e) => {
   if (!swiping) return;
-  swipeDx = Math.min(0, e.clientX - swipeX);
-  if (swipeDx < -6) swiped = true;
+  const delta = e.clientX - swipeX;
+  swipeDx = swipeRight ? Math.max(0, delta) : Math.min(0, delta);
+  if (Math.abs(swipeDx) > 6) swiped = true;
   swiping.querySelector(".face").style.transform = `translateX(${swipeDx}px)`;
 });
 async function endSwipe() {
@@ -513,10 +531,12 @@ async function endSwipe() {
   row.classList.remove("dragging");
   const face = row.querySelector(".face");
   if (swiped) justSwiped = true; // the click that follows a swipe does nothing
-  if (swipeDx < -90) {
-    face.style.transform = "translateX(-110%)";
+  const far = swipeRight ? swipeDx > 90 : swipeDx < -90;
+  if (far) {
+    face.style.transform = `translateX(${swipeRight ? "110%" : "-110%"})`;
     await new Promise((r) => setTimeout(r, 160));
     if (row.dataset.kind === "run") await archiveRun(row.dataset.swipe);
+    else if (row.dataset.kind === "file") await archiveFile(row.dataset.swipe);
     else await deleteArchived(row.dataset.swipe);
   } else {
     face.style.transform = "";
