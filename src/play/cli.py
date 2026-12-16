@@ -49,7 +49,9 @@ def describe(s: runs.Summary) -> str:
     st = s.settings.extract
     prompt = st.base + "".join(f" + {a}" for a in st.addons)
     pages = f"{s.pages} page{'s' if s.pages != 1 else ''}, " if s.pages else ""
-    if s.error:
+    if s.running:
+        found = "running"
+    elif s.error:
         found = "ERROR"
     else:
         found = f"{pages}{s.nodes} nodes, {s.edges} edges"

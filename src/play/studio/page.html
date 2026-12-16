@@ -59,6 +59,25 @@
   .run:hover .x { opacity: 1; }
   .run .x:hover { color: var(--red); }
   .empty, .nothing { color: var(--soft); padding: 18px var(--in); }
+  #newrun { margin: 12px 18px 4px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px;
+            background: var(--card); text-align: left; font-weight: 600; }
+  #newrun:hover { background: var(--hover); }
+  aside.collapsed #newrun { display: none; }
+
+  /* a new run: a form with a section per step, then Run */
+  .form { flex: 1; min-height: 0; overflow: auto; padding: 18px var(--in) 40px; display: grid;
+          grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 24px 28px; align-content: start; }
+  .form section { display: flex; flex-direction: column; gap: 10px; }
+  .form h3 { margin: 0 0 2px; font-size: 13px; }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field > span { font-size: 12px; color: var(--soft); }
+  .field input, .field select { padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px;
+                                background: var(--card); color: var(--ink); font: inherit; min-width: 0; }
+  .check { font-size: 13px; display: flex; gap: 8px; align-items: center; }
+  .actions { grid-column: 1 / -1; display: flex; gap: 14px; align-items: center; }
+  #go { padding: 8px 20px; border: 0; border-radius: 8px; background: var(--accent); color: var(--on-ink);
+        font-weight: 600; }
+  #go:hover { filter: brightness(1.08); }
 
   /* the run, on the right: flush areas stacked top to bottom */
   main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
@@ -144,6 +163,7 @@
       <svg class="moon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
     </button>
   </div>
+  <button id="newrun">+ New run</button>
   <input id="filter" placeholder="Filter runs" autocomplete="off">
   <div id="runs"></div>
 </aside>
@@ -154,8 +174,16 @@
 function remembered(key, fallback) { try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; } }
 function remember(key, value) { try { localStorage.setItem(key, value); } catch {} }
 
+const DEFAULT_FORM = {
+  shrink: { longest_side: 1600, quality: 85 },
+  transcribe: { model: "gpt-6-luna", reasoning: "low", base: "plain", addons: [] },
+  extract: { model: "gpt-6-luna", reasoning: "low", base: "graph-this-document", addons: [], send_images: true },
+};
+
 const state = {
   runs: [], run: null, info: null, step: "extract", showError: false,
+  newRun: false, keys: {}, samples: [],
+  form: JSON.parse(remembered("form", "null")) || DEFAULT_FORM,
   tabs: { transcribe: remembered("tab-transcribe", "text"), extract: remembered("tab-extract", "graph") },
   show: remembered("show", "json"),         // the graph as json or drawn
   view: remembered("view", "compact"),      // json keys: compact or full
@@ -208,6 +236,7 @@ function sampleName(s) { return s.sample.split("/").pop(); }
 function when(s) { return s.started.replace("T", " ").slice(0, 16); }
 function how(st) { const x = st.extract; return `${x.model} · ${x.reasoning} · ${x.base}${x.addons.map((a) => " + " + a).join("")}`; }
 function found(s) {
+  if (s.running) return "running…";
   if (s.error) return `<span class="dot"></span>failed in ${esc(s.error.split(":")[0])}`;
   let f = (s.pages ? `${s.pages} page${s.pages > 1 ? "s" : ""} · ` : "") + `${s.nodes} nodes, ${s.edges} edges`;
   if (s.problems.length) f += ` · ${s.problems.length} problem${s.problems.length > 1 ? "s" : ""}`;
@@ -250,6 +279,10 @@ $("runs").addEventListener("click", async (e) => {
   if (row) openRun(row.dataset.run);
 });
 $("filter").addEventListener("input", drawRuns);
+$("newrun").onclick = () => {
+  state.newRun = true; state.info = null; state.run = null; location.hash = "";
+  drawRuns(); loadStatus().then(drawMain);
+};
 
 /* the run, on the right */
 
@@ -260,7 +293,7 @@ const file = (step, name) => `/files/${encodeURIComponent(state.run)}/${FOLDERS[
 async function openRun(name) {
   const res = await fetch(`/api/runs/${encodeURIComponent(name)}`);
   if (!res.ok) { state.run = null; state.info = null; drawMain(); return drawRuns(); }
-  state.run = name; state.info = await res.json(); state.showError = false;
+  state.run = name; state.info = await res.json(); state.showError = false; state.newRun = false;
   if (!stepRan(state.step)) state.step = STEPS.map((p) => p.key).filter(stepRan).pop() || "read";
   location.hash = encodeURIComponent(name);
   drawRuns(); drawMain();
@@ -279,6 +312,7 @@ function settingChips(s) {
 }
 
 function drawMain() {
+  if (state.newRun) return drawNewRun();
   const i = state.info;
   if (!i) { $("main").innerHTML = `<div class="nothing">Pick a run on the left, or make one with <code>play run examples/bike.txt</code>.</div>`; return; }
   const s = i.summary;
@@ -297,7 +331,7 @@ function drawMain() {
     <div class="steps">${STEPS.map((p) => `
       <button class="step ${stepRan(p.key) ? (state.step === p.key ? "on" : "") : "off"}" data-step="${p.key}" ${stepRan(p.key) ? "" : "disabled"}>
         <div class="n">step ${p.n}</div><div class="t">${p.t}</div>
-        <div class="d">${stepRan(p.key) ? p.d : (p.n === 2 || p.n === 3) && !s.pages && !failedAt ? "only for images" : "didn't run"}</div>
+        <div class="d">${stepRan(p.key) ? p.d : (p.n === 2 || p.n === 3) && !s.pages && !failedAt ? "only for images" : s.running && s.steps.at(-1) === p.key ? "running…" : "didn't run"}</div>
         ${failedAt === p.key ? `<span class="dot"></span>` : ""}
       </button>`).join("")}
     </div>
@@ -411,11 +445,112 @@ function drawGraph(g) {
   });
 }
 
+/* a new run: pick a sample and the settings for each step, then run the steps in order */
+
+async function loadStatus() {
+  const s = await (await fetch("/api/status")).json();
+  state.keys = s.keys; state.samples = s.samples;
+}
+
+const LEVELS = ["none", "low", "medium", "high"];
+function keyChip(company) {
+  const name = company === "anthropic" ? "Anthropic" : "OpenAI";
+  return `<span class="chip">${name} key <b>${state.keys[company] ? "set" : "not set"}</b></span>`;
+}
+function field(label, input) { return `<label class="field"><span>${label}</span>${input}</label>`; }
+function text(id, value) { return `<input id="${id}" value="${esc(value)}" autocomplete="off">`; }
+function choose(id, options, value) {
+  return `<select id="${id}">${options.map((o) => `<option ${o === value ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>`;
+}
+
+function drawNewRun() {
+  const f = state.form;
+  const samples = state.samples.length
+    ? choose("f-sample", state.samples, f.sample || state.samples[0])
+    : `<span class="what">No samples yet. Upload one below.</span>`;
+  $("main").innerHTML = `
+    <header>
+      <h2>New run</h2>
+      <div class="when">Runs the steps in order and saves each one. Keys are read where the studio runs, not sent from this page.</div>
+      <div class="chips">${keyChip("anthropic")}${keyChip("openai")}</div>
+    </header>
+    <div class="form">
+      <section>
+        <h3>Sample</h3>
+        ${field("file", samples)}
+        ${field("or upload one", `<input type="file" id="f-upload" accept=".txt,.md,.jpg,.jpeg,.png,.webp,.pdf">`)}
+      </section>
+      <section>
+        <h3>Shrink</h3>
+        ${field("longest side, px", text("f-longest", f.shrink.longest_side))}
+        ${field("JPEG quality, 1 to 100", text("f-quality", f.shrink.quality))}
+      </section>
+      <section>
+        <h3>Transcribe</h3>
+        ${field("model", text("f-tm", f.transcribe.model))}
+        ${field("reasoning", choose("f-tr", LEVELS, f.transcribe.reasoning))}
+        ${field("base prompt", text("f-tb", f.transcribe.base))}
+        ${field("add-ons, comma separated", text("f-ta", f.transcribe.addons.join(", ")))}
+      </section>
+      <section>
+        <h3>Extract</h3>
+        ${field("model", text("f-em", f.extract.model))}
+        ${field("reasoning", choose("f-er", LEVELS, f.extract.reasoning))}
+        ${field("base prompt", text("f-eb", f.extract.base))}
+        ${field("add-ons, comma separated", text("f-ea", f.extract.addons.join(", ")))}
+        <label class="check"><input type="checkbox" id="f-pages" ${f.extract.send_images ? "checked" : ""}> send the pages along with the text</label>
+      </section>
+      <div class="actions"><button id="go">Run</button><span id="why" class="what"></span></div>
+    </div>`;
+  $("go").onclick = startRun;
+}
+
+function readForm() {
+  const v = (id) => $(id).value.trim();
+  const list = (id) => v(id).split(",").map((s) => s.trim()).filter(Boolean);
+  const form = {
+    sample: $("f-sample") ? v("f-sample") : "",
+    shrink: { longest_side: Number(v("f-longest")), quality: Number(v("f-quality")) },
+    transcribe: { model: v("f-tm"), reasoning: v("f-tr"), base: v("f-tb"), addons: list("f-ta") },
+    extract: { model: v("f-em"), reasoning: v("f-er"), base: v("f-eb"), addons: list("f-ea"),
+               send_images: $("f-pages").checked },
+  };
+  state.form = form; remember("form", JSON.stringify(form));
+  return form;
+}
+
+async function startRun() {
+  const why = (message) => { $("why").textContent = message; };
+  const { sample, ...settings } = readForm();
+  let chosen = sample;
+  const file = $("f-upload").files[0];
+  if (file) {
+    const up = await fetch("/api/samples", { method: "POST", headers: { "X-Filename": encodeURIComponent(file.name) }, body: file });
+    const got = await up.json();
+    if (!up.ok) return why(got.error);
+    chosen = got.sample;
+  }
+  if (!chosen) return why("Pick or upload a sample first.");
+  why("Starting…");
+  const res = await fetch("/api/runs", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ sample: chosen, settings }) });
+  const got = await res.json();
+  if (!res.ok) return why(got.error);
+  state.newRun = false;
+  await Promise.all([loadRuns(), loadStatus()]);
+  openRun(got.run);
+}
+
 /* start, and check for new runs every few seconds */
 
 drawMain();
+loadStatus();
 loadRuns().then(() => { if (location.hash) openRun(decodeURIComponent(location.hash.slice(1))); });
-setInterval(loadRuns, 4000);
+// every 1.5 seconds: follow a run that is going, and pick up new runs and samples
+setInterval(() => {
+  loadRuns(); loadStatus();
+  if (state.info && state.info.summary.running) openRun(state.run);
+}, 1500);
 </script>
 </body>
 </html>

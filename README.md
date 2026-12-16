@@ -33,6 +33,18 @@ uv run play prompt --addon only-these-keys        # see what would be sent
 uv run play prompt --addon only-these-keys --save-as-base strict   # keep it as a new base
 ```
 
+## Keys
+
+The studio's **+ New run** calls the models with the keys in the environment it was started in.
+Copy `.env.example` to `.env`, fill in the keys, then start the studio with them:
+
+```bash
+set -a; source .env; set +a
+uv run play studio
+```
+
+The page only shows whether each key is set. `.env` is ignored by git.
+
 ## Where things are
 
 ```

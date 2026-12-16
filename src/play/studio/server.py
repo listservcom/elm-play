@@ -1,20 +1,33 @@
-"""The studio: a page in your browser for looking at runs.
+"""The studio: a page in your browser for looking at runs, and for starting new ones.
 
     play studio        then open http://127.0.0.1:8765
 
-The page asks this small server for runs as JSON. The server only reads and deletes run
-folders in work/runs/; it knows nothing the command line doesn't.
+The page asks this small server for runs as JSON. The server reads and deletes run folders in
+work/runs/, lists samples, saves uploads in work/samples/, and runs the steps in the background.
+Keys are read from the environment the studio was started in. The page only learns whether each
+key is set, never its value.
 """
 
 import json
 import mimetypes
+import os
+import re
+import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote
 
 from play import runs
+from play.ask import ask
+from play.settings import Settings
+from play.steps.read import IMAGE_FILES, TEXT_FILES
 
 PAGE = Path(__file__).with_name("page.html")
+SAMPLES = Path("work/samples")
+EXAMPLES = Path("examples")
+SAMPLE_SUFFIXES = TEXT_FILES | set(IMAGE_FILES) | {".pdf"}
+UPLOAD_LIMIT = 30 * 1024 * 1024
+ASK = ask  # tests replace this, so they never call a model
 
 
 def text_of(path: Path) -> str | None:
@@ -71,6 +84,77 @@ def run_info(folder: Path) -> dict:
     return info
 
 
+def keys_status() -> dict:
+    """Whether each key is set where the studio runs. Never the key itself."""
+    return {
+        "anthropic": bool(os.environ.get("ANTHROPIC_API_KEY")),
+        "openai": bool(os.environ.get("OPENAI_API_KEY")),
+    }
+
+
+def sample_names() -> list[str]:
+    found: set[str] = set()
+    for folder in (EXAMPLES, SAMPLES):
+        if folder.is_dir():
+            found |= {
+                p.name
+                for p in folder.iterdir()
+                if p.is_file() and p.suffix.lower() in SAMPLE_SUFFIXES
+            }
+    return sorted(found)
+
+
+def find_sample(name: str) -> Path:
+    base = Path(name).name  # a sample is named, never reached through folders
+    for folder in (SAMPLES, EXAMPLES):
+        if base and (folder / base).is_file():
+            return folder / base
+    raise ValueError(f"no sample called {name!r}")
+
+
+def save_upload(filename: str, data: bytes) -> str:
+    """Keep an uploaded sample in work/samples/ under a clean name. Returns that name."""
+    base = Path(filename).name
+    suffix = Path(base).suffix.lower()
+    if suffix not in SAMPLE_SUFFIXES:
+        raise ValueError(f"{base}: can't read {suffix or 'files with no extension'}")
+    clean = re.sub(r"[^A-Za-z0-9._-]+", "-", Path(base).stem).strip("-") or "sample"
+    SAMPLES.mkdir(parents=True, exist_ok=True)
+    name, n = f"{clean}{suffix}", 1
+    while (SAMPLES / name).exists():
+        n += 1
+        name = f"{clean}-{n}{suffix}"
+    (SAMPLES / name).write_bytes(data)
+    return name
+
+
+def start_run(body: dict) -> str:
+    """Start the steps on a sample in the background. Returns the run's folder name as soon as
+    the folder exists. The run keeps going, and its summary says when it is done."""
+    sample = find_sample(str(body.get("sample", "")))
+    settings = Settings.model_validate(body.get("settings") or {})
+    started = threading.Event()
+    result: dict = {}
+
+    def on_folder(folder: Path) -> None:
+        result["run"] = folder.name
+        started.set()
+
+    def work() -> None:
+        try:
+            runs.run_sample(sample, settings, ask=ASK, on_folder=on_folder)
+        except Exception as e:  # shown to the page, not lost in a thread
+            result["error"] = f"{type(e).__name__}: {e}"
+        finally:
+            started.set()
+
+    threading.Thread(target=work, daemon=True).start()
+    started.wait(30)
+    if "run" not in result:
+        raise ValueError(result.get("error", "the run did not start"))
+    return result["run"]
+
+
 class Handler(BaseHTTPRequestHandler):
     def send(self, status: int, body: bytes, kind: str = "application/json") -> None:
         self.send_response(status)
@@ -98,6 +182,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if self.path == "/":
                 self.send(200, PAGE.read_bytes(), "text/html; charset=utf-8")
+            elif self.path == "/api/status":
+                self.send_json({"keys": keys_status(), "samples": sample_names()})
             elif self.path == "/api/runs":
                 self.send_json([s.model_dump(mode="json") for s in runs.all_runs()])
             elif self.path.startswith("/files/"):
@@ -108,6 +194,25 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json({"error": "not found"}, 404)
         except (FileNotFoundError, ValueError) as e:
             self.send_json({"error": str(e)}, 404)
+
+    def do_POST(self) -> None:
+        try:
+            length = int(self.headers.get("Content-Length", 0))
+            if length > UPLOAD_LIMIT:
+                raise ValueError("that file is too big (over 30 MB)")
+            data = self.rfile.read(length)
+            if self.path == "/api/runs":
+                self.send_json({"run": start_run(json.loads(data or b"{}"))})
+            elif self.path == "/api/samples":
+                name = save_upload(unquote(self.headers.get("X-Filename", "")), data)
+                self.send_json({"sample": name})
+            else:
+                self.send_json({"error": "not found"}, 404)
+        except (
+            ValueError,
+            json.JSONDecodeError,
+        ) as e:  # a pydantic ValidationError is a ValueError
+            self.send_json({"error": str(e)}, 400)
 
     def do_DELETE(self) -> None:
         try:

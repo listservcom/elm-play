@@ -26,6 +26,7 @@ Deleting a run is deleting its folder. Deleting work/runs/ starts fresh.
 import json
 import re
 import shutil
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 
@@ -68,6 +69,8 @@ class Summary(BaseModel):
     input_tokens: int = 0
     output_tokens: int = 0
     error: str = ""
+    running: bool = False
+    """True while the steps are still going."""
 
     def add(self, call: Call) -> None:
         self.seconds = round(self.seconds + call.seconds, 2)
@@ -76,13 +79,17 @@ class Summary(BaseModel):
 
 
 def save(path: Path, data: object) -> None:
+    """Write a file whole: it is written beside the target and then renamed, so a reader (the
+    studio, while a run is going) never sees half of it."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    if isinstance(data, bytes):
-        path.write_bytes(data)
-        return
     if isinstance(data, BaseModel):
         data = data.model_dump(mode="json")
-    path.write_text(data if isinstance(data, str) else json.dumps(data, indent=2) + "\n")
+    tmp = path.with_name(path.name + ".tmp")
+    if isinstance(data, bytes):
+        tmp.write_bytes(data)
+    else:
+        tmp.write_text(data if isinstance(data, str) else json.dumps(data, indent=2) + "\n")
+    tmp.replace(path)
 
 
 def save_pages(folder: Path, pages: list[Page]) -> None:
@@ -102,20 +109,35 @@ def new_folder(sample: Path, root: Path = RUNS) -> Path:
     return folder
 
 
-def run_sample(sample: Path, settings: Settings, root: Path = RUNS, ask=ask) -> Path:
-    """Run the steps on one sample and save everything. Returns the run's folder."""
-    folder = new_folder(sample, root)
+def run_sample(
+    sample: Path,
+    settings: Settings,
+    root: Path | None = None,
+    ask=ask,
+    on_folder: Callable[[Path], None] | None = None,
+) -> Path:
+    """Run the steps on one sample and save everything. Returns the run's folder.
+
+    on_folder is called as soon as the folder exists, so a caller can point at the run while it
+    goes. The summary is saved after each step, with running set until the end.
+    """
+    folder = new_folder(sample, RUNS if root is None else root)
     summary = Summary(
         run=folder.name,
         sample=str(sample),
         started=datetime.now().isoformat(timespec="seconds"),
         settings=settings,
+        running=True,
     )
     save(folder / "settings.json", settings)
+    save(folder / "summary.json", summary)
+    if on_folder:
+        on_folder(folder)
     try:
         go(sample, settings, folder, summary, ask)
     except Exception as e:  # anything unexpected still ends up in the run, not a crash
         summary.error = summary.error or f"{type(e).__name__}: {e}"
+    summary.running = False
     save(folder / "summary.json", summary)
     if summary.error:
         save(folder / "error.txt", summary.error + "\n")
@@ -125,11 +147,15 @@ def run_sample(sample: Path, settings: Settings, root: Path = RUNS, ask=ask) -> 
 def go(sample: Path, settings: Settings, folder: Path, summary: Summary, ask) -> None:
     """The steps in order. Each saves what it made; a failure stops the run there."""
 
+    def begin(step: str) -> None:
+        summary.steps.append(step)
+        save(folder / "summary.json", summary)  # so the studio can show progress
+
     def failed(step: str, message: str) -> None:
         summary.error = f"{step}: {message}"
 
     # 1 read
-    summary.steps.append("read")
+    begin("read")
     here = folder / FOLDERS["read"]
     try:
         got = read(sample)
@@ -144,7 +170,7 @@ def go(sample: Path, settings: Settings, folder: Path, summary: Summary, ask) ->
 
     if got.pages:
         # 2 shrink
-        summary.steps.append("shrink")
+        begin("shrink")
         here = folder / FOLDERS["shrink"]
         pages = shrink(got.pages, settings.shrink)
         save_pages(here, pages)
@@ -155,7 +181,7 @@ def go(sample: Path, settings: Settings, folder: Path, summary: Summary, ask) ->
         save(here / "sizes.json", sizes)
 
         # 3 transcribe
-        summary.steps.append("transcribe")
+        begin("transcribe")
         here = folder / FOLDERS["transcribe"]
         done = transcribe(pages, settings.transcribe, ask)
         save(here / "prompt.md", done.call.instructions)
@@ -167,7 +193,7 @@ def go(sample: Path, settings: Settings, folder: Path, summary: Summary, ask) ->
         text = done.text
 
     # 4 extract
-    summary.steps.append("extract")
+    begin("extract")
     here = folder / FOLDERS["extract"]
     done = extract(text or "", settings.extract, pages, ask)
     save(here / "prompt.md", done.call.instructions)
