@@ -209,6 +209,8 @@ class Handler(BaseHTTPRequestHandler):
                 )
             elif self.path == "/api/runs":
                 self.send_json([s.model_dump(mode="json") for s in runs.all_runs()])
+            elif self.path == "/api/archive":
+                self.send_json([s.model_dump(mode="json") for s in runs.archived_runs()])
             elif self.path.startswith("/files/"):
                 self.send_file()
             elif self.path.startswith("/api/runs/"):
@@ -226,6 +228,10 @@ class Handler(BaseHTTPRequestHandler):
             data = self.rfile.read(length)
             if self.path == "/api/runs":
                 self.send_json({"run": start_run(json.loads(data or b"{}"))})
+            elif self.path.startswith("/api/runs/") and self.path.endswith("/archive"):
+                name = unquote(self.path.removeprefix("/api/runs/").removesuffix("/archive"))
+                runs.archive(runs.find(name))
+                self.send_json({"archived": name})
             elif self.path == "/api/samples":
                 name = save_upload(unquote(self.headers.get("X-Filename", "")), data)
                 self.send_json({"sample": name})
@@ -239,8 +245,17 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_DELETE(self) -> None:
         try:
-            runs.delete(runs.find(self.run_name()))
-            self.send_json({"deleted": self.run_name()})
+            if self.path == "/api/archive":  # delete every archived run for good
+                for s in runs.archived_runs():
+                    runs.delete(runs.find(s.run, runs.ARCHIVE))
+                self.send_json({"deleted": "all archived"})
+            elif self.path.startswith("/api/archive/"):
+                name = unquote(self.path.removeprefix("/api/archive/"))
+                runs.delete(runs.find(name, runs.ARCHIVE))
+                self.send_json({"deleted": name})
+            else:
+                runs.delete(runs.find(self.run_name()))
+                self.send_json({"deleted": self.run_name()})
         except FileNotFoundError as e:
             self.send_json({"error": str(e)}, 404)
 

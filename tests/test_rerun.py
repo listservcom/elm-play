@@ -38,12 +38,12 @@ def test_compress_again_reuses_only_the_read_step(tmp_path):
     picture = photo(tmp_path / "receipt.png")
     first = runs.run_sample(picture, Settings(), root, ask=fake())
     settings = Settings()
-    settings.compress.quality = 40
+    settings.compress.compression = 60
     again = runs.run_sample(picture, settings, root, ask=fake(), origin=first, start="compress")
     s = summary_of(again)
     assert s["reused"] == ["read"]
     assert s["input_tokens"] == 20  # transcribe and extract asked
-    assert s["settings"]["compress"]["quality"] == 40
+    assert s["settings"]["compress"]["compression"] == 60
 
 
 def test_a_text_run_has_no_pages_to_transcribe(tmp_path):

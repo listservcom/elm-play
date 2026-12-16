@@ -11,7 +11,7 @@
 
 Settings for extract (run and prompt): --model, --reasoning, --base, --addon (repeat for several),
     --no-images (don't send pages along with the text).
-Settings for the other steps: --longest-side, --quality (compress); --transcribe-model,
+Settings for the other steps: --longest-side, --compression (compress); --transcribe-model,
     --transcribe-reasoning, --transcribe-base, --transcribe-addon (transcribe).
     play prompt --step transcribe shows or saves the transcribe prompt.
 Views (for run and show): --view compact (short keys, the default) or --view full.
@@ -31,8 +31,8 @@ def settings_from(args: argparse.Namespace) -> Settings:
     s = Settings()
     if args.longest_side is not None:
         s.compress.longest_side = args.longest_side
-    if args.quality:
-        s.compress.quality = args.quality
+    if args.compression is not None:
+        s.compress.compression = args.compression
     for step, prefix in ((s.transcribe, "transcribe_"), (s.extract, "")):
         for name in ("model", "reasoning", "base"):
             if value := getattr(args, prefix + name):
@@ -157,7 +157,9 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument(
             "--longest-side", type=int, help="compress pages to this many pixels (0: original)"
         )
-        p.add_argument("--quality", type=int, help="JPEG quality for compressed pages, 1-100")
+        p.add_argument(
+            "--compression", type=int, help="compress pages by this percent, 0-90 in steps of 5"
+        )
         p.add_argument("--transcribe-model")
         p.add_argument("--transcribe-reasoning", choices=levels)
         p.add_argument("--transcribe-base", help="a name in prompts/transcribe/base/")

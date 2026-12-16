@@ -38,15 +38,22 @@
   .bar h1 span { color: var(--soft); font-weight: 400; }
   .ibtn { border: 0; background: none; color: var(--soft); padding: 6px; border-radius: 8px; display: flex; }
   .ibtn:hover { background: var(--hover); color: var(--ink); }
+  .ibtn.on { background: var(--hover); color: var(--ink); }
   .bar .ends { display: flex; gap: 2px; }
   #filter { border: 0; border-bottom: 1px solid var(--line); padding: 11px 18px; background: transparent;
             font: inherit; color: var(--ink); outline: none; }
   #filter:focus { background: var(--card); }
   #runs { overflow-y: auto; flex: 1; }
-  .run { position: relative; padding: 10px 18px; border-bottom: 1px solid var(--line); cursor: pointer;
-         border-left: 3px solid transparent; }
+  .swipe { position: relative; overflow: hidden; border-bottom: 1px solid var(--line); }
+  .swipe .behind { position: absolute; inset: 0; display: flex; align-items: center; justify-content: flex-end;
+                   padding-right: 22px; background: var(--hover); color: var(--soft); }
+  .swipe[data-kind="archived"] .behind { background: var(--red-soft); color: var(--red); }
+  .swipe .face { position: relative; background: var(--side); transition: transform .18s ease; touch-action: pan-y; }
+  .swipe.dragging .face { transition: none; }
+  .run { position: relative; padding: 10px 18px; cursor: pointer; border-left: 3px solid transparent; }
   .run:hover { background: var(--hover); }
   .run.on { background: var(--accent-soft); border-left-color: var(--accent); }
+  .run.static, .run.static:hover { cursor: default; background: var(--side); }
   .run .name { font-weight: 600; }
   .run .when { color: var(--soft); font-weight: 400; margin-left: 6px; font-size: 12px; }
   .run .how { color: var(--soft); font-size: 12px; white-space: nowrap; overflow: hidden;
@@ -54,20 +61,24 @@
   .run .found { font-size: 12px; }
   .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%;
          background: var(--red); margin-right: 6px; vertical-align: 1px; }
-  .run .x { position: absolute; right: 10px; top: 9px; border: 0; background: none;
-            color: var(--soft); font-size: 16px; line-height: 1; opacity: 0; }
+  .run .x { position: absolute; right: 10px; top: 9px; border: 0; background: none; color: var(--soft);
+            padding: 3px; border-radius: 6px; display: flex; opacity: 0; }
   .run:hover .x { opacity: 1; }
-  .run .x:hover { color: var(--red); }
+  .run .x:hover { color: var(--ink); background: var(--card); }
+  .run .x:disabled { opacity: 0; }
   .empty, .nothing { color: var(--soft); padding: 18px var(--in); }
   aside.collapsed { width: 64px; }
   aside.collapsed .bar { flex-direction: column; justify-content: center; gap: 12px; padding: 12px 0; }
   aside.collapsed .bar h1, aside.collapsed #filter, aside.collapsed #runs { display: none; }
 
   /* the run, on the right */
-  main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-  header { padding: 16px var(--in) 14px; border-bottom: 1px solid var(--line); }
-  header h2 { margin: 0; font-size: 19px; }
-  header .when { color: var(--soft); font-size: 12px; }
+  main { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; }
+  #head header { padding: 16px var(--in) 14px; border-bottom: 1px solid var(--line); }
+  #head header:empty { display: none; }
+  .head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 30px; }
+  .head h2 { margin: 0; font-size: 19px; }
+  .head .ibtn { margin-right: -6px; }
+  #head header .when { color: var(--soft); font-size: 12px; }
   .error { margin-top: 10px; color: var(--red); font-size: 13px; cursor: pointer; }
   .error pre { margin: 6px 0 0; padding: 8px 12px; background: var(--red-soft); border-radius: 6px;
                white-space: pre-wrap; color: var(--ink); font: 12px var(--mono); }
@@ -100,21 +111,18 @@
   .play.running .ic { animation: spin 1s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
 
-  /* the bar above what a step shows: text tabs on the left, icon toggles on the right */
+  /* the bar above what a step shows: text tabs on the left, icon slots on the right */
   .tabbar { display: flex; align-items: stretch; justify-content: space-between;
-            border-bottom: 1px solid var(--line); padding: 0 var(--in); min-height: 40px; }
-  .tabs { display: flex; gap: 22px; }
+            border-bottom: 1px solid var(--line); padding: 0 var(--in); min-height: 42px; }
+  .tabs { display: flex; gap: 22px; align-items: center; }
   .tab { border: 0; background: none; padding: 0; color: var(--soft); box-shadow: inset 0 -2px 0 transparent; }
   .tab:hover { color: var(--ink); }
   .tab.on { color: var(--ink); font-weight: 600; box-shadow: inset 0 -2px 0 var(--ink); }
-  .controls { display: flex; gap: 10px; align-items: center; }
-  .pick { display: inline-flex; border: 1px solid var(--line); border-radius: 99px; overflow: hidden; }
-  .pick button { border: 0; background: none; padding: 3px 11px; font-size: 12px; color: var(--soft);
-                 display: flex; align-items: center; }
-  .pick button + button { border-left: 1px solid var(--line); }
-  .pick button.on { background: var(--ink); color: var(--on-ink); }
-  .pick.icons button { padding: 4px 9px; }
-  .pick.icons .ic { width: 16px; height: 16px; }
+  .controls { display: flex; gap: 4px; align-items: center; }
+  .slot { width: 34px; height: 34px; display: flex; align-items: center; justify-content: center;
+          border: 0; border-radius: 8px; background: var(--hover); color: var(--soft); padding: 0; }
+  button.slot:hover { color: var(--ink); }
+  .slot.ghost { visibility: hidden; }
 
   .notes { padding: 8px var(--in); border-bottom: 1px solid var(--line); font-size: 12.5px; }
   .notes div + div { margin-top: 2px; }
@@ -133,12 +141,16 @@
   figure { margin: 0; }
   figure img { display: block; max-width: 100%; max-height: 70vh; border: 1px solid var(--line); background: var(--side); }
   figcaption { margin-top: 5px; font-size: 12px; color: var(--soft); }
-  iframe.pdf { flex: 1; border: 0; width: 100%; }
+
+  /* the original PDF: a plain sheet, no viewer controls, no scroll bar */
+  .paper { flex: 1; min-width: 0; min-height: 0; position: relative; overflow: hidden; background: var(--card); }
+  .paper iframe { position: absolute; top: 0; left: 0; width: calc(100% + 24px); height: 100%; border: 0; }
 
   /* the settings view for a step */
   .editor { flex: 1; overflow: auto; padding: 18px var(--in) 40px; display: flex; flex-direction: column; gap: 16px; }
-  .editor .etitle { font-weight: 600; }
-  .editor .hint { color: var(--soft); font-size: 12.5px; }
+  .etitle { display: flex; align-items: center; gap: 22px; font-weight: 600; }
+  .etitle .tab { font-weight: 400; }
+  .etitle .tab.on { font-weight: 600; }
   .row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
   .lbl { width: 112px; color: var(--soft); font-size: 12.5px; }
   .pills { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -146,13 +158,21 @@
           font-size: 12.5px; color: var(--ink); }
   .pill:hover { background: var(--hover); }
   .pill.on { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
-  .model { padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card);
-           color: var(--ink); font: inherit; width: 260px; }
+  .warn { color: var(--warn); font-size: 12.5px; }
+  .slider { display: flex; align-items: center; gap: 12px; }
+  .range { accent-color: var(--accent); width: 280px; margin: 0; }
+  .pct { font-variant-numeric: tabular-nums; min-width: 40px; color: var(--ink); }
   .go { display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border: 0; border-radius: 8px;
         background: var(--accent); color: var(--on-ink); font-weight: 600; }
   .go .ic { width: 16px; height: 16px; }
 
-  /* the chips in the header of a run */
+  /* the archived runs */
+  .archlist { overflow-y: auto; flex: 1; padding-bottom: 80px; }
+  .fab { position: absolute; right: 22px; bottom: 22px; width: 52px; height: 52px; border-radius: 50%;
+         border: 0; background: var(--ink); color: var(--on-ink); display: flex; align-items: center;
+         justify-content: center; box-shadow: 0 4px 14px rgba(0, 0, 0, .18); }
+  .fab[hidden] { display: none; }
+  .fab .ic { width: 22px; height: 22px; }
   .plain { padding: 0 var(--in); }
 </style>
 </head>
@@ -161,16 +181,21 @@
   <div class="bar">
     <h1>play <span>studio</span></h1>
     <span class="ends">
-      <button class="ibtn" id="add" title="Add a sample: pick files, or drop them on this list" data-icon="plus"></button>
-      <button class="ibtn" id="panel" title="Show or hide the runs list" data-icon="panel"></button>
-      <button class="ibtn" id="theme" title="Switch light and dark"><span data-icon="sun"></span><span data-icon="moon"></span></button>
+      <button class="ibtn" id="add" data-icon="plus"></button>
+      <button class="ibtn" id="panel" data-icon="panel"></button>
+      <button class="ibtn" id="theme"><span data-icon="sun"></span><span data-icon="moon"></span></button>
     </span>
   </div>
   <input id="filter" placeholder="Filter runs" autocomplete="off">
   <div id="runs"></div>
   <input type="file" id="picker" multiple hidden accept=".txt,.md,.jpg,.jpeg,.png,.webp,.pdf">
 </aside>
-<main id="main"></main>
+<main id="main">
+  <div id="head"></div>
+  <div id="cards"></div>
+  <div id="pane" style="flex:1;min-height:0;display:flex;flex-direction:column"></div>
+  <button class="fab" id="fab" hidden title="" data-empty-archive></button>
+</main>
 
 <script>
 const ICONS = {
@@ -182,6 +207,11 @@ const ICONS = {
   network: '<rect x="16" y="16" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="9" y="2" width="6" height="6" rx="1"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"/><path d="M12 12V8"/>',
   minimize: '<path d="M4 14h6v6"/><path d="M20 10h-6V4"/><path d="m14 10 7-7"/><path d="m3 21 7-7"/>',
   maximize: '<path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/>',
+  columns2: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M12 3v18"/>',
+  fileCode: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="m10 13-2 2 2 2"/><path d="m14 17 2-2-2-2"/>',
+  archive: '<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>',
+  trash2: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/>',
+  x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
   panel: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
   moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
@@ -191,9 +221,13 @@ document.querySelectorAll("[data-icon]").forEach((el) => { el.innerHTML = icon(e
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-const json = (v) => JSON.stringify(v, null, 2);
 function remembered(key, fallback) { try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; } }
 function remember(key, value) { try { localStorage.setItem(key, value); } catch {} }
+// replace an element's content only when its html changed, so nothing reloads on every poll
+function setHTML(el, html) {
+  if (el._html === html) return false;
+  el._html = html; el.innerHTML = html; return true;
+}
 // a graph as JSON with one node or edge per line, like `play show`
 function rows(g) {
   const keys = Object.keys(g);
@@ -210,22 +244,33 @@ const STEPS = [
   { key: "transcribe", n: 3, t: "transcribe", d: "pages → text" },
   { key: "extract", n: 4, t: "extract", d: "text → graph" },
 ];
+const TABS = { transcribe: ["text", "prompt", "call"], extract: ["graph", "prompt", "call"] };
+const FOLDERS = { read: "1-read", compress: "2-compress", transcribe: "3-transcribe", extract: "4-extract" };
 const LEVELS = ["none", "low", "medium", "high"];
+const MODELS = ["gpt-6-luna", "claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"];
 const DEFAULT_SETTINGS = {
-  compress: { longest_side: 1600, quality: 85 },
+  compress: { longest_side: 1600, compression: 15 },
   transcribe: { model: "gpt-6-luna", reasoning: "low", base: "plain", addons: [] },
   extract: { model: "gpt-6-luna", reasoning: "low", base: "graph-this-document", addons: [], send_images: true },
 };
 function loadSettings() {
+  const fresh = structuredClone(DEFAULT_SETTINGS);
   try {
-    const saved = JSON.parse(remembered("settings", "null"));
-    if (saved && saved.compress && saved.transcribe && saved.extract) return saved;
+    const saved = JSON.parse(remembered("settings", "null")) || {};
+    for (const step of Object.keys(fresh)) Object.assign(fresh[step], saved[step] || {});
   } catch {}
-  return structuredClone(DEFAULT_SETTINGS);
+  delete fresh.compress.quality; // a setting from before compression
+  return fresh;
 }
 
+// everything the page shows is remembered, so a reload comes back to the same place
 const state = {
-  runs: [], run: null, info: null, step: "extract", showError: false, editing: null,
+  runs: [], archived: [], run: null, info: null,
+  main: remembered("main", "run"),
+  step: remembered("step", "extract"),
+  editing: remembered("editing", "") || null,
+  settingsTab: remembered("settingsTab", "config"),
+  showError: false,
   keys: {}, samples: [], prompts: { transcribe: { base: [], addons: [] }, extract: { base: [], addons: [] } },
   settings: loadSettings(),
   tabs: { transcribe: remembered("tab-transcribe", "text"), extract: remembered("tab-extract", "graph") },
@@ -233,6 +278,7 @@ const state = {
   view: remembered("view", "compact"),      // json keys: compact or full
   callShow: remembered("callShow", "both"), // the call: sent and answer, or whole
 };
+function keep(key, value) { state[key] = value; remember(key, value ?? ""); }
 
 /* light and dark: follows your system until you click the toggle */
 function setTheme(theme) {
@@ -244,7 +290,8 @@ setTheme(remembered("theme", matchMedia("(prefers-color-scheme: dark)").matches 
 $("theme").onclick = () => {
   const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
   remember("theme", next); setTheme(next);
-  if (state.info) drawStep();
+  $("pane")._html = null; // the drawing takes the new colors
+  renderAll();
 };
 
 /* the runs list can be hidden to give the run more room */
@@ -267,56 +314,129 @@ function found(s) {
   return f;
 }
 function settingText(step, c) {
-  if (step === "compress") return `${c.longest_side ? c.longest_side + " px" : "original size"} · quality ${c.quality}`;
+  if (step === "compress") return `${c.longest_side ? c.longest_side + " px" : "original size"} · ${c.compression ?? "?"}% compression`;
   const addons = (c.addons || []).map((a) => " + " + a).join("");
   return `${c.model} · ${c.reasoning} · ${c.base}${addons}${step === "extract" && c.send_images ? " · with pages" : ""}`;
 }
 function keysMissing(model) { return model.startsWith("claude") ? !state.keys.anthropic : !state.keys.openai; }
+function stepRan(key) { return !!state.info && key in state.info.steps; }
 
-/* runs, on the left */
+/* loading */
 
 async function loadRuns() {
   state.runs = await (await fetch("/api/runs")).json();
   drawRuns();
 }
+async function loadArchive() {
+  state.archived = await (await fetch("/api/archive")).json();
+}
+async function loadStatus() {
+  const s = await (await fetch("/api/status")).json();
+  state.keys = s.keys; state.samples = s.samples; state.prompts = s.prompts;
+}
+async function loadRun(name) {
+  const res = await fetch(`/api/runs/${encodeURIComponent(name)}`);
+  if (!res.ok) { state.run = null; state.info = null; return false; }
+  state.run = name; state.info = await res.json();
+  return true;
+}
+async function openRun(name) {
+  keep("main", "run");
+  if (!(await loadRun(name))) { drawRuns(); return renderAll(); }
+  state.showError = false;
+  if (!stepRan(state.step)) keep("step", STEPS.map((p) => p.key).filter(stepRan).pop() || "read");
+  location.hash = encodeURIComponent(name);
+  drawRuns(); renderAll();
+}
+
+/* runs, on the left */
 
 function drawRuns() {
   const word = $("filter").value.toLowerCase();
   const shown = state.runs.filter((s) => !word || JSON.stringify(s).toLowerCase().includes(word));
-  $("runs").innerHTML = shown.length ? shown.map((s) => `
-    <div class="run ${s.run === state.run ? "on" : ""}" data-run="${esc(s.run)}">
-      <div class="name">${esc(sampleName(s))}<span class="when">${esc(when(s))}</span></div>
-      <div class="how">${esc(how(s.settings))}</div>
-      <div class="found">${found(s)}</div>
-      <button class="x" title="Delete this run" data-delete="${esc(s.run)}">×</button>
+  const html = shown.length ? shown.map((s) => `
+    <div class="swipe" ${s.running ? "" : `data-swipe="${esc(s.run)}" data-kind="run"`}>
+      <div class="behind">${icon("archive")}</div>
+      <div class="face run ${s.run === state.run ? "on" : ""}" data-run="${esc(s.run)}">
+        <div class="name">${esc(sampleName(s))}<span class="when">${esc(when(s))}</span></div>
+        <div class="how">${esc(how(s.settings))}</div>
+        <div class="found">${found(s)}</div>
+        <button class="x" data-archive="${esc(s.run)}" ${s.running ? "disabled" : ""}>${icon("x")}</button>
+      </div>
     </div>`).join("") : `<div class="empty">${state.runs.length ? "No runs match." : "No runs yet. Drop a sample here, or press +."}</div>`;
+  setHTML($("runs"), html);
 }
 
 $("runs").addEventListener("click", async (e) => {
-  const del = e.target.dataset.delete;
-  if (del) {
-    if (!confirm(`Delete ${del}?`)) return;
-    await fetch(`/api/runs/${encodeURIComponent(del)}`, { method: "DELETE" });
-    if (del === state.run) { state.run = null; state.info = null; location.hash = ""; drawMain(); }
-    return loadRuns();
-  }
+  const arch = e.target.closest("[data-archive]");
+  if (arch) { e.stopPropagation(); return archiveRun(arch.dataset.archive); }
+  if (justSwiped) return;
   const row = e.target.closest(".run");
   if (row) openRun(row.dataset.run);
 });
 $("filter").addEventListener("input", drawRuns);
 
+async function archiveRun(name) {
+  await fetch(`/api/runs/${encodeURIComponent(name)}/archive`, { method: "POST" });
+  if (state.run === name) { state.run = null; state.info = null; location.hash = ""; }
+  await Promise.all([loadRuns(), loadArchive()]);
+  renderAll();
+}
+
+/* swipe left on a row: a run is archived, an archived run is deleted for good */
+
+let swiping = null, swipeX = 0, swipeDx = 0, swiped = false, justSwiped = false;
+document.addEventListener("pointerdown", (e) => {
+  justSwiped = false;
+  if (e.target.closest("button")) return;
+  const row = e.target.closest("[data-swipe]");
+  if (!row || (e.pointerType === "mouse" && e.button !== 0)) return;
+  swiping = row; swipeX = e.clientX; swipeDx = 0; swiped = false;
+  row.classList.add("dragging");
+});
+document.addEventListener("pointermove", (e) => {
+  if (!swiping) return;
+  swipeDx = Math.min(0, e.clientX - swipeX);
+  if (swipeDx < -6) swiped = true;
+  swiping.querySelector(".face").style.transform = `translateX(${swipeDx}px)`;
+});
+async function endSwipe() {
+  if (!swiping) return;
+  const row = swiping;
+  swiping = null;
+  row.classList.remove("dragging");
+  const face = row.querySelector(".face");
+  if (swiped) justSwiped = true; // the click that follows a swipe does nothing
+  if (swipeDx < -90) {
+    face.style.transform = "translateX(-110%)";
+    await new Promise((r) => setTimeout(r, 160));
+    if (row.dataset.kind === "run") await archiveRun(row.dataset.swipe);
+    else await deleteArchived(row.dataset.swipe);
+  } else {
+    face.style.transform = "";
+  }
+}
+document.addEventListener("pointerup", endSwipe);
+document.addEventListener("pointercancel", endSwipe);
+
+async function deleteArchived(name) {
+  await fetch(`/api/archive/${encodeURIComponent(name)}`, { method: "DELETE" });
+  await loadArchive();
+  renderAll();
+}
+
 /* adding samples: the + button, or files dropped on the list */
 
 async function addFiles(files) {
   let last = null;
-  for (const file of files) {
-    const up = await fetch("/api/samples", { method: "POST", headers: { "X-Filename": encodeURIComponent(file.name) }, body: file });
+  for (const f of files) {
+    const up = await fetch("/api/samples", { method: "POST", headers: { "X-Filename": encodeURIComponent(f.name) }, body: f });
     const got = await up.json();
-    if (!up.ok) { alert(`${file.name}: ${got.error}`); continue; }
+    if (!up.ok) { alert(`${f.name}: ${got.error}`); continue; }
     const res = await fetch("/api/runs", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ sample: got.sample, settings: state.settings }) });
     const started = await res.json();
-    if (!res.ok) { alert(`${file.name}: ${started.error}`); continue; }
+    if (!res.ok) { alert(`${f.name}: ${started.error}`); continue; }
     last = started.run;
   }
   await Promise.all([loadRuns(), loadStatus()]);
@@ -334,28 +454,36 @@ rail.addEventListener("drop", (e) => {
   if (e.dataTransfer.files.length) addFiles([...e.dataTransfer.files]);
 });
 
-/* the run, on the right */
+/* the main area: a run (header, step cards, the open step), or the archive */
 
-const FOLDERS = { read: "1-read", compress: "2-compress", transcribe: "3-transcribe", extract: "4-extract" };
-const TABS = { transcribe: ["text", "prompt", "call"], extract: ["graph", "prompt", "call"] };
 const file = (step, name) => `/files/${encodeURIComponent(state.run)}/${FOLDERS[step]}/${encodeURIComponent(name)}`;
 
-async function openRun(name) {
-  const res = await fetch(`/api/runs/${encodeURIComponent(name)}`);
-  if (!res.ok) { state.run = null; state.info = null; drawRuns(); return drawMain(); }
-  state.run = name; state.info = await res.json(); state.showError = false;
-  if (!stepRan(state.step)) state.step = STEPS.map((p) => p.key).filter(stepRan).pop() || "read";
-  location.hash = encodeURIComponent(name);
-  drawRuns(); drawMain();
+function archiveButton(mode) {
+  if (!state.archived.length) return "";
+  return mode === "archive"
+    ? `<button class="ibtn on" data-main="run">${icon("archive")}</button>`
+    : `<button class="ibtn" data-main="archive">${icon("archive")}</button>`;
 }
 
-function stepRan(key) { return !!state.info && key in state.info.steps; }
+function runHead() {
+  if (!state.info) return `<header><div class="head"><span></span>${archiveButton("run")}</div></header>`;
+  const s = state.info.summary;
+  const failedAt = s.error ? s.error.split(":")[0] : null;
+  const cost = s.input_tokens ? ` · ${s.seconds}s · ${s.input_tokens} tokens in · ${s.output_tokens} out` : "";
+  return `<header>
+      <div class="head"><h2>${esc(sampleName(s))}</h2>${archiveButton("run")}</div>
+      <div class="when">${esc(when(s))} · ${esc(s.run)}${cost}</div>
+      ${s.error ? `<div class="error" id="error"><span class="dot"></span>Something failed in ${esc(failedAt)}.
+        <span class="label">${state.showError ? "Hide" : "Show"}</span>
+        ${state.showError ? `<pre>${esc(s.error)}</pre>` : ""}</div>` : ""}
+      ${s.reused_from ? `<div class="reused">Steps ${s.reused.map(esc).join(", ")} reused from run ${esc(s.reused_from)}, with the settings they ran with.</div>` : ""}
+    </header>`;
+}
 
 function card(p, s, failedAt) {
   const ran = stepRan(p.key);
   const applicable = p.key === "read" || ran || s.pages > 0;
   const running = s.running && s.steps.at(-1) === p.key;
-  const configurable = p.key !== "read";
   let text;
   if (p.key === "read") text = s.pages ? `${s.pages} page${s.pages > 1 ? "s" : ""}` : "text";
   else if (!applicable) text = "only for images";
@@ -367,32 +495,70 @@ function card(p, s, failedAt) {
       <div class="t">${p.t} <span class="d">(${p.d})</span></div>
       <div class="v">${esc(text)}</div>
       ${failedAt === p.key ? `<span class="dot"></span>` : ""}
-      <button class="play ${running ? "running" : ""}" data-play="${p.key}" title="${running ? "running" : "run from here"}" ${canPlay || running ? "" : "disabled"}>${running ? icon("loader") : icon("play")}</button>
-      ${configurable ? `<button class="gear" data-gear="${p.key}" title="settings">${icon("gear")}</button>` : ""}
+      <button class="play ${running ? "running" : ""}" data-play="${p.key}" ${canPlay || running ? "" : "disabled"}>${running ? icon("loader") : icon("play")}</button>
+      ${p.key !== "read" ? `<button class="gear" data-gear="${p.key}">${icon("gear")}</button>` : ""}
     </div>`;
 }
 
-function drawMain() {
-  const i = state.info;
-  if (!i) {
-    $("main").innerHTML = `<div class="nothing">Pick a run on the left. To add a sample, drop a file on the list or press +.</div>`;
+function cardsHTML() {
+  const s = state.info.summary;
+  const failedAt = s.error ? s.error.split(":")[0] : null;
+  return `<div class="steps">${STEPS.map((p) => card(p, s, failedAt)).join("")}</div>`;
+}
+
+function archiveHead() {
+  return `<header><div class="head"><h2>Archived</h2>${archiveButton("archive")}</div>
+    <div class="when">Swipe a row left to delete it for good.</div></header>`;
+}
+
+function archiveList() {
+  if (!state.archived.length) return `<div class="nothing">Nothing archived.</div>`;
+  return `<div class="archlist">${state.archived.map((s) => `
+    <div class="swipe" data-swipe="${esc(s.run)}" data-kind="archived">
+      <div class="behind">${icon("trash2")}</div>
+      <div class="face run static">
+        <div class="name">${esc(sampleName(s))}<span class="when">${esc(when(s))}</span></div>
+        <div class="how">${esc(how(s.settings))}</div>
+        <div class="found">${found(s)}</div>
+      </div>
+    </div>`).join("")}</div>`;
+}
+
+function renderAll() {
+  const head = $("head"), cards = $("cards"), pane = $("pane"), fab = $("fab");
+  if (state.main === "archive" && !state.archived.length) keep("main", "run");
+  if (state.main === "archive") {
+    fab.hidden = false;
+    setHTML(head, archiveHead()); setHTML(cards, ""); setHTML(pane, archiveList());
     return;
   }
-  const s = i.summary;
-  const failedAt = s.error ? s.error.split(":")[0] : null;
-  const cost = s.input_tokens ? ` · ${s.seconds}s · ${s.input_tokens} tokens in · ${s.output_tokens} out` : "";
-  $("main").innerHTML = `
-    <header>
-      <h2>${esc(sampleName(s))}</h2>
-      <div class="when">${esc(when(s))} · ${esc(s.run)}${cost}</div>
-      ${s.error ? `<div class="error" id="error"><span class="dot"></span>Something failed in ${esc(failedAt)}.
-        <span class="label">${state.showError ? "Hide" : "Show"}</span>
-        ${state.showError ? `<pre>${esc(s.error)}</pre>` : ""}</div>` : ""}
-      ${s.reused_from ? `<div class="reused">Steps ${s.reused.map(esc).join(", ")} reused from run ${esc(s.reused_from)}, with the settings they ran with.</div>` : ""}
-    </header>
-    <div class="steps">${STEPS.map((p) => card(p, s, failedAt)).join("")}</div>
-    <section id="step" style="flex:1;min-height:0;display:flex;flex-direction:column"></section>`;
-  drawStep();
+  fab.hidden = true;
+  setHTML(head, runHead());
+  if (!state.info) {
+    setHTML(cards, "");
+    setHTML(pane, `<div class="nothing">Pick a run on the left. To add a sample, drop a file on the list or press +.</div>`);
+    return;
+  }
+  setHTML(cards, cardsHTML());
+  if (setHTML(pane, paneHTML())) postPane();
+}
+
+// the pane is replaced only when its html changes, so the PDF is loaded once
+function paneHTML() {
+  if (state.editing) return editorHTML(state.editing);
+  return stepHTML();
+}
+
+function tabbar(step) {
+  const d = state.info.steps[step];
+  const tab = state.tabs[step];
+  const tabs = TABS[step] || [];
+  const graphOn = step === "extract" && tab === "graph" && d && d.graph;
+  const tabsHtml = tabs.map((t) => `<button class="tab ${tab === t ? "on" : ""}" data-tab="${t}">${t}</button>`).join("");
+  const a = graphOn ? `<button class="slot" data-toggleshow>${icon(state.show === "json" ? "braces" : "network")}</button>` : `<span class="slot ghost"></span>`;
+  const b = graphOn && state.show === "json" ? `<button class="slot" data-toggleview>${icon(state.view === "compact" ? "minimize" : "maximize")}</button>` : `<span class="slot ghost"></span>`;
+  const c = tab === "call" && TABS[step] ? `<button class="slot" data-togglecall>${icon(state.callShow === "both" ? "columns2" : "fileCode")}</button>` : `<span class="slot ghost"></span>`;
+  return `<div class="tabbar"><div class="tabs">${tabsHtml}</div><div class="controls">${a}${b}${c}</div></div>`;
 }
 
 function col(title, body) { return `<div class="col">${title ? `<h3>${title}</h3>` : ""}${body}</div>`; }
@@ -402,10 +568,6 @@ function images(step, names, sizes) {
     <a href="${file(step, n)}" target="_blank"><img src="${file(step, n)}" alt="${esc(n)}"></a>
     <figcaption>${esc(n)}${sizes && sizes[k] ? ` · ${sizes[k].width} × ${sizes[k].height} px · ${sizes[k].kb} KB` : ""}</figcaption>
   </figure>`).join("")}</div>`;
-}
-function toggles(name, options, current) {
-  return `<span class="pick icons">${options.map(([icon_, value, title]) =>
-    `<button data-pick="${name}" data-value="${value}" class="${current === value ? "on" : ""}" title="${title}">${icon(icon_)}</button>`).join("")}</span>`;
 }
 function pills(path, kind, options, current) {
   return `<span class="pills">${options.map(([v, label]) =>
@@ -417,142 +579,155 @@ function addonPills(path, options, current) {
 }
 function row(label, body) { return `<div class="row"><span class="lbl">${label}</span>${body}</div>`; }
 
-/* the settings view for one step: pick values, then run from here */
-function drawEditor(step) {
-  const c = state.settings[step];
-  let rows_;
-  if (step === "compress") {
-    rows_ = row("longest side", pills("compress.longest_side", "num",
-        [[1200, "1200 px"], [1600, "1600 px"], [2400, "2400 px"], [0, "original"]], c.longest_side))
-      + row("JPEG quality", pills("compress.quality", "num", [[60, "60"], [85, "85"], [95, "95"]], c.quality));
-  } else {
-    const p = state.prompts[step];
-    rows_ = row("model", `<input class="model" data-text="${step}.model" value="${esc(c.model)}">`
-        + (keysMissing(c.model) ? ` <span class="warn">its key is not set where the studio runs</span>` : ""))
-      + row("reasoning", pills(`${step}.reasoning`, "text", LEVELS.map((l) => [l, l]), c.reasoning))
-      + row("base prompt", pills(`${step}.base`, "text", p.base.map((b) => [b, b]), c.base))
-      + row("add-ons", addonPills(`${step}.addons`, p.addons, c.addons));
-    if (step === "extract") {
-      rows_ += row("pages", pills("extract.send_images", "bool", [[true, "sent with the text"], [false, "text only"]], c.send_images));
+function stepHTML() {
+  const i = state.info, step = state.step, d = i.steps[step];
+  if (!d) return `<div class="nothing">This step did not run for this sample.</div>`;
+
+  if (step === "read") {
+    const name = d.original ? d.original.split("/").pop() : "";
+    if (d.original && name.endsWith(".pdf")) {
+      const paper = `<div class="paper"><iframe src="${file("read", name)}#toolbar=0&navpanes=0&view=FitH" scrolling="no"></iframe></div>`;
+      const text = d.text != null ? pre(d.text) : d.pages && d.pages.length ? images("read", d.pages) : pre("(nothing)");
+      return `<div class="body">${paper}${col(d.text != null ? "Text" : "Pages", text)}</div>`;
     }
+    const original = !d.original ? pre("(not saved)")
+      : d.original_text != null ? pre(d.original_text)
+      : images("read", [name]);
+    const out = d.text != null ? pre(d.text) : d.pages && d.pages.length ? images("read", d.pages) : pre("(nothing)");
+    return `${tabbar(step)}<div class="body">${col("Original file", original)}${col(d.text != null ? "Text" : "Pages", out)}</div>`;
   }
+  if (step === "compress") {
+    const before = d.sizes.map((x) => x.before), after = d.sizes.map((x) => x.after);
+    const kb = (xs) => xs.reduce((a, x) => a + x.kb, 0).toFixed(1);
+    const notes = `<div class="notes"><span class="what">All pages:</span> ${kb(before)} KB → ${kb(after)} KB</div>`;
+    return `${tabbar(step)}${notes}<div class="body">${col("Before", images("read", i.steps.read.pages, before))}${col("After: sent to models", images("compress", d.pages, after))}</div>`;
+  }
+
+  const tab = state.tabs[step];
+  const c = d.call || {};
+  let bar = tabbar(step), notes = "", body = "";
+  if (tab === "prompt") {
+    body = `<div class="body">${col("", pre(d.prompt))}</div>`;
+  } else if (tab === "call") {
+    const sentImages = c.images && c.images.length ? images("compress", c.images) : "";
+    body = state.callShow === "whole"
+      ? `<div class="body">${col("", pre(JSON.stringify(c, null, 2)))}</div>`
+      : `<div class="body">${col("Sent", pre(c.text || "") + sentImages)}${col("Came back", pre(c.error ? "ERROR: " + c.error + "\n\n" + (c.answer || "") : c.answer || ""))}</div>`;
+  } else if (step === "transcribe" && tab === "text") {
+    body = `<div class="body">${col("Pages sent", images("compress", c.images || []))}${col("Text that came back", pre(d.text ?? "(none: see the call)"))}</div>`;
+  } else if (step === "extract") {
+    const s = i.summary;
+    const lines = [
+      ...s.problems.map((p) => `<div class="warn">Problem: ${esc(p)}</div>`),
+      ...(s.extras.length ? [`<div><span class="what">Extras the model added:</span> ${s.extras.map(esc).join(", ")}</div>`] : []),
+    ];
+    notes = lines.length ? `<div class="notes">${lines.join("")}</div>` : "";
+    body = !d.graph ? `<div class="nothing">No graph: the extract step did not finish. The call tab shows what came back.</div>`
+      : state.show === "json" ? `<div class="body">${col("", pre(rows(d.graph[state.view])))}</div>`
+      : `<div class="body">${col("", `<div id="graph"></div>`)}</div>`;
+  } else {
+    body = `<div class="nothing">Nothing to show here.</div>`;
+  }
+  return `${bar}${notes}${body}`;
+}
+
+// after the pane changes: the drawing, when that is what is shown
+function postPane() {
+  const d = state.info && state.info.steps.extract;
+  if (!state.editing && state.main === "run" && state.step === "extract" && state.tabs.extract === "graph"
+      && state.show === "drawn" && d && d.graph) drawGraph(d.graph.full);
+}
+
+/* the settings view for one step: a title with tabs, then the chips */
+
+function editorHTML(step) {
+  const c = state.settings[step];
   const title = STEPS.find((p) => p.key === step).t;
   const canRun = !!state.info && !state.info.summary.running;
+  let stabs = "", body;
+  if (step === "compress") {
+    body = row("longest side", pills("compress.longest_side", "num",
+        [[1200, "1200 px"], [1600, "1600 px"], [2400, "2400 px"], [0, "original"]], c.longest_side))
+      + row("compression", `<span class="slider"><input type="range" class="range" min="0" max="90" step="5" value="${c.compression}" data-range><span class="pct">${c.compression}%</span></span>`);
+  } else {
+    stabs = ["prompt", "config"].map((t) => `<button class="tab ${state.settingsTab === t ? "on" : ""}" data-stab="${t}">${t}</button>`).join("");
+    if (state.settingsTab === "prompt") {
+      const p = state.prompts[step];
+      body = row("base prompt", pills(`${step}.base`, "text", p.base.map((b) => [b, b]), c.base))
+        + row("add-ons", addonPills(`${step}.addons`, p.addons, c.addons));
+    } else {
+      const names = MODELS.includes(c.model) ? MODELS : [...MODELS, c.model];
+      body = row("model", pills(`${step}.model`, "text", names.map((m) => [m, m]), c.model)
+          + (keysMissing(c.model) ? ` <span class="warn">key not set</span>` : ""))
+        + row("reasoning", pills(`${step}.reasoning`, "text", LEVELS.map((l) => [l, l]), c.reasoning));
+      if (step === "extract") {
+        body += row("pages", pills("extract.send_images", "bool", [[true, "sent with the text"], [false, "text only"]], c.send_images));
+      }
+    }
+  }
   return `<div class="editor">
-      <div class="etitle">${title} settings</div>
-      <div class="hint">Values are remembered. Run from here keeps the steps before this one from the open run.</div>
-      ${rows_}
+      <div class="etitle"><span>${esc(title)}</span>${stabs}</div>
+      ${body}
       <div><button class="go" data-run-here="${step}" ${canRun ? "" : "disabled"}>${icon("play")} Run from here</button></div>
     </div>`;
 }
 
-function drawStep() {
-  const box = $("step");
-  if (!state.info) { box.innerHTML = ""; return; }
-  if (state.editing) { box.innerHTML = drawEditor(state.editing); return; }
-  const i = state.info, step = state.step, d = i.steps[step];
-  if (!d) {
-    box.innerHTML = `<div class="nothing">This step did not run for this sample.</div>`;
-    return;
-  }
-  let tabbar = "", controls = "", notes = "", body = "";
-
-  if (step === "read") {
-    const original = !d.original ? pre("(not saved)")
-      : d.original_text != null ? pre(d.original_text)
-      : d.original.endsWith(".pdf") ? `<iframe class="pdf" src="${file("read", d.original.split("/").pop())}"></iframe>`
-      : images("read", [d.original.split("/").pop()]);
-    const out = d.text != null ? pre(d.text) : d.pages && d.pages.length ? images("read", d.pages) : pre("(nothing)");
-    body = `<div class="body">${col("Original file", original)}${col(d.text != null ? "Text" : "Pages", out)}</div>`;
-  } else if (step === "compress") {
-    const before = d.sizes.map((x) => x.before), after = d.sizes.map((x) => x.after);
-    const kb = (xs) => xs.reduce((a, x) => a + x.kb, 0).toFixed(1);
-    notes = `<div class="notes"><span class="what">All pages:</span> ${kb(before)} KB → ${kb(after)} KB</div>`;
-    body = `<div class="body">${col("Before", images("read", i.steps.read.pages, before))}${col("After: sent to models", images("compress", d.pages, after))}</div>`;
-  } else {
-    const tab = state.tabs[step];
-    tabbar = TABS[step].map((t) => `<button class="tab ${tab === t ? "on" : ""}" data-tab="${t}">${t}</button>`).join("");
-    const c = d.call || {};
-    if (tab === "prompt") {
-      body = `<div class="body">${col("", pre(d.prompt))}</div>`;
-    } else if (tab === "call") {
-      controls = `<span class="pick">${[["both", "sent and answer"], ["whole", "whole call"]].map(([v, l]) =>
-        `<button data-pick="callShow" data-value="${v}" class="${state.callShow === v ? "on" : ""}">${l}</button>`).join("")}</span>`;
-      const sentImages = c.images && c.images.length ? images("compress", c.images) : "";
-      body = state.callShow === "whole"
-        ? `<div class="body">${col("", pre(json(c)))}</div>`
-        : `<div class="body">
-            ${col("Sent", pre(c.text) + sentImages)}
-            ${col("Came back", pre(c.error ? "ERROR: " + c.error + "\n\n" + (c.answer || "") : c.answer))}
-          </div>`;
-    } else if (tab === "text") {
-      body = `<div class="body">${col("Pages sent", images("compress", c.images || []))}${col("Text that came back", pre(d.text ?? "(none: see the call)"))}</div>`;
-    } else {
-      const s = i.summary;
-      if (d.graph) {
-        controls = toggles("show", [["braces", "json", "as JSON"], ["network", "drawn", "as a drawing"]], state.show)
-          + (state.show === "json" ? toggles("view", [["minimize", "compact", "compact keys"], ["maximize", "full", "full names"]], state.view) : "");
-      }
-      const lines = [
-        ...s.problems.map((p) => `<div class="warn">Problem: ${esc(p)}</div>`),
-        ...(s.extras.length ? [`<div><span class="what">Extras the model added:</span> ${s.extras.map(esc).join(", ")}</div>`] : []),
-      ];
-      notes = lines.length ? `<div class="notes">${lines.join("")}</div>` : "";
-      body = !d.graph ? `<div class="nothing">No graph: the extract step did not finish. The call tab shows what came back.</div>`
-        : state.show === "json" ? `<div class="body">${col("", pre(rows(d.graph[state.view])))}</div>`
-        : `<div class="body">${col("", `<div id="graph"></div>`)}</div>`;
-    }
-  }
-
-  box.innerHTML = (tabbar || controls ? `<div class="tabbar"><div class="tabs">${tabbar}</div><div class="controls">${controls}</div></div>` : "")
-    + notes + body;
-  if (step === "extract" && state.tabs.extract === "graph" && d.graph && state.show === "drawn") drawGraph(d.graph.full);
-}
-
-/* clicks and changes: one listener for the whole right side */
+/* clicks, changes and slides: one listener for the whole main area */
 
 $("main").addEventListener("click", (e) => {
   const hit = (sel) => e.target.closest(sel);
   let el;
-  if ((el = hit("[data-play]"))) return runFrom(el.dataset.play, null);
-  if ((el = hit("[data-run-here]"))) return runFrom(el.dataset.runHere, null);
+  if ((el = hit("[data-main]"))) return keep("main", el.dataset.main) || renderAll();
+  if ((el = hit("#fab"))) return emptyArchive();
+  if ((el = hit("[data-play]"))) return runFrom(el.dataset.play);
+  if ((el = hit("[data-run-here]"))) return runFrom(el.dataset.runHere);
   if ((el = hit("[data-gear]"))) {
     const key = el.dataset.gear;
-    state.editing = state.editing === key ? null : key;
-    state.step = key;
-    return drawMain();
+    keep("editing", state.editing === key ? null : key);
+    keep("step", key);
+    return renderAll();
   }
-  if ((el = hit("[data-step]"))) { state.step = el.dataset.step; state.editing = null; return drawMain(); }
+  if ((el = hit("[data-step]"))) { keep("step", el.dataset.step); keep("editing", null); return renderAll(); }
+  if ((el = hit("[data-stab]"))) { keep("settingsTab", el.dataset.stab); return renderAll(); }
   if ((el = hit("[data-tab]"))) {
-    state.tabs[state.step] = el.dataset.tab; remember("tab-" + state.step, el.dataset.tab); return drawStep();
+    state.tabs[state.step] = el.dataset.tab; remember("tab-" + state.step, el.dataset.tab); return renderAll();
   }
-  if ((el = hit("[data-pick]"))) {
-    state[el.dataset.pick] = el.dataset.value; remember(el.dataset.pick, el.dataset.value); return drawStep();
-  }
+  if ((el = hit("[data-toggleshow]"))) { keep("show", state.show === "json" ? "drawn" : "json"); return renderAll(); }
+  if ((el = hit("[data-toggleview]"))) { keep("view", state.view === "compact" ? "full" : "compact"); return renderAll(); }
+  if ((el = hit("[data-togglecall]"))) { keep("callShow", state.callShow === "both" ? "whole" : "both"); return renderAll(); }
   if ((el = hit("[data-set]"))) {
     const v = el.dataset.kind === "num" ? Number(el.dataset.value)
       : el.dataset.kind === "bool" ? el.dataset.value === "true" : el.dataset.value;
     return setSetting(el.dataset.set, v);
   }
   if ((el = hit("[data-toggle]"))) return toggleAddon(el.dataset.toggle, el.dataset.value);
-  if ((el = hit("#error"))) { state.showError = !state.showError; return drawMain(); }
+  if ((el = hit("#error"))) { state.showError = !state.showError; return renderAll(); }
+});
+$("main").addEventListener("input", (e) => {
+  if (e.target.matches("[data-range]")) e.target.parentElement.querySelector(".pct").textContent = e.target.value + "%";
 });
 $("main").addEventListener("change", (e) => {
-  const el = e.target.closest("[data-text]");
-  if (el) setSetting(el.dataset.text, el.value.trim());
+  if (e.target.matches("[data-range]")) setSetting("compress.compression", Number(e.target.value));
 });
 
 function saveSettings() { remember("settings", JSON.stringify(state.settings)); }
 function setSetting(path, value) {
   const [step, field] = path.split(".");
   state.settings[step][field] = value;
-  saveSettings(); drawMain();
+  saveSettings(); renderAll();
 }
 function toggleAddon(path, name) {
   const [step] = path.split(".");
   const list = state.settings[step].addons;
   state.settings[step].addons = list.includes(name) ? list.filter((a) => a !== name) : [...list, name];
-  saveSettings(); drawMain();
+  saveSettings(); renderAll();
+}
+
+async function emptyArchive() {
+  await fetch("/api/archive", { method: "DELETE" });
+  await loadArchive();
+  if (!state.archived.length) keep("main", "run");
+  renderAll();
 }
 
 /* run from a step: the steps before it are copied from the open run */
@@ -562,7 +737,7 @@ async function runFrom(step) {
     body: JSON.stringify({ from_run: state.run, from_step: step, settings: state.settings }) });
   const got = await res.json();
   if (!res.ok) return alert(got.error);
-  state.editing = null;
+  keep("editing", null);
   await Promise.all([loadRuns(), loadStatus()]);
   openRun(got.run);
 }
@@ -603,20 +778,18 @@ function drawGraph(g) {
   });
 }
 
-/* start, and keep up with runs, samples and keys */
+/* start, and keep up with runs, archive, samples and keys */
 
-async function loadStatus() {
-  const s = await (await fetch("/api/status")).json();
-  state.keys = s.keys; state.samples = s.samples; state.prompts = s.prompts;
-}
-
-loadStatus();
-drawMain();
-loadRuns().then(() => { if (location.hash) openRun(decodeURIComponent(location.hash.slice(1))); });
-// every 1.5 seconds: follow a run that is going, and pick up new runs
-setInterval(() => {
-  loadRuns(); loadStatus();
-  if (state.info && state.info.summary.running) openRun(state.run);
+(async () => {
+  await Promise.all([loadStatus(), loadRuns(), loadArchive()]);
+  if (location.hash) await loadRun(decodeURIComponent(location.hash.slice(1)));
+  renderAll();
+})();
+// every 1.5 seconds: follow a run that is going, and pick up new runs and archived ones
+setInterval(async () => {
+  await Promise.all([loadRuns(), loadStatus(), loadArchive()]);
+  if (state.info && state.info.summary.running) await loadRun(state.run);
+  renderAll();
 }, 1500);
 </script>
 </body>

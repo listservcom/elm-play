@@ -1,7 +1,7 @@
 """Settings: what you choose for a run, step by step. Each one can be changed on every run.
 
 {
-  "compress":     {"longest_side": 1600, "quality": 85},
+  "compress":     {"longest_side": 1600, "compression": 15},
   "transcribe": {"model": "gpt-6-luna", "reasoning": "low", "base": "plain", "addons": []},
   "extract":    {"model": "gpt-6-luna", "reasoning": "low", "base": "graph-this-document",
                  "addons": [], "send_images": true}
@@ -10,7 +10,7 @@
 
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 Reasoning = Literal["none", "low", "medium", "high"]
 
@@ -18,8 +18,8 @@ Reasoning = Literal["none", "low", "medium", "high"]
 class Compress(BaseModel):
     longest_side: int = 1600
     """Pages are scaled down until their longest side is at most this many pixels. 0 keeps the original size."""
-    quality: int = 85
-    """JPEG quality, 1 to 100. Lower is smaller and blurrier."""
+    compression: int = Field(default=15, ge=0, le=90, multiple_of=5)
+    """How much to squeeze the JPEG, 0 to 90 percent in steps of 5. More is smaller and blurrier."""
 
 
 class AskSettings(BaseModel):

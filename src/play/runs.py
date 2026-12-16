@@ -42,6 +42,7 @@ from play.steps.read import read
 from play.steps.transcribe import transcribe
 
 RUNS = Path("work/runs")
+ARCHIVE = Path("work/archive")  # archived runs wait here until deleted for good
 FOLDERS = {
     "read": "1-read",
     "compress": "2-compress",
@@ -332,3 +333,14 @@ def graph_of(folder: Path):
 
 def delete(folder: Path) -> None:
     shutil.rmtree(folder)
+
+
+def archive(folder: Path) -> None:
+    """Move a run out of the runs list into work/archive/. Nothing is lost."""
+    ARCHIVE.mkdir(parents=True, exist_ok=True)
+    shutil.move(str(folder), str(ARCHIVE / folder.name))
+
+
+def archived_runs() -> list[Summary]:
+    """Archived runs, newest first."""
+    return all_runs(ARCHIVE)
