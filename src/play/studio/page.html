@@ -624,7 +624,7 @@ function drawTop() {
   $("topbar").querySelectorAll("[data-view-switch]").forEach((b) => b.classList.toggle("on", b.dataset.viewSwitch === state.workview));
   const slot = $("topbar").querySelector("[data-theme-slot]");
   if (!slot.firstChild) slot.innerHTML = themeButton();
-  $("topfab").innerHTML = icon(state.topOpen ? "chevron-up" : "chevron-down");
+  $("topfab").innerHTML = icon("ellipsis");
 }
 $("topfab").addEventListener("click", () => {
   state.topOpen = !state.topOpen; remember("topbar", state.topOpen ? "open" : "closed"); drawTop();
