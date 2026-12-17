@@ -232,6 +232,12 @@
   .setrow:hover { background: var(--hover); }
   .setrow.on { background: var(--accent-soft); }
   .setrow .snum { margin-left: auto; color: var(--soft); font-size: 12px; white-space: nowrap; }
+  /* a set's batches, newest first; the open one's samples are the table below */
+  .blist { flex: none; max-height: 30%; overflow-y: auto; border-bottom: 1px solid var(--line); }
+  .brow { display: flex; align-items: baseline; gap: 10px; width: 100%; border: 0; background: none; color: var(--ink); font: inherit; font-size: 13px; text-align: left; padding: 8px var(--in); }
+  .brow:hover { background: var(--hover); }
+  .brow.on { background: var(--accent-soft); }
+  .brow .snum { margin-left: auto; color: var(--soft); font-size: 12px; white-space: nowrap; }
   .scol { display: flex; flex-direction: column; min-height: 0; min-width: 0; border-right: 1px solid var(--line); }
   .scol:last-child { border-right: 0; }
   .sh { position: relative; display: flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 6px 0 18px;
@@ -591,6 +597,7 @@ const state = {
   railMode: remembered("railMode", "files"),  // files or runs
   appMode: remembered("appMode", "work"),     // work (one file at a time) or sets (batches)
   setEditing: false,                          // in sets, the rail shows the builder (true) or the list of sets
+  openBatch: remembered("openBatch", ""),     // the batch in the set's workspace; the newest when none is picked
   setName: remembered("setName", ""),         // the set that is open
   sets: [], batches: [], binfo: {},           // saved sets, batches, and each batch's runs by id
   bset: { temp: 0, ...(JSON.parse(remembered("bset", "null")) || { repeats: 5, reasoning: "low", model: "gpt-6-luna", from: "extract", parallel: 2 }) },
@@ -1365,6 +1372,7 @@ async function mainClick(e) {
   if ((el = hit("[data-play]"))) return runFrom(el.dataset.play);
   if ((el = hit("[data-run-here]"))) return runFrom(el.dataset.runHere);
   if ((el = hit("[data-sedit]"))) { state.setEditing = !state.setEditing; return renderAll(); }
+  if ((el = hit("[data-openbatch]"))) { keep("openBatch", el.dataset.openbatch); keep("setFile", null); await loadBatches(); return renderAll(); }
   if ((el = hit("[data-tool]"))) { keep("tool", el.dataset.tool); keep("editing", null); return renderAll(); }
   if ((el = hit("[data-stab]"))) { keep("settingsTab", el.dataset.stab); return renderAll(); }
   if ((el = hit("[data-part]"))) { keep("promptPart", el.dataset.part); return renderAll(); }
@@ -1526,9 +1534,12 @@ function supportOf(x) {
 }
 
 const currentSet = () => state.sets.find((s) => s.name === state.setName) || null;
-const latestBatch = (file) => state.batches.find((b) => b.files.includes(file));
+// the batches of the open set, newest first; the batch in view is the one picked, else the newest
+const setBatches = () => { const set = currentSet(); return set ? state.batches.filter((b) => b.set === set.name) : []; };
+const currentBatch = () => setBatches().find((b) => b.id === state.openBatch) || setBatches()[0] || null;
+const batchOf = (file) => { const b = currentBatch(); return b && b.files.includes(file) ? b : null; };
 const entryFor = (file) => {
-  const b = latestBatch(file);
+  const b = batchOf(file);
   const info = b && state.binfo[b.id];
   return info ? info.files[file] || null : null;
 };
@@ -1539,18 +1550,17 @@ async function loadSets() {
 }
 async function loadBatches() {
   state.batches = await (await fetch("/api/batches")).json();
-  const set = currentSet(), need = new Set();
-  for (const f of set ? set.files : []) { const b = latestBatch(f); if (b) need.add(b.id); }
+  const need = new Set(currentBatch() ? [currentBatch().id] : []);
   await Promise.all([...need].filter((id) => !state.binfo[id] || state.binfo[id].running).map(async (id) => {
     state.binfo[id] = await (await fetch("/api/batches/" + encodeURIComponent(id))).json();
   }));
   await loadStable();
-  const ids = [...new Set((set ? set.files : []).map((f) => latestBatch(f)).filter(Boolean).map((b) => b.id))];
+  const ids = currentBatch() ? [currentBatch().id] : [];
   state.logs = ids.length ? await (await fetch("/api/logs?ids=" + encodeURIComponent(ids.join(",")))).json() : [];
 }
 // the combined graph of the open file: loaded again when another run of it finishes
 async function loadStable() {
-  const file = state.setFile, b = file && latestBatch(file), e = file && entryFor(file);
+  const file = state.setFile, b = file && batchOf(file), e = file && entryFor(file);
   if (!b || !e) return;
   const key = b.id + "|" + e.runs.filter((r) => !r.running).length;
   if (state.stable[file] && state.stable[file].key === key) return;
@@ -1745,10 +1755,17 @@ function fileRow(file) {
   return html;
 }
 function setsBody() {
-  const set = currentSet();
-  if (!set || !set.files.length) return `<div class="nothing"></div>`;
-  const open = state.setFile && set.files.includes(state.setFile);
-  return `<div class="stbl" data-scroll="stbl" ${open ? `style="flex:none;max-height:38%"` : ""}>${set.files.map(fileRow).join("")}</div>`
+  if (!currentSet()) return `<div class="nothing"></div>`;
+  const cur = currentBatch();
+  const list = setBatches().map((x) => {
+    const running = state.binfo[x.id] && state.binfo[x.id].running;
+    return `<button class="brow ${cur && cur.id === x.id ? "on" : ""}" data-openbatch="${esc(x.id)}">`
+      + `<span class="sname">${esc(x.started.replace("T", " "))}</span><span class="snum">${running ? "running" : `${x.files.length} samples`}</span></button>`;
+  }).join("");
+  if (!cur) return `<div class="blist">${list}</div><div class="nothing"></div>`;
+  const open = state.setFile && cur.files.includes(state.setFile);
+  return `<div class="blist" data-scroll="blist">${list}</div>`
+    + `<div class="stbl" data-scroll="stbl" ${open ? `style="flex:none;max-height:38%"` : ""}>${cur.files.map(fileRow).join("")}</div>`
     + (open ? stableHTML(state.setFile) : "");
 }
 
@@ -1779,6 +1796,7 @@ async function startBatch(files) {
     body: JSON.stringify({ set: set.name, files, settings, repeats: b.repeats, repeat_from: b.from, concurrency: b.parallel }) });
   const got = await res.json();
   if (!res.ok) return alert(got.error);
+  keep("openBatch", got.batch);
   await loadBatches();
   renderAll();
 }
@@ -1787,7 +1805,7 @@ async function startBatch(files) {
 function digestUrl(kind) {
   if (kind === "run") return "/api/digest?run=" + encodeURIComponent(state.run);
   if (kind === "set") return "/api/digest?set=" + encodeURIComponent(state.setName);
-  const file = kind.slice(5), b = latestBatch(file);
+  const file = kind.slice(5), b = batchOf(file);
   return b ? `/api/digest?batch=${encodeURIComponent(b.id)}&file=${encodeURIComponent(file)}` : null;
 }
 async function copyDigest(el, kind) {
