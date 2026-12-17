@@ -152,10 +152,9 @@
   .run .x:disabled { opacity: 0; }
   .empty, .nothing { color: var(--soft); padding: 18px var(--in); }
   aside.collapsed { width: 64px; }
-  aside.collapsed .bar { flex-direction: column; justify-content: center; gap: 12px; padding: 12px 0; }
-  aside.collapsed .bar { justify-content: center; padding: 0; }
-  aside.collapsed .bar #add, aside.collapsed .bar #mode, aside.collapsed .bar #appmode,
-  aside.collapsed .filterrow, aside.collapsed #runs { display: none; }
+  /* collapsed: the header stays a row with the same padding, so the toggle does not move;
+     only the icons after it go */
+  aside.collapsed .bar .ends:not(:first-child), aside.collapsed .filterrow, aside.collapsed #runs { display: none; }
 
   /* the main area */
   main { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; }
