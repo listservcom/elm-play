@@ -25,7 +25,7 @@
   #topbar .tab.on::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--accent); }
   #topbar .controls { grid-column: 3; justify-self: end; display: flex; align-items: center; gap: 2px; }
   /* the fab is part of the top bar's layer and never moves; closed, it is see-through so the content under it shows */
-  #topfab { position: fixed; top: 9px; right: var(--indent-r); z-index: 10; width: 44px; height: 26px; padding: 0;
+  #topfab { position: fixed; top: 8px; right: var(--indent-r); z-index: 10; width: 44px; height: 26px; padding: 0;
             display: flex; align-items: center; justify-content: center; border-radius: 999px; outline: none;
             background: var(--card); border: 0; color: var(--soft); }
   #topfab:focus-visible { outline: none; }
@@ -66,6 +66,10 @@
   .ico-s { width: 22px; height: 22px; } .ico-s .ic { width: 13px; height: 13px; }
   .ico-m { width: 28px; height: 28px; } .ico-m .ic { width: 16px; height: 16px; }
   .ico-l { width: 40px; height: 40px; } .ico-l .ic { width: 20px; height: 20px; }
+  /* the top headers of the rails and the workspace: their buttons are sized from the header height */
+  .bar .ibtn, #head header .ibtn { width: var(--hdr-ctl); height: var(--hdr-ctl); padding: 0; flex: none;
+                                   justify-content: center; align-items: center; }
+  .bar .ibtn .ic, #head header .ibtn .ic { width: var(--hdr-glyph); height: var(--hdr-glyph); }
   .bar .ends { display: flex; gap: 2px; }
   .filterrow { display: flex; align-items: center; border-bottom: 1px solid var(--line); padding-right: 6px; }
   #filter { flex: 1; min-width: 0; border: 0; padding: 11px 18px; background: transparent;

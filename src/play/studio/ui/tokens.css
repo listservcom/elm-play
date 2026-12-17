@@ -24,8 +24,10 @@
   :root {
     --indent-l: 18px;   /* left indent of a bar or header */
     --indent-r: 10px;   /* right indent of a bar or header */
-    --bar-h: 44px;      /* top bars */
-    --hdr-h: 52px;      /* headers: the rails' and the workspace's, which line up */
+    --bar-h: 42px;      /* top bars */
+    --hdr-h: 36px;      /* top headers: the rails' and the workspace's, which line up */
+    --hdr-ctl: calc(var(--hdr-h) - 8px);  /* a button in a top header: 4px clear above and below */
+    --hdr-glyph: 16px;  /* the glyph in a top header's button */
     --head-h: 34px;     /* pane headers */
     --rail-w: 300px;    /* a right rail's width, unless a view sets its own */
     --icon-s: 22px; --icon-m: 28px; --icon-l: 40px;  /* icon button sizes: cards, toolbars, round action */
