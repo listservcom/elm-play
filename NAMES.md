@@ -36,3 +36,7 @@ in code yet. When a word changes, change it here first.
 | work | the folder for everything runs make; git ignores it; delete it to start fresh |
 | studio | the page in your browser for looking at runs (`play studio`) |
 | note | what we tried and saw at a stage, in `notes/` |
+| set | a named group of samples, kept in `work/sets/` |
+| batch | one run of a set: its samples, one settings choice, its history kept in `work/batches/` |
+| log | the saved events of a run or batch: what started, each call, anything wrong |
+| batch limit | how many model calls a batch may have in flight at once, across all its samples |

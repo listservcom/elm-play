@@ -104,7 +104,7 @@
   #head header { position: relative; }
   .infopop { position: absolute; right: var(--in); top: calc(100% - 4px); z-index: 5; width: min(540px, 80vw);
              background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px;
-             box-shadow: 0 8px 24px rgba(0, 0, 0, .12); font-size: 12.5px; }
+             box-shadow: 0 8px 24px var(--shadow); font-size: 12.5px; }
   .infopop .when { color: var(--soft); font-size: 12px; }
   #runs { overflow-y: auto; flex: 1; }
   .chip { display: inline-flex; align-items: center; gap: 6px; margin: 10px 18px 4px; padding: 3px 6px 3px 10px;
@@ -150,7 +150,7 @@
 
   /* the viewer: the file framed on a plain canvas, no chrome */
   .viewer { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center;
-            background: rgba(20, 19, 17, .42); }
+            background: var(--scrim); }
   .viewer[hidden] { display: none; }
   .vframe { width: min(88vw, 1100px); height: min(88vh, 920px); background: var(--card);
             border: 1px solid var(--line); overflow: auto; }
@@ -158,7 +158,7 @@
   /* pages: as wide as the column allows, up to 760px; height follows the page's proportions */
   .pdfpages { max-width: 760px; margin: 0 auto; padding: 14px var(--in) 30px; box-sizing: border-box;
               display: flex; flex-direction: column; gap: 14px; }
-  .pdfpages canvas { display: block; width: 100%; height: auto; border: 1px solid var(--line); background: #fff; }
+  .pdfpages canvas { display: block; width: 100%; height: auto; border: 1px solid var(--line); background: var(--card); }
   .vframe pre { margin: 0; padding: 16px; font: 13px/1.6 var(--mono); white-space: pre-wrap; }
   .swipe .face { position: relative; background: var(--side); transition: transform .2s cubic-bezier(.2,.8,.2,1); touch-action: pan-y; }
   .swipe.dragging .face { transition: none; }
@@ -338,7 +338,7 @@
           max-width: 260px; padding: 1px 6px; border-radius: 4px; background: var(--tipbg); color: var(--soft);
           font: 11px/1.4 var(--mono); white-space: pre-wrap; word-break: break-word; }
   .gtip[hidden] { display: none; }
-  .gmenu { position: absolute; z-index: 3; padding: 3px; border-radius: 6px; background: var(--card); box-shadow: 0 2px 10px rgba(0,0,0,.12); }
+  .gmenu { position: absolute; z-index: 3; padding: 3px; border-radius: 6px; background: var(--card); box-shadow: 0 2px 10px var(--shadow); }
   .gmenu button { display: block; border: 0; background: transparent; color: var(--ink); font: 12px var(--mono); padding: 4px 8px; border-radius: 4px; cursor: pointer; }
   .gmenu button:hover { background: var(--tile-hover); }
   .tabbar .slot.on { color: var(--accent); background: transparent; }
@@ -431,7 +431,7 @@
   .pill { border: 1px solid var(--line); background: var(--card); border-radius: 99px; padding: 4px 12px;
           font-size: 12.5px; color: var(--ink); }
   .pill:hover { background: var(--hover); }
-  .pill.on { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+  .pill.on { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-soft); }
   .warn { color: var(--warn); font-size: 12.5px; }
   .slider { display: flex; align-items: center; gap: 12px; }
   .range { accent-color: var(--accent); width: 280px; margin: 0; }
@@ -445,7 +445,7 @@
   .archlist { overflow-y: auto; flex: 1; padding-bottom: 80px; }
   .fab { position: absolute; right: 22px; bottom: 22px; width: 52px; height: 52px; border-radius: 50%;
          border: 0; background: var(--ink); color: var(--on-ink); display: flex; align-items: center;
-         justify-content: center; box-shadow: 0 4px 14px rgba(0, 0, 0, .18); }
+         justify-content: center; box-shadow: 0 4px 14px var(--shadow-strong); }
   .fab[hidden] { display: none; }
   .fab .ic { width: 22px; height: 22px; }
   .full-row { border-bottom: 1px solid var(--line); }

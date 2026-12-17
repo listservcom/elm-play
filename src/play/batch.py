@@ -183,7 +183,13 @@ def work(folder: Path, data: dict, samples: dict[str, Path], settings: Settings,
     lock = threading.Lock()
     pending = [0]
     finished = threading.Event()
-    pool = ThreadPoolExecutor(data["concurrency"])
+    # samples work through their local steps together; the gate below limits the model calls for the whole batch
+    pool = ThreadPoolExecutor(8)
+    gate = threading.BoundedSemaphore(data["concurrency"])
+
+    def gated_ask(*args, **kwargs):
+        with gate:
+            return ask_fn(*args, **kwargs)
 
     def save() -> None:
         runs.save(folder / "batch.json", data)
@@ -229,7 +235,7 @@ def work(folder: Path, data: dict, samples: dict[str, Path], settings: Settings,
         done = runs.run_sample(
             samples[file],
             settings,
-            ask=ask_fn,
+            ask=gated_ask,
             on_folder=noted,
             origin=origin,
             start=start,

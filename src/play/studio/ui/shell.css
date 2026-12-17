@@ -14,7 +14,7 @@
 .rail-body { flex: 1; min-height: 0; overflow: auto; }
 @container (max-width: 720px) {
   .wshell[data-rail="open"] > .wrail { position: absolute; top: 0; right: 0; bottom: 0; z-index: 4;
-                                       box-shadow: -10px 0 24px rgba(0, 0, 0, .12); }
+                                       box-shadow: -10px 0 24px var(--shadow); }
 }
 /* settings rows in a rail: a label, then its choices as pills on the same line */
 .set-rows { padding: 10px var(--indent-r) 14px var(--indent-l); display: flex; flex-direction: column; gap: 14px; }

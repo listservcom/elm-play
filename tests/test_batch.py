@@ -1,3 +1,4 @@
+import threading
 import time
 from pathlib import Path
 
@@ -153,3 +154,24 @@ def test_batch_runs_carry_the_batch_id(roots):
     for r in got["files"]["a.txt"]["runs"]:
         s = runs.Summary.model_validate_json((runs.find(r["run"]) / "summary.json").read_text())
         assert s.batch == bid
+
+
+def test_model_calls_share_the_batch_limit(roots):
+    # the limit counts model calls across the whole batch, not samples: never more than two in flight
+    lock = threading.Lock()
+    flying = {"now": 0, "most": 0}
+    answer = fake()
+
+    def counted(*args, **kwargs):
+        with lock:
+            flying["now"] += 1
+            flying["most"] = max(flying["most"], flying["now"])
+        time.sleep(0.05)
+        try:
+            return answer(*args, **kwargs)
+        finally:
+            with lock:
+                flying["now"] -= 1
+
+    wait(roots, begin(roots, ["a.txt", "b.txt"], repeats=3, repeat_from="extract", ask=counted))
+    assert 1 <= flying["most"] <= 2
