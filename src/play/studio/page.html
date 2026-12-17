@@ -689,7 +689,9 @@ function renderDesign() {
   const tabs = hasPrompt
     ? `<div class="tabs">${["prompt", "config"].map((t) => `<button class="tab ${state.settingsTab === t ? "on" : ""}" data-stab="${t}">${t}</button>`).join("")}</div>`
     : "";
-  setHTML($("head"), `<header><div class="head"><div class="htitle"><h2>${esc(p.t)}</h2>${tabs}</div></div></header>`);
+  // a tool with no tabs (read, compress) has no workspace header: the bar would be empty
+  $("head").hidden = !hasPrompt;
+  setHTML($("head"), hasPrompt ? `<header><div class="head"><div class="htitle"><h2>${esc(p.t)}</h2>${tabs}</div></div></header>` : "");
   setHTML($("cards"), "");
   let body = "";
   if (hasPrompt && state.settingsTab === "prompt") body = `<div class="editor">${promptPanel(tool)}</div>`;
