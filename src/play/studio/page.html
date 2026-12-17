@@ -616,6 +616,7 @@ const state = {
   railMode: remembered("railMode", "files"),  // files or runs
   appMode: remembered("appMode", "work"),     // work (one file at a time) or sets (batches)
   setEditing: false,                          // in sets, the rail shows the builder (true) or the list of sets
+  setRail: remembered("setRail", "sets"),       // in sets, the rail lists the sets or the open set's batches
   openBatch: remembered("openBatch", ""),     // the batch in the set's workspace; the newest when none is picked
   setName: remembered("setName", ""),         // the set that is open
   sets: [], batches: [], binfo: {},           // saved sets, batches, and each batch's runs by id
@@ -737,7 +738,10 @@ function setSteps(open) {
 setSteps(remembered("stepsRail", "open") === "open");
 $("stoggle").onclick = () => setSteps($("steps").classList.contains("collapsed"));
 $("sgear").onclick = () => { state.workview = "design"; remember("workview", "design"); renderAll(); };
-$("mode").onclick = () => { keep("railMode", state.railMode === "files" ? "runs" : "files"); drawRuns(); };
+$("mode").onclick = () => {
+  if (state.appMode === "sets") { keep("setRail", state.setRail === "batches" ? "sets" : "batches"); return drawRuns(); }
+  keep("railMode", state.railMode === "files" ? "runs" : "files"); drawRuns();
+};
 $("archtoggle").onclick = () => { state.railArchive = !state.railArchive; drawRuns(); };
 $("restoreall").onclick = () => restoreAll();
 $("deleteall").onclick = () => {  // the first press arms it; the second, within 3 seconds, deletes
@@ -1655,6 +1659,15 @@ function drawSetBuilder() {
 }
 
 // the sets rail when not editing: the sets, one row each
+// the open set's batches, newest first: picking one shows its samples in the workspace
+function drawBatchList() {
+  const cur = currentBatch();
+  setHTML($("runs"), setBatches().map((x) => {
+    const running = state.binfo[x.id] && state.binfo[x.id].running;
+    return `<button class="brow ${cur && cur.id === x.id ? "on" : ""}" data-openbatch="${esc(x.id)}">`
+      + `<span class="sname">${esc(x.started.replace("T", " "))}</span><span class="snum">${running ? "running" : `${x.files.length} samples`}</span></button>`;
+  }).join(""));
+}
 function drawSetList() {
   const word = $("filter").value.toLowerCase();
   setHTML($("runs"), state.sets.filter((s) => !word || s.name.toLowerCase().includes(word)).map((s) =>
@@ -1665,6 +1678,7 @@ $("runs").addEventListener("click", (e) => {
   if (state.appMode !== "sets" || justSwiped) return;  // a swipe on a card is not a click
   const hit = (sel) => e.target.closest(sel);
   let el;
+  if ((el = hit("[data-openbatch]"))) { keep("openBatch", el.dataset.openbatch); keep("setFile", null); return loadBatches().then(renderAll); }
   if ((el = hit("[data-mv]"))) return moveFile(el.dataset.mv, true);
   if ((el = hit("[data-unmv]"))) return moveFile(el.dataset.unmv, false);
   if ((el = hit("[data-newset]"))) return newSet();
@@ -1785,17 +1799,10 @@ function fileRow(file) {
   return html;
 }
 function setsBody() {
-  if (!currentSet()) return `<div class="nothing"></div>`;
   const cur = currentBatch();
-  const list = setBatches().map((x) => {
-    const running = state.binfo[x.id] && state.binfo[x.id].running;
-    return `<button class="brow ${cur && cur.id === x.id ? "on" : ""}" data-openbatch="${esc(x.id)}">`
-      + `<span class="sname">${esc(x.started.replace("T", " "))}</span><span class="snum">${running ? "running" : `${x.files.length} samples`}</span></button>`;
-  }).join("");
-  if (!cur) return `<div class="blist">${list}</div><div class="nothing"></div>`;
+  if (!cur) return `<div class="nothing"></div>`;
   const open = state.setFile && cur.files.includes(state.setFile);
-  return `<div class="blist" data-scroll="blist">${list}</div>`
-    + `<div class="stbl" data-scroll="stbl" ${open ? `style="flex:none;max-height:38%"` : ""}>${cur.files.map(fileRow).join("")}</div>`
+  return `<div class="stbl" data-scroll="stbl" ${open ? `style="flex:none;max-height:38%"` : ""}>${cur.files.map(fileRow).join("")}</div>`
     + (open ? stableHTML(state.setFile) : "");
 }
 

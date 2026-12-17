@@ -119,9 +119,11 @@ function drawRuns() {
   $("runs").className = sets ? (state.setEditing ? "sets" : "sets list") : "";
   setHTML($("appmode"), icon("layers"));
   $("appmode").classList.toggle("on", sets);
-  if (sets) return state.setEditing ? drawSetBuilder() : drawSetList();
   const filesMode = state.railMode === "files";
-  setHTML($("mode"), icon(filesMode ? "file" : "list"));
+  // the second toggle: files or runs in samples, sets or batches in sets
+  $("mode").title = sets ? "Sets / Batches" : "Files / Runs";
+  setHTML($("mode"), icon(sets ? (state.setRail === "batches" ? "list" : "file") : filesMode ? "file" : "list"));
+  if (sets) return state.setEditing ? drawSetBuilder() : state.setRail === "batches" ? drawBatchList() : drawSetList();
   const word = $("filter").value.toLowerCase();
   let html;
   if (filesMode && state.railArchive && state.archivedFiles.length) {  // archive: only the files that can be restored or deleted
