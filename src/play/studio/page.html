@@ -501,6 +501,7 @@
     </span>
     <span class="ends">
       <button class="ibtn" id="archtoggle" hidden></button><button class="ibtn" id="restoreall" hidden></button><button class="ibtn" id="deleteall" hidden></button>
+      <button class="ibtn" id="blog" hidden></button>
       <button class="ibtn" id="appmode"></button>
       <button class="ibtn" id="mode"></button>
       <button class="ibtn" id="add" data-icon="plus"></button>
@@ -508,6 +509,7 @@
   </div>
   <div class="filterrow"><input id="filter" placeholder="filter" autocomplete="off"></div>
   <div id="runs"></div>
+  <div id="log" hidden><div class="lbar" id="lbar"></div><div class="llist" id="llist" data-scroll="log"></div></div>
   <input type="file" id="picker" multiple hidden accept=".txt,.md,.jpg,.jpeg,.png,.webp,.pdf">
 </aside>
 <aside id="drail">
@@ -518,7 +520,6 @@
   <div id="head"></div>
   <div id="cards"></div>
   <div id="pane" style="flex:1;min-height:0;display:flex;flex-direction:column"></div>
-  <div id="log" hidden><div class="lbar" id="lbar"></div><div class="llist" id="llist" data-scroll="log"></div></div>
   <button class="fab" id="fab" hidden data-empty-archive></button>
 </main>
 <aside id="steps">
@@ -1350,8 +1351,7 @@ async function mainClick(e) {
       return setBset(k, (k === "parallel" || k === "temp") && v !== "off" ? Number(v) : v);
     }
     if ((el = hit("[data-bgear]"))) { state.spop = state.spop === "gear" ? null : "gear"; return renderAll(); }
-    if ((el = hit("[data-blog]"))) { state.logOpen = !state.logOpen; remember("logOpen", state.logOpen ? "yes" : "no"); return renderAll(); }
-    if ((el = hit("[data-lv]"))) {
+      if ((el = hit("[data-lv]"))) {
       const name = el.dataset.lv, on = state.logLevels.includes(name);
       state.logLevels = on ? state.logLevels.filter((x) => x !== name) : [...state.logLevels, name];
       remember("logLevels", state.logLevels.join(","));
@@ -1699,8 +1699,13 @@ function logLines() {
     <span class="lw">${e.file ? esc(e.file) + (e.n ? " r" + e.n : "") : ""}</span><span class="ls">${esc(e.tool || "")}</span>
     <span class="lm">${esc(e.msg)}</span></div>`).join("");
 }
+$("blog").onclick = () => { state.logOpen = !state.logOpen; remember("logOpen", state.logOpen ? "yes" : "no"); renderAll(); };
 function renderLog() {
   const el = $("log"), open = state.appMode === "sets" && state.logOpen;
+  const blog = $("blog");
+  blog.hidden = state.appMode !== "sets";
+  blog.classList.toggle("on", state.logOpen);
+  setHTML(blog, icon("scroll-text") + (state.logs.some((e) => e.level === "error") ? `<span class="edot"></span>` : ""));
   el.hidden = !open;
   if (!open) return;
   const lv = (name, ic) => `<button class="ibtn lv-${name} ${state.logLevels.includes(name) ? "on" : ""}" data-lv="${name}">${icon(ic)}</button>`;
@@ -1731,7 +1736,6 @@ function setsHead() {
     <div class="hbtns">${progress}
       <button class="ibtn ${state.setEditing ? "on" : ""}" data-sedit title="edit set">${icon("pencil")}</button>
       <button class="ibtn" data-digest="set" ${set ? "" : "disabled"}>${icon("copy")}</button>${sweepButton()}
-      <button class="ibtn ${state.logOpen ? "on" : ""}" data-blog>${icon("scroll-text")}${state.logs.some((e) => e.level === "error") ? `<span class="edot"></span>` : ""}</button>
       <button class="ibtn" data-bview>${icon(state.setView === "compact" ? "minimize" : "maximize")}</button>
       <button class="ibtn ${state.spop === "gear" ? "on" : ""}" data-bgear>${icon("gear")}</button></div></div>${pop}</header>`;
 }
