@@ -14,19 +14,20 @@
          color: var(--ink); background: var(--card); display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
   /* the top bar: design or run, and the theme. Its fab hides it; the content slides up when it closes */
   #topbar { position: relative; flex: none; height: var(--bar-h); background: var(--card); border-bottom: 1px solid var(--line);
-            transition: height .22s cubic-bezier(.2,.8,.2,1), border-color .22s; }
+            overflow: hidden; transition: height .22s cubic-bezier(.2,.8,.2,1), border-color .22s; }
   #topbar .topbar-row { height: 100%; display: flex; align-items: center; justify-content: space-between;
-            padding: 0 var(--indent-r) 0 var(--indent-l); transition: transform .22s cubic-bezier(.2,.8,.2,1); }
+            padding: 0 64px 0 var(--indent-l); transition: transform .22s cubic-bezier(.2,.8,.2,1); }
   #topbar .tabs { display: flex; align-items: center; gap: 4px; }
   #topbar .controls { display: flex; align-items: center; gap: 2px; }
-  #topfab { position: absolute; right: var(--indent-r); bottom: -13px; width: 44px; height: 26px; padding: 0; z-index: 6;
+  /* the fab is part of the top bar's layer and never moves; closed, it is see-through so the content under it shows */
+  #topfab { position: fixed; top: 13px; right: var(--indent-r); z-index: 10; width: 44px; height: 26px; padding: 0;
             display: flex; align-items: center; justify-content: center; border-radius: 999px;
             background: var(--card); border: 1px solid var(--line); color: var(--soft); }
-  #topfab:hover { background: var(--hover); color: var(--ink); }
+  #topfab:hover { color: var(--ink); }
   #topfab svg { width: 16px; height: 16px; }
+  body[data-top="closed"] #topfab { background: color-mix(in srgb, var(--card) 70%, transparent); }
   body[data-top="closed"] #topbar { height: 0; border-bottom-color: transparent; }
   body[data-top="closed"] #topbar .topbar-row { transform: translateY(-100%); }
-  body[data-top="closed"] #topfab { bottom: auto; top: 6px; }
   #shell { display: flex; flex: 1; min-height: 0; min-width: 0; }
   /* design has its own workspace; the run rails and views are hidden while it is shown */
   #designpane { display: none; }
@@ -460,8 +461,8 @@
     <div class="tabs"><button class="tab" data-view-switch="design">design</button><button class="tab" data-view-switch="run">run</button></div>
     <div class="controls" data-theme-slot></div>
   </div>
-  <button id="topfab" title="hide the top bar"></button>
 </header>
+<button id="topfab" title="hide or show the top bar"></button>
 <div id="shell">
 <aside id="rail">
   <div class="bar">
@@ -620,10 +621,12 @@ function drawTop() {
   if (!slot.firstChild) slot.innerHTML = themeButton();
   $("topfab").innerHTML = icon(state.topOpen ? "chevron-up" : "chevron-down");
 }
+$("topfab").addEventListener("click", () => {
+  state.topOpen = !state.topOpen; remember("topbar", state.topOpen ? "open" : "closed"); drawTop();
+});
 $("topbar").addEventListener("click", (e) => {
   const hit = (sel) => e.target.closest(sel);
   let el;
-  if ((el = hit("#topfab"))) { state.topOpen = !state.topOpen; remember("topbar", state.topOpen ? "open" : "closed"); return drawTop(); }
   if ((el = hit("[data-view-switch]"))) { state.workview = el.dataset.viewSwitch; remember("workview", state.workview); return drawTop(); }
   if ((el = hit("[data-theme-toggle]"))) return toggleTheme();
 });
