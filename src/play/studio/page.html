@@ -477,8 +477,8 @@ const LEVELS = ["none", "low", "medium", "high"];
 const MODELS = ["gpt-6-luna", "claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"];
 const DEFAULT_SETTINGS = {
   compress: { longest_side: 1600, compression: 15 },
-  transcribe: { model: "gpt-6-luna", reasoning: "low", base: "plain", addons: [], retry_unclear: 0 },
-  extract: { model: "gpt-6-luna", reasoning: "low", base: "graph-this-document", addons: [], images: "always" },
+  transcribe: { model: "gpt-6-luna", reasoning: "low", base: "plain", addon: null, retry_unclear: 0 },
+  extract: { model: "gpt-6-luna", reasoning: "low", base: "graph-this-document", addon: null, images: "always" },
 };
 function loadSettings() {
   const fresh = structuredClone(DEFAULT_SETTINGS);
@@ -487,6 +487,7 @@ function loadSettings() {
     for (const step of Object.keys(fresh)) Object.assign(fresh[step], saved[step] || {});
   } catch {}
   delete fresh.compress.quality; // a setting from before compression
+  for (const step of Object.keys(fresh)) delete fresh[step].addons; // a list from before one add-on
   return fresh;
 }
 
@@ -517,9 +518,9 @@ const state = {
   promptPart: remembered("promptPart", "base"),           // base, add, or full
   newName: "",                                             // the name typed for a new variant
   drafts: JSON.parse(remembered("drafts", "{}")),         // unsaved prompt text, by draft key
-  texts: { transcribe: { base: {}, addons: {} }, extract: { base: {}, addons: {} } }, // saved prompt text
+  texts: { transcribe: { base: {}, addon: {} }, extract: { base: {}, addon: {} } }, // saved prompt text
   showError: false,
-  keys: {}, samples: [], prompts: { transcribe: { base: [], addons: [] }, extract: { base: [], addons: [] } },
+  keys: {}, samples: [], prompts: { transcribe: { base: [], addon: [] }, extract: { base: [], addon: [] } },
   settings: loadSettings(),
   tabs: { transcribe: remembered("tab-transcribe", "text"), extract: remembered("tab-extract", "graph") },
   show: remembered("show", "json"),    // the graph: json or drawn
@@ -559,7 +560,7 @@ $("mode").onclick = () => { keep("railMode", state.railMode === "files" ? "runs"
 
 function sampleName(s) { return s.sample.split("/").pop(); }
 function when(s) { return s.started.replace("T", " ").slice(0, 16); }
-function how(st) { const x = st.extract; return `${x.model} · ${x.reasoning} · ${x.base}${x.addons.map((a) => " + " + a).join("")}`; }
+function how(st) { const x = st.extract; return `${x.model} · ${x.reasoning} · ${x.base}${x.addon ? " + " + x.addon : ""}`; }
 function found(s) {
   if (s.running) return "running…";
   if (s.error) return `<span class="dot"></span>failed in ${esc(s.error.split(":")[0])}`;
@@ -969,10 +970,6 @@ function pills(path, kind, options, current) {
   return `<span class="pills">${options.map(([v, label]) =>
     `<button class="pill ${String(current) === String(v) ? "on" : ""}" data-set="${path}" data-kind="${kind}" data-value="${esc(v)}">${esc(label)}</button>`).join("")}</span>`;
 }
-function addonPills(path, options, current) {
-  return `<span class="pills">${options.map((o) =>
-    `<button class="pill ${current.includes(o) ? "on" : ""}" data-toggle="${path}" data-value="${esc(o)}">${esc(o)}</button>`).join("")}</span>`;
-}
 function row(label, body) { return `<div class="row"><span class="lbl">${label}</span>${body}</div>`; }
 
 function stepHTML() {
@@ -1217,7 +1214,6 @@ $("main").addEventListener("click", async (e) => {
       : el.dataset.kind === "bool" ? el.dataset.value === "true" : el.dataset.value;
     return setSetting(el.dataset.set, v);
   }
-  if ((el = hit("[data-toggle]"))) return toggleAddon(el.dataset.toggle, el.dataset.value);
   if ((el = hit("[data-info]"))) { state.showInfo = !state.showInfo; remember("showInfo", state.showInfo ? "yes" : "no"); return renderAll(); }
   if ((el = hit("#error"))) { state.showError = !state.showError; return renderAll(); }
 });

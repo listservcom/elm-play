@@ -40,7 +40,7 @@ def unclear_count(text: str | None) -> int:
 
 
 def transcribe(pages: list[Page], settings: Transcribe, ask=ask) -> Transcribed:
-    instructions = prompts.compose("transcribe", settings.base, settings.addons)
+    instructions = prompts.compose("transcribe", settings.base, settings.addon)
     n = len(pages)
     text = f"Transcribe the {'page' if n == 1 else f'{n} pages'} attached."
     call = ask(

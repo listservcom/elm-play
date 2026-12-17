@@ -2,9 +2,9 @@
 
 {
   "compress":     {"longest_side": 1600, "compression": 15},
-  "transcribe": {"model": "gpt-6-luna", "reasoning": "low", "base": "plain", "addons": []},
+  "transcribe": {"model": "gpt-6-luna", "reasoning": "low", "base": "plain", "addon": None},
   "extract":    {"model": "gpt-6-luna", "reasoning": "low", "base": "graph-this-document",
-                 "addons": [], "images": "always"}
+                 "addon": None, "images": "always"}
 }
 """
 
@@ -34,8 +34,8 @@ class AskSettings(BaseModel):
     'none': reasoning models refuse it, and the newer Claude models reject any value but their default."""
     base: str
     """The stable part of the prompt: prompts/<step>/base/<base>.md"""
-    addons: list[str] = []
-    """Add-ons tried on top of the base, in order: prompts/<step>/addons/<name>.md"""
+    addon: str | None = None
+    """The one add-on on top of the base: prompts/<step>/addon/<name>.md. None leaves it out."""
 
 
 class Transcribe(AskSettings):

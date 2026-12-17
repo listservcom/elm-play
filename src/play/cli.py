@@ -9,7 +9,7 @@
     play prompt                      show the prompt that would be sent
     play prompt --save-as-base NAME  keep the base + add-ons you chose as a new base
 
-Settings for extract (run and prompt): --model, --reasoning, --base, --addon (repeat for several),
+Settings for extract (run and prompt): --model, --reasoning, --base, --addon (one),
     --no-images (don't send pages along with the text).
 Settings for the other steps: --longest-side, --compression (compress); --transcribe-model,
     --transcribe-reasoning, --transcribe-base, --transcribe-addon (transcribe).
@@ -37,8 +37,8 @@ def settings_from(args: argparse.Namespace) -> Settings:
         for name in ("model", "reasoning", "base"):
             if value := getattr(args, prefix + name):
                 setattr(step, name, value)
-        if addons := getattr(args, prefix + "addon"):
-            step.addons = addons
+        if addon := getattr(args, prefix + "addon"):
+            step.addon = addon
     if args.no_images:
         s.extract.images = "never"
     return s
@@ -47,7 +47,7 @@ def settings_from(args: argparse.Namespace) -> Settings:
 def describe(s: runs.Summary) -> str:
     """One line for a run: what it used and what it found."""
     st = s.settings.extract
-    prompt = st.base + "".join(f" + {a}" for a in st.addons)
+    prompt = st.base + (f" + {st.addon}" if st.addon else "")
     pages = f"{s.pages} page{'s' if s.pages != 1 else ''}, " if s.pages else ""
     if s.running:
         found = "running"
@@ -135,7 +135,7 @@ def studio(args: argparse.Namespace) -> int:
 
 def prompt(args: argparse.Namespace) -> int:
     step = getattr(settings_from(args), args.step)
-    text = prompts.compose(args.step, step.base, step.addons)
+    text = prompts.compose(args.step, step.base, step.addon)
     if args.save_as_base:
         vid = prompts.create(args.step, "base", args.save_as_base, text)
         print(f"saved base {args.save_as_base} as {vid}")
@@ -153,7 +153,7 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--model")
         p.add_argument("--reasoning", choices=levels)
         p.add_argument("--base", help="a name in prompts/extract/base/")
-        p.add_argument("--addon", action="append", help="a name in prompts/extract/addons/")
+        p.add_argument("--addon", help="a name in prompts/extract/addon/ (none if left out)")
         p.add_argument("--no-images", action="store_true", help="extract gets text only")
         p.add_argument(
             "--longest-side", type=int, help="compress pages to this many pixels (0: original)"
@@ -164,7 +164,7 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--transcribe-model")
         p.add_argument("--transcribe-reasoning", choices=levels)
         p.add_argument("--transcribe-base", help="a name in prompts/transcribe/base/")
-        p.add_argument("--transcribe-addon", action="append", help="in prompts/transcribe/addons/")
+        p.add_argument("--transcribe-addon", help="a name in prompts/transcribe/addon/")
 
     def add_view(p: argparse.ArgumentParser) -> None:
         p.add_argument("--view", choices=["compact", "full"], default="compact")

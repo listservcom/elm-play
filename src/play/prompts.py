@@ -27,8 +27,19 @@ def _dir(step: str, section: str, root: Path) -> Path:
     return root / step / section
 
 
-def sections(step: str, root: Path = PROMPTS) -> list[str]:
-    """The sections a step has: folders with an index. Folders starting with _ are not sections."""
+# The sections a step may have, in order. A section is a unique name, not a type.
+# Every step has base and addon for now; a step can get its own list in STEP_SECTIONS later.
+DEFAULT_SECTIONS = ("base", "addon")
+STEP_SECTIONS: dict[str, tuple[str, ...]] = {}
+
+
+def sections_for(step: str) -> tuple[str, ...]:
+    """The sections a step may use, in order."""
+    return STEP_SECTIONS.get(step, DEFAULT_SECTIONS)
+
+
+def folders(step: str, root: Path = PROMPTS) -> list[str]:
+    """The section folders on disk for a step: folders with an index. Folders starting with _ are not sections."""
     d = root / step
     if not d.is_dir():
         return []
@@ -159,20 +170,20 @@ def update(
         _save_index(step, section, idx, root)
 
 
-def compose(step: str, base: str, addons: list[str], root: Path = PROMPTS) -> str:
-    """The whole prompt for the steps that ask a model: the base, then each add-on, by name."""
-    parts = [read(step, "base", base, root)] + [read(step, "addons", a, root) for a in addons]
+def compose(step: str, base: str, addon: str | None, root: Path = PROMPTS) -> str:
+    """The whole prompt for the steps that ask a model: the base, then the add-on if there is one."""
+    parts = [read(step, "base", base, root)] + ([read(step, "addon", addon, root)] if addon else [])
     return "\n\n".join(parts) + "\n"
 
 
-def used(step: str, base: str, addons: list[str], root: Path = PROMPTS) -> dict:
-    """What a run records: the id and name of the base and of each add-on it used."""
+def used(step: str, base: str, addon: str | None, root: Path = PROMPTS) -> dict:
+    """What a run records: the id and name of the base and of the add-on it used (None if no add-on)."""
 
     def ref(section: str, name: str) -> dict:
         vid, entry = find(step, section, name, root)
         return {"id": vid, "name": entry["name"]}
 
-    return {"base": ref("base", base), "addons": [ref("addons", a) for a in addons]}
+    return {"base": ref("base", base), "addon": ref("addon", addon) if addon else None}
 
 
 def record(settings, root: Path = PROMPTS) -> dict:
@@ -184,16 +195,20 @@ def record(settings, root: Path = PROMPTS) -> dict:
     for step in STEPS:
         s = getattr(settings, step)
         try:
-            out[step] = used(step, s.base, s.addons, root)
+            out[step] = used(step, s.base, s.addon, root)
         except FileNotFoundError:
             out[step] = None
     return out
 
 
 def check(step: str, root: Path = PROMPTS) -> list[str]:
-    """Problems in a step's sections: index entries with no file, and files with no index entry."""
+    """Problems in a step's sections: index entries with no file, files with no index entry, and folders
+    that are not sections the step may use."""
     problems = []
-    for section in sections(step, root):
+    for folder in folders(step, root):
+        if folder not in sections_for(step):
+            problems.append(f"{step}/{folder} is a folder but not a section of {step}")
+    for section in folders(step, root):
         d = _dir(step, section, root)
         idx = index(step, section, root)
         listed = {e["file"] for e in idx.values()}
@@ -219,7 +234,10 @@ def migrate(root: Path = PROMPTS) -> list[str]:
         step_dir = root / step
         if not step_dir.is_dir():
             continue
-        for section in ("base", "addons"):
+        if (step_dir / "addons").is_dir() and not (step_dir / "addon").exists():
+            (step_dir / "addons").rename(step_dir / "addon")
+            done.append(f"{step}: addons renamed to addon")
+        for section in sections_for(step):
             d = step_dir / section
             if not d.is_dir() or (d / "index.json").exists():
                 continue

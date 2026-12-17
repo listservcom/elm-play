@@ -41,7 +41,8 @@ def prompt_line(settings: dict, used: dict | None, steps: set[str]) -> str:
         rec = (used or {}).get(step) or {}
         base_ref = rec.get("base") or {}
         base = s["base"] + (f" [{base_ref['id']}]" if base_ref.get("id") else "")
-        adds = [f"{r['name']} [{r['id']}]" for r in rec.get("addons") or []] or list(s["addons"])
+        add = rec.get("addon")
+        adds = [f"{add['name']} [{add['id']}]"] if add else ([s["addon"]] if s.get("addon") else [])
         out.append(f"{step}: {' + '.join([base, *adds])}")
     return " · ".join(out)
 

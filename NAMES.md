@@ -6,7 +6,8 @@ in code yet. When a word changes, change it here first.
 | Word | Means |
 | --- | --- |
 | sample | a file we put in: a text, a photo, a PDF |
-| step | one thing done to a sample: read, compress, transcribe, extract |
+| tool | one thing that can be done to a sample, with its own settings and prompt: read, compress, transcribe, extract |
+| step | a tool used in a run's sequence, at its place in that sequence: "run from step 3", "the step before" |
 | read | step 1: a file becomes text, or pages |
 | page | one image of a sample: a photo, or one sheet of a scanned PDF |
 | compress | step 2: pages become smaller pages, to cost less to send |
@@ -14,17 +15,17 @@ in code yet. When a word changes, change it here first.
 | extract | step 4: text becomes a graph, by asking a model |
 | run | one pass of the steps over one sample, saved as a folder in `work/runs/` |
 | summary | a run at a glance: settings, counts, problems, error (`summary.json`) |
-| settings | what you choose for a run, step by step: size and quality; model, reasoning, base, add-ons |
+| settings | what you choose for a run, step by step: size and quality; model, reasoning, base, add-on |
 | model | the AI model we ask, like gpt-6-luna or claude-sonnet-5-5 |
 | reasoning | how hard the model thinks first: none, low, medium, high |
-| prompt | the instructions sent to the model: a base plus add-ons |
+| prompt | the instructions sent to the model: a base plus an add-on (or none) |
 | section | a named part of a prompt's storage: `prompts/<step>/<section>/`, with an index and one file per variant |
 | variant | one prompt text in a section: a file `<name>.md`, listed in the section's `index.json` |
 | variant id | a stable id for a variant (`v_` plus hex), kept when the variant is renamed; references use it |
 | variant note | free text about a variant, kept in its index entry (not a `note` in `notes/`) |
 | prompts used | the variant id and name of each base and add-on a run used, per step: `prompts_used` in `summary.json` |
 | base | the stable part of a prompt: the `base` section |
-| add-on | a small piece tried on top of a base: a variant in the `addons` section |
+| add-on | the one small piece on top of a base, chosen per run (or none): a variant in the `addon` section |
 | call | one question to a model and its answer: what we sent, what came back |
 | graph | nodes and edges |
 | node | one thing in a graph; just an id for now (n1, n2, ...) |

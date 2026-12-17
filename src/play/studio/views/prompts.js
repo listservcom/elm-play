@@ -2,7 +2,9 @@
 // Loaded before the page's main script; it uses the page's state and helpers as globals.
 
 const draftKey = (step, part, name) => `${step}|${part}|${name}`;
-const promptKeys = (step, part) => (part === "base" ? [state.settings[step].base] : state.settings[step].addons);
+const promptKeys = (step, part) => (part === "base" ? [state.settings[step].base] : state.settings[step].addon ? [state.settings[step].addon] : []);
+// the add-on choices: none, or one of the variants in the add-on section
+const addonOptions = (step) => [["", "none"], ...variantsOf(step, "addon").map((v) => [v.name, v.name])];
 const savedText = (step, part, name) => (state.texts[step][part] || {})[name] ?? "";
 const shownText = (step, part, name) => {
   const k = draftKey(step, part, name);
@@ -19,7 +21,7 @@ async function loadPromptTexts() { state.texts = await (await fetch("/api/prompt
 // the whole prompt as the model will get it, drafts included
 function composedText(step) {
   const c = state.settings[step];
-  return [shownText(step, "base", c.base), ...c.addons.map((a) => shownText(step, "addons", a))]
+  return [shownText(step, "base", c.base), ...(c.addon ? [shownText(step, "addon", c.addon)] : [])]
     .map((s) => s.trim()).join("\n\n") + "\n";
 }
 
@@ -49,13 +51,13 @@ function promptPanel(step, detail = false) {
     const used = state.info && state.info.summary && state.info.summary.prompts_used
       ? state.info.summary.prompts_used[step] : null;
     const base = used && used.base ? `${used.base.name} [${used.base.id}]` : "";
-    const adds = used && used.addons ? used.addons.map((a) => `${a.name} [${a.id}]`).join(" + ") : "";
+    const adds = used && used.addon ? `${used.addon.name} [${used.addon.id}]` : "";
     const ran = state.info && state.info.steps[step] ? state.info.steps[step].prompt : null;
     return `<div class="pwrap detail"><div class="ptabs"><div class="tabs"><span class="plab">prompt</span><span class="vused">${esc([base, adds].filter(Boolean).join(" · "))}</span></div></div>
       <pre class="ptext full">${esc(ran ?? "")}</pre></div>`;
   }
   const part = state.promptPart;
-  const tabs = [["base", "base"], ["addons", "add-ons"], ["full", "full"]]
+  const tabs = [["base", "base"], ["addon", "add-on"], ["full", "full"]]
     .map(([v, name]) => `<button class="tab ${part === v ? "on" : ""}" data-part="${v}">${name}</button>`).join("");
   const dirty = part !== "full" && partDirty(step, part);
   const edited = dirty ? ` <span class="vedit">· edited</span>` : "";
@@ -69,9 +71,9 @@ function promptPanel(step, detail = false) {
     body = `${pills(`${step}.base`, "text", options, state.settings[step].base)}`
       + variantBlock(step, "base", state.settings[step].base);
   } else {
-    const names = variantsOf(step, "addons").map((v) => v.name);
-    body = `${addonPills(`${step}.addons`, names, state.settings[step].addons)}`
-      + state.settings[step].addons.map((n) => variantBlock(step, "addons", n)).join("");
+    const addon = state.settings[step].addon || "";
+    body = `${pills(`${step}.addon`, "text", addonOptions(step), addon)}`
+      + (addon ? variantBlock(step, "addon", addon) : "");
   }
   return `<div class="pwrap">${bar}${body}${newVariantBar(part)}</div>`;
 }
@@ -97,7 +99,7 @@ function editorHTML(step) {
         + row("temperature", pills(`${step}.temperature`, "temp", [["off", "off"], [0, "0"], [0.3, "0.3"], [0.7, "0.7"], [1, "1"]], c.temperature === null ? "off" : (c.temperature ?? 0))
           + (c.temperature !== null && (c.model.startsWith("claude") || c.reasoning !== "none") ? ` <span class="note">not sent</span>` : ""))
         + row("base prompt", pills(`${step}.base`, "text", variantsOf(step, "base").map((b) => [b.name, b.name]), c.base))
-        + row("add-ons", addonPills(`${step}.addons`, variantsOf(step, "addons").map((a) => a.name), c.addons));
+        + row("add-on", pills(`${step}.addon`, "text", addonOptions(step), c.addon || ""));
       if (step === "transcribe") {
         body += row("re-read", pills("transcribe.retry_unclear", "num", [[0, "off"], [1, "1+ unclear"], [3, "3+"], [5, "5+"]], c.retry_unclear ?? 0));
       }
@@ -162,7 +164,7 @@ async function newVariant(part) {
   if (!res.ok) return alert((await res.json()).error);
   state.newName = "";
   if (part === "base") state.settings[step].base = name;
-  else if (!state.settings[step].addons.includes(name)) state.settings[step].addons = [...state.settings[step].addons, name];
+  else state.settings[step].addon = name;
   saveSettings();
   await Promise.all([loadStatus(), loadPromptTexts()]);
   $("pane")._html = null;
@@ -173,12 +175,6 @@ function saveSettings() { remember("settings", JSON.stringify(state.settings)); 
 function setSetting(path, value) {
   const [step, field] = path.split(".");
   state.settings[step][field] = value;
-  saveSettings(); renderAll();
-}
-function toggleAddon(path, name) {
-  const [step] = path.split(".");
-  const list = state.settings[step].addons;
-  state.settings[step].addons = list.includes(name) ? list.filter((a) => a !== name) : [...list, name];
   saveSettings(); renderAll();
 }
 

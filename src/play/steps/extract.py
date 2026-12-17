@@ -22,7 +22,7 @@ class Extracted(BaseModel):
 
 def extract(text: str, settings: Extract, pages: list[Page] | None = None, ask=ask) -> Extracted:
     """pages: the pages the transcript came from, sent along as settings.images says."""
-    instructions = prompts.compose("extract", settings.base, settings.addons)
+    instructions = prompts.compose("extract", settings.base, settings.addon)
     wanted = settings.images == "always" or (
         settings.images == "unclear" and unclear_count(text) > 0
     )

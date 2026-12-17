@@ -24,7 +24,6 @@ from play.steps.read import IMAGE_FILES, TEXT_FILES
 
 PAGE = Path(__file__).with_name("page.html")
 PROMPT_STEPS = ("transcribe", "extract")
-PROMPT_SECTIONS = ("base", "addons")
 UI_DIR = Path(__file__).with_name("ui")
 STATIC_DIRS = {"ui": UI_DIR, "views": Path(__file__).with_name("views")}
 UI_TYPES = {".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8"}
@@ -99,7 +98,7 @@ def prompt_texts() -> dict:
                 v["name"]: prompts.read(step, section, v["id"])
                 for v in prompts.variants(step, section)
             }
-            for section in PROMPT_SECTIONS
+            for section in prompts.sections_for(step)
         }
         for step in PROMPT_STEPS
     }
@@ -113,7 +112,7 @@ def prompt_options() -> dict:
                 {k: v[k] for k in ("id", "name", "notes", "created_at", "updated_at")}
                 for v in prompts.variants(step, section)
             ]
-            for section in PROMPT_SECTIONS
+            for section in prompts.sections_for(step)
         }
         for step in PROMPT_STEPS
     }
@@ -355,7 +354,11 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path.startswith("/api/prompts/"):
                 # /api/prompts/<step>/<section> makes a variant; /api/prompts/<step>/<section>/<ref> changes one
                 rest = [unquote(x) for x in self.path.removeprefix("/api/prompts/").split("/")]
-                if len(rest) < 2 or rest[0] not in PROMPT_STEPS or rest[1] not in PROMPT_SECTIONS:
+                if (
+                    len(rest) < 2
+                    or rest[0] not in PROMPT_STEPS
+                    or rest[1] not in prompts.sections_for(rest[0])
+                ):
                     raise ValueError("no such prompt")
                 step, section, body = rest[0], rest[1], json.loads(data or b"{}")
                 if len(rest) == 2:

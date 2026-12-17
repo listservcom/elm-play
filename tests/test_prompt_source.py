@@ -13,4 +13,4 @@ def test_a_run_records_the_prompt_ids_it_used(tmp_path):
     used = json.loads((folder / "summary.json").read_text())["prompts_used"]["extract"]
     assert used["base"]["name"] == Settings().extract.base
     assert used["base"]["id"].startswith("v_")
-    assert used["addons"] == []
+    assert used["addon"] is None

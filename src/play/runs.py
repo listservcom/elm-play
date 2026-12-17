@@ -67,7 +67,7 @@ class Summary(BaseModel):
     batch: str = ""
     """The batch that made this run, if any. Batch runs stay out of the normal runs list."""
     prompts_used: dict = {}
-    """The version of each prompt part this run sent: {"extract": {"base": "v2", "addons": "v1"}, ...}."""
+    """The prompt this run sent, per step: the id and name of its base and add-on."""
     pages: int = 0
     nodes: int | None = None
     edges: int | None = None
