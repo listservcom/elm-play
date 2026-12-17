@@ -249,7 +249,8 @@ function drawGraph(g) {
     const node = e.target;
     menuEl = document.createElement("div");
     menuEl.className = "gmenu";
-    menuEl.innerHTML = `<button data-show-neighbours>Show neighbours</button>` + (state.focus ? `<button data-unfocus>Unfocus</button>` : "");
+    // while neighbours are highlighted, the menu only offers Unfocus
+    menuEl.innerHTML = state.focus ? `<button data-unfocus>Unfocus</button>` : `<button data-show-neighbours>Show neighbours</button>`;
     menuEl.style.left = e.renderedPosition.x + 8 + "px";
     menuEl.style.top = e.renderedPosition.y + 8 + "px";
     // the drawing must not see presses on the menu (its tap would close the menu before the click lands)

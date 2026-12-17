@@ -19,12 +19,8 @@
             padding: 0 calc(var(--indent-r) + 44px + 14px); transition: transform .22s cubic-bezier(.2,.8,.2,1); }
   /* the view tabs sit in the middle; the selected one has a thin line on the bar's lower edge */
   /* the sample's name: absolute, so it takes no room from the tabs and the controls */
-  #topbar .toptitle { position: absolute; left: var(--indent-l); top: 0; bottom: 0; display: flex; align-items: center; max-width: calc(50% - 100px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 600; }
+  #topbar .toptitle { position: absolute; left: var(--indent-l); top: 0; bottom: 0; display: flex; align-items: center; max-width: calc(50% - 100px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 500; }
   #topbar .tabs { grid-column: 2; justify-self: center; display: flex; align-items: stretch; gap: 28px; }
-  #topbar .tab { position: relative; display: flex; align-items: center; padding: 0 2px; text-decoration: none; color: var(--soft); }
-  #topbar .tab:hover { color: var(--ink); }
-  #topbar .tab.on { color: var(--ink); text-decoration: none; }
-  #topbar .tab.on::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--accent); }
   #topbar .controls { grid-column: 3; justify-self: end; display: flex; align-items: center; gap: 2px; }
   /* the fab is part of the top bar's layer and never moves; closed, it is see-through so the content under it shows */
   #topfab { position: fixed; top: 8px; right: var(--indent-r); z-index: 10; width: 44px; height: 26px; padding: 0;
@@ -38,9 +34,24 @@
   body[data-top="closed"] #topbar .topbar-row { transform: translateY(-100%); }
   #shell { display: flex; flex: 1; min-height: 0; min-width: 0; }
   /* design has its own workspace; the run rails and views are hidden while it is shown */
-  #designpane { display: none; }
-  body[data-view="design"] #designpane { display: flex; flex: 1; min-height: 0; align-items: center; justify-content: center; color: var(--soft); }
-  body[data-view="design"] #rail, body[data-view="design"] #steps, body[data-view="design"] #main > :not(#designpane) { display: none !important; }
+  /* the design view: its own left rail (the tools), and the workspace in the main column */
+  #drail { display: none; }
+  body[data-view="design"] #drail { display: flex; width: 290px; flex: none; flex-direction: column; background: var(--side); }
+  body[data-view="design"] #drail.collapsed { width: 52px; }
+  body[data-view="design"] #drail .bar { padding: 0 10px 0 12px; }
+  body[data-view="design"] #drail.collapsed #toolslist { display: none; }
+  body[data-view="design"] #rail { display: none !important; }
+  body[data-view="design"] #sgear { display: none; }
+  .dsec { padding: 12px 18px; border-bottom: 1px solid var(--line); }
+  .dsec h3 { margin: 0 0 6px; font-size: 12px; font-weight: 500; color: var(--soft); }
+  .usedrow { display: block; padding: 4px 0; font-size: 13px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #toolslist { flex: 1; min-height: 0; overflow-y: auto; padding: 6px 0; }
+  .drow { display: flex; width: 100%; align-items: baseline; gap: 10px; border: 0; background: none; color: var(--soft);
+          font: inherit; font-size: 13px; text-align: left; padding: 8px 18px; }
+  .drow:hover { background: var(--hover); color: var(--ink); }
+  .drow.on { color: var(--ink); background: var(--accent-soft); }
+  .drow .dname { font-weight: 500; }
+  .drow .dval { font-size: 12px; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   button { font: inherit; color: inherit; cursor: pointer; }
   button:disabled { cursor: default; opacity: .4; }
   code { font-family: var(--mono); }
@@ -52,8 +63,8 @@
   aside.dropping { box-shadow: inset 0 0 0 2px var(--accent); }
   /* the right rail: the left rail mirrored. It closes to the right and its toggle sits at the far right */
   aside#steps { width: 290px; flex: none; border-left: 1px solid var(--line); border-right: 0; display: flex; flex-direction: column; background: var(--side); }
-  aside#steps.collapsed { width: 64px; }
-  aside#steps .bar { padding: 0 18px 0 10px; }
+  aside#steps.collapsed { width: 52px; }
+  aside#steps .bar { padding: 0 12px 0 10px; }
   aside#steps .bar .ends { display: flex; gap: 2px; }
   aside#steps.collapsed .bar { justify-content: flex-end; }
   aside#steps.collapsed .bar .ends:first-child, aside#steps.collapsed #stepslist { display: none; }
@@ -61,7 +72,7 @@
   .rsteps { flex: none; }
   .rdetail { flex: 1; min-height: 0; padding: 12px 18px; }
   .bar { display: flex; align-items: center; justify-content: space-between; height: var(--hdr-h); box-sizing: border-box; padding: 0 var(--indent-r) 0 var(--indent-l);
-         padding: 0 10px 0 18px; border-bottom: 1px solid var(--line); }
+         padding: 0 10px 0 12px; border-bottom: 1px solid var(--line); }
   .bar h1 { font-size: 15px; margin: 0; letter-spacing: .02em; }
   .ibtn { border: 0; background: none; color: var(--soft); padding: 6px; border-radius: 8px; display: flex; }
   .ibtn:hover { background: var(--hover); color: var(--ink); }
@@ -106,7 +117,7 @@
   .file.archived .name { color: var(--soft); }
   #deleteall.armed { color: var(--red); }
   [hidden] { display: none !important; }
-  .file .name { font-weight: 600; }
+  .file .name { font-weight: 500; }
   .file .when { color: var(--soft); font-size: 12px; }
   .swipe { position: relative; overflow: hidden; border-bottom: 1px solid var(--line); }
   /* the colour shape: it grows in the space the row leaves behind, its corners round off as it
@@ -155,7 +166,7 @@
   .run:hover { background: var(--hover); }
   .run.on { background: var(--accent-soft); border-left-color: var(--accent); }
   .run.static, .run.static:hover { cursor: default; background: var(--side); }
-  .run .name { font-weight: 600; }
+  .run .name { font-weight: 500; }
   .run .when { color: var(--soft); font-weight: 400; margin-left: 6px; font-size: 12px; }
   .run .how { color: var(--soft); font-size: 12px; white-space: nowrap; overflow: hidden;
               text-overflow: ellipsis; padding-right: 18px; }
@@ -168,7 +179,7 @@
   .run .x:hover { color: var(--ink); background: var(--card); }
   .run .x:disabled { opacity: 0; }
   .empty, .nothing { color: var(--soft); padding: 18px var(--in); }
-  aside.collapsed { width: 64px; }
+  aside.collapsed { width: 52px; }
   /* collapsed: the header stays a row with the same padding, so the toggle does not move;
      only the icons after it go */
   aside#rail.collapsed .bar .ends:not(:first-child), aside#rail.collapsed .filterrow, aside#rail.collapsed #runs { display: none; }
@@ -179,7 +190,7 @@
   /* a hidden icon keeps its slot, so the icons beside it do not move */
   #archtoggle[hidden], #restoreall[hidden], #deleteall[hidden] { display: flex !important; visibility: hidden; }
   .head { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 100%; width: 100%; }
-  .head h2 { margin: 0; font-size: 14px; font-weight: 600; width: var(--hdr-title); flex: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .head h2 { margin: 0; font-size: 14px; font-weight: 500; width: var(--hdr-title); flex: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .htitle { display: flex; align-items: center; gap: 22px; min-width: 0; height: 100%; }
   .hslot { width: var(--hdr-title); flex: none; }
   .htitle .tabs { gap: 16px; flex: none; }
@@ -219,7 +230,7 @@
   .sh .grow { flex: 1; }
   .sh .vpop { left: 8px; top: 100%; }
   .setname { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--ink); font: inherit;
-             font-weight: 600; padding: 8px 0; outline: none; }
+             font-weight: 500; padding: 8px 0; outline: none; }
   .slist { flex: 1; min-height: 0; overflow-y: auto; }
   .scard { display: block; width: 100%; text-align: left; border: 0; background: none; color: var(--ink); font: inherit;
            padding: 10px 18px; border-bottom: 1px solid var(--line); cursor: pointer;
@@ -231,7 +242,7 @@
   .progress { color: var(--soft); font-size: 12px; font-variant-numeric: tabular-nums; margin-right: 8px; }
   .stbl { flex: 1; min-height: 0; overflow-y: auto; }
   .srow { display: flex; align-items: center; gap: 16px; padding: 8px 8px 8px var(--in); border-bottom: 1px solid var(--line); }
-  .sname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .sname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
   .dots { display: flex; gap: 5px; }
   .rd { width: 9px; height: 9px; border-radius: 50%; box-sizing: border-box; display: inline-block; flex: none; }
   .rd.ok { background: var(--accent); }
@@ -266,22 +277,20 @@
   .tool.on { background: var(--accent-soft); box-shadow: inset 0 -2px 0 var(--accent); }
   .tool.off { color: var(--soft); opacity: .6; }
   .tool.editing { background: var(--hover); }
-  .tool .t { font-weight: 600; }
+  .tool .t { font-weight: 500; }
   .tool .v { color: var(--soft); font-size: 12px; line-height: 1.35; }
   .srow { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 26px; }
   .tool .t .dot { position: static; margin-right: 6px; vertical-align: 1px; }
   .tool .v { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-  .tool .srow .play, .tool .srow .gear { position: static; transform: none; flex: none; }
-  .tool .srow .gear { bottom: auto; }
+  .tool .srow .play { position: static; transform: none; flex: none; }
   .tool .srow .gspace { width: 28px; flex: none; }
   .tool + .tool::before { content: "→"; position: absolute; left: -8px; top: 50%; transform: translateY(-50%);
           background: var(--card); color: var(--soft); font-size: 12px; line-height: 1; padding: 3px 0; z-index: 2; }
-  .play, .gear { position: absolute; right: 10px; border: 0; background: none; color: var(--soft);
+  .play { position: absolute; right: 10px; border: 0; background: none; color: var(--soft);
                  padding: 5px; border-radius: 8px; display: flex; opacity: 0; transition: opacity .15s; }
   .play { top: 50%; transform: translateY(-50%); }
-  .gear { bottom: 8px; }
-  .play:hover:not(:disabled), .gear:hover { background: var(--card); color: var(--ink); }
-  .tool:hover .play, .tool:hover .gear, .tool.editing .gear { opacity: 1; }
+  .play:hover:not(:disabled) { background: var(--card); color: var(--ink); }
+  .tool:hover .play { opacity: 1; }
   .play.running { opacity: 1; color: var(--accent); }
   .play.running .ic { animation: spin 1s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
@@ -289,17 +298,19 @@
   /* the bar above what a tool shows: text tabs on the left, two icon slots on the right */
   .tabbar { display: flex; align-items: stretch; justify-content: space-between;
             border-bottom: 1px solid var(--line); padding: 0 var(--indent-r) 0 var(--indent-l); height: var(--sub-h); box-sizing: border-box; }
-  .tabs { display: flex; gap: 22px; align-items: center; }
-  .tab { border: 0; background: none; padding: 0; color: var(--soft); box-shadow: inset 0 -2px 0 transparent; }
+  .tabs { display: flex; gap: 22px; align-items: center; height: 100%; }
+  /* the tab, the same in the top bar and in every header: a selected tab has a teal line on the bar's bottom border */
+  .tab { position: relative; display: flex; align-items: center; height: 100%; padding: 0 2px; border: 0; background: none; color: var(--soft); text-decoration: none; }
   .tab:hover { color: var(--ink); }
-  .tab.on { color: var(--ink); font-weight: 600; box-shadow: inset 0 -2px 0 var(--ink); }
+  .tab.on { color: var(--ink); }
+  .tab.on::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--accent); }
   .controls { display: flex; gap: 4px; align-items: center; }
   .slot { width: var(--sub-ctl); height: var(--sub-ctl); display: flex; align-items: center; justify-content: center;
           border: 0; border-radius: 8px; background: transparent; color: var(--glyph); padding: 0; }
   button.slot.on { color: var(--accent); }
   button.slot:hover { color: var(--ink); background: var(--tile-hover); }
   .slot.wide { width: 84px; gap: 6px; font-size: 12px; color: var(--soft); }
-  .slot.wide span.on { color: var(--ink); font-weight: 600; }
+  .slot.wide span.on { color: var(--ink); font-weight: 500; }
   .slot.ghost { visibility: hidden; }
 
   .notes { padding: 8px var(--in); border-bottom: 1px solid var(--line); font-size: 12.5px; }
@@ -314,7 +325,7 @@
   .sash:hover::after, .sash.dragging::after { background: var(--line); }
   .ph { display: flex; align-items: center; gap: 10px; height: var(--sub-h); box-sizing: border-box; padding: 0 8px 0 var(--in);
         border-bottom: 1px solid var(--line); background: var(--side); font-size: 12px; color: var(--soft); }
-  .ph .pt { font-weight: 600; }
+  .ph .pt { font-weight: 500; }
   .ph .pv { margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .phbtns { display: flex; gap: 4px; }
   .ph .pslot { width: 22px; height: 22px; flex: none; }
@@ -350,7 +361,7 @@
   .dtl .dk { color: var(--soft); }
   .ref { border: 0; background: none; padding: 0; font: inherit; color: var(--ink); cursor: pointer; }
   .ref.dim { color: var(--soft); }
-  .ref.on { color: var(--ink); font-weight: 700; }
+  .ref.on { color: var(--ink); font-weight: 600; }
   .imgs { overflow: auto; flex: 1; padding: 14px var(--in) 30px; display: flex; flex-direction: column; gap: 18px; }
   .pbody pre + .imgs { flex: none; padding-top: 0; }
   figure { margin: 0 auto; width: 100%; max-width: 760px; }
@@ -368,7 +379,7 @@
   .pwrap.detail { flex: 1; min-height: 0; overflow: auto; gap: 6px; padding: 0 var(--in) 30px; }
   .pwrap.detail .ptabs { top: 0; }
   .pwrap .ptabs { margin: 0 calc(-1 * var(--in)); }
-  .plab { font-weight: 600; color: var(--ink); }
+  .plab { font-weight: 500; color: var(--ink); }
   .ptabs .controls .pico.on { color: var(--accent); box-shadow: none; }
   .ptabs .controls .pico:disabled { opacity: .35; cursor: default; }
   .vbtn { display: flex; align-items: center; gap: 7px; border: 0; background: none; color: var(--soft); font: inherit;
@@ -383,7 +394,7 @@
     .wshell[data-rail="open"] > .wrail .wrail-inner { width: 100%; }
   }
   .nrow { padding: 8px 0; border-bottom: 1px solid var(--line); }
-  .nname { padding: 0 var(--in); font-weight: 600; font-size: 13px; }
+  .nname { padding: 0 var(--in); font-weight: 500; font-size: 13px; }
   .nlabel { color: var(--soft); font-weight: 400; font-size: 12px; margin-right: 8px; }
   .vnotes { display: block; width: 100%; border: 0; background: none; color: var(--soft); font: inherit; font-size: 12px; padding: 2px var(--in) 8px; outline: none; }
   .vpop { position: absolute; left: var(--in); top: 100%; z-index: 6; margin-top: 4px; min-width: 220px;
@@ -391,7 +402,7 @@
           border: 1px solid var(--line); border-radius: 8px; }
   .vitem { text-align: left; border: 0; background: none; color: var(--ink); font: inherit; padding: 7px 10px; border-radius: 6px; }
   .vitem:hover { background: var(--hover); }
-  .vitem.on { font-weight: 600; }
+  .vitem.on { font-weight: 500; }
   .vrow { display: flex; align-items: center; gap: 6px; }
   .vname { flex: 1; min-width: 0; border: 0; background: var(--hover); color: var(--ink); font: inherit;
            padding: 7px 10px; border-radius: 6px; outline: none; }
@@ -413,9 +424,7 @@
            border-radius: 6px; outline: 1px solid transparent; outline-offset: 2px; cursor: text; min-height: 1.65em; }
   .ptext:focus { outline-color: var(--line); }
   .ptext.full { cursor: default; }
-  .etitle { display: flex; align-items: center; gap: 22px; font-weight: 600; }
-  .etitle .tab { font-weight: 400; }
-  .etitle .tab.on { font-weight: 600; }
+  .etitle { display: flex; align-items: center; gap: 22px; font-weight: 500; }
   .row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
   .lbl { width: 112px; color: var(--soft); font-size: 12.5px; }
   .pills { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -442,16 +451,15 @@
   .full-row { border-bottom: 1px solid var(--line); }
   .full-row .tool.full { position: relative; padding: 12px 52px 12px var(--in); min-height: 82px; cursor: pointer; }
   .full-row .tool.full .n { color: var(--soft); font-size: 12px; }
-  .full-row .tool.full .t { font-weight: 600; }
+  .full-row .tool.full .t { font-weight: 500; }
   .full-row .tool.full .t .d { color: var(--soft); font-weight: 400; font-size: 12px; }
   .full-row .tool.full .v { color: var(--soft); font-size: 12px; margin-top: 3px; line-height: 1.35; white-space: normal; }
   .full-row .tool.full .dot { position: absolute; left: 10px; top: 14px; }
   .full-row .tool.full .play { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); }
-  .full-row .tool.full .gear { position: absolute; right: 10px; bottom: 8px; }
   .full-row .tool.full.off { color: var(--soft); opacity: .6; }
   .full-row .tool.full.on { background: var(--accent-soft); box-shadow: inset 0 -2px 0 var(--accent); }
   .full-row .tool.full:hover { background: var(--hover); }
-  .full-row .tool.full:hover .play, .full-row .tool.full:hover .gear, .full-row .tool.full.editing .gear { opacity: 1; }
+  .full-row .tool.full:hover .play { opacity: 1; }
   .full-row .tool.full .play.running { opacity: 1; }
 </style>
 </head>
@@ -471,8 +479,8 @@
     </span>
     <span class="ends">
       <button class="ibtn" id="appmode"></button>
-      <button class="ibtn" id="add" data-icon="plus"></button>
       <button class="ibtn" id="mode"></button>
+      <button class="ibtn" id="add" data-icon="plus"></button>
       <button class="ibtn" id="archtoggle" hidden></button><button class="ibtn" id="restoreall" hidden></button><button class="ibtn" id="deleteall" hidden></button>
     </span>
   </div>
@@ -480,8 +488,11 @@
   <div id="runs"></div>
   <input type="file" id="picker" multiple hidden accept=".txt,.md,.jpg,.jpeg,.png,.webp,.pdf">
 </aside>
+<aside id="drail">
+  <div class="bar"><span class="ends"><button class="ibtn" id="dpanel" data-icon="panel" title="hide or show tools"></button></span></div>
+  <div id="toolslist"></div>
+</aside>
 <main id="main">
-  <div id="designpane" class="nothing">Design is next.</div>
   <div id="head"></div>
   <div id="cards"></div>
   <div id="pane" style="flex:1;min-height:0;display:flex;flex-direction:column"></div>
@@ -565,6 +576,7 @@ function loadSettings() {
 const state = {
   runs: [], archived: [], archivedFiles: [], railArchive: false, run: null, info: null,
   workview: remembered("workview", "run"),              // design or run
+  designTool: remembered("designTool", "transcribe"),   // the tool the design view edits
   topOpen: remembered("topbar", "open") !== "closed",   // the top bar, shown or hidden by its fab
   notesRail: remembered("notesRail", "") === "open",  // the notes rail beside a prompt; kept between visits
   railMode: remembered("railMode", "files"),  // files or runs
@@ -637,11 +649,41 @@ $("topfab").addEventListener("click", () => {
 $("topbar").addEventListener("click", (e) => {
   const hit = (sel) => e.target.closest(sel);
   let el;
-  if ((el = hit("[data-view-switch]"))) { state.workview = el.dataset.viewSwitch; remember("workview", state.workview); return drawTop(); }
+  if ((el = hit("[data-view-switch]"))) { state.workview = el.dataset.viewSwitch; remember("workview", state.workview); return renderAll(); }
   if ((el = hit("[data-theme-toggle]"))) return toggleTheme();
 });
 
 /* the rail can be hidden to give the run more room */
+// the design view: the tools in the left rail, and the chosen tool's settings in the workspace
+function renderDesign() {
+  const tool = state.designTool, p = TOOLS.find((x) => x.key === tool);
+  $("fab").hidden = true;
+  setHTML($("toolslist"), TOOLS.map((t) => `<button class="drow ${t.key === tool ? "on" : ""}" data-design-tool="${t.key}">`
+    + `<span class="dname">${esc(t.t)}</span><span class="dval">${state.settings[t.key] ? esc(settingText(t.key, state.settings[t.key])) : ""}</span></button>`).join(""));
+  // transcribe and extract have a prompt; the prompt and config tabs sit in the header
+  const hasPrompt = tool === "transcribe" || tool === "extract";
+  const tabs = hasPrompt
+    ? `<div class="tabs">${["prompt", "config"].map((t) => `<button class="tab ${state.settingsTab === t ? "on" : ""}" data-stab="${t}">${t}</button>`).join("")}</div>`
+    : "";
+  setHTML($("head"), `<header><div class="head"><div class="htitle"><h2>${esc(p.t)}</h2>${tabs}</div></div></header>`);
+  setHTML($("cards"), "");
+  let body = "";
+  if (hasPrompt && state.settingsTab === "prompt") body = `<div class="editor">${promptPanel(tool)}</div>`;
+  else if (state.settings[tool]) body = `<div class="editor">${configBody(tool)}</div>`;
+  setHTML($("pane"), body);
+  setHTML($("stepslist"), designRailHTML(tool));
+}
+$("drail").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-design-tool]");
+  if (b) { keep("designTool", b.dataset.designTool); renderAll(); }
+});
+function setDesignRail(open) {
+  $("drail").classList.toggle("collapsed", !open);
+  remember("designRail", open ? "open" : "closed");
+}
+setDesignRail(remembered("designRail", "open") === "open");
+$("dpanel").onclick = () => setDesignRail($("drail").classList.contains("collapsed"));
+
 function setRail(open) {
   document.querySelector("aside").classList.toggle("collapsed", !open);
   remember("rail", open ? "open" : "closed");
@@ -1026,13 +1068,12 @@ function card(p, s, failedAt) {
   const dot = failedAt === p.key ? `<span class="dot"></span>` : "";
   const flags = `${ran ? (state.tool === p.key ? "on" : "") : "off"} ${state.editing === p.key ? "editing" : ""}`;
   const play = `<button class="play ${running ? "running" : ""}" data-play="${p.key}" ${canPlay || running ? "" : "disabled"}>${running ? icon("loader") : icon("play")}</button>`;
-  const gear = p.key !== "read" ? `<button class="gear" data-gear="${p.key}">${icon("gear")}</button>` : "";
   return `
     <div class="tool full ${flags}" data-tool="${p.key}">
       <div class="n">tool ${p.n}</div>
       <div class="t">${p.t} <span class="d">(${p.d})</span></div>
       <div class="v">${esc(text)}</div>
-      ${dot}${play}${gear}
+      ${dot}${play}
     </div>`;
 }
 
@@ -1079,6 +1120,7 @@ function archiveList() {
 
 function renderAll() {
   drawTop();
+  if (state.workview === "design") return renderDesign();
   const head = $("head"), cards = $("cards"), paneEl = $("pane"), fab = $("fab");
   drawRuns();
   setHTML($("stepslist"), stepsListHTML());
@@ -1312,12 +1354,6 @@ async function mainClick(e) {
   if ((el = hit("#fab"))) return emptyArchive();
   if ((el = hit("[data-play]"))) return runFrom(el.dataset.play);
   if ((el = hit("[data-run-here]"))) return runFrom(el.dataset.runHere);
-  if ((el = hit("[data-gear]"))) {
-    const key = el.dataset.gear;
-    keep("editing", state.editing === key ? null : key);
-    keep("tool", key);
-    return renderAll();
-  }
   if ((el = hit("[data-tool]"))) { keep("tool", el.dataset.tool); keep("editing", null); return renderAll(); }
   if ((el = hit("[data-stab]"))) { keep("settingsTab", el.dataset.stab); return renderAll(); }
   if ((el = hit("[data-part]"))) { keep("promptPart", el.dataset.part); return renderAll(); }

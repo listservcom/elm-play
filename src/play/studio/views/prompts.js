@@ -35,17 +35,39 @@ function variantText(tool, part, name) {
 }
 
 // the notes rail: the variants of the part in view (base or add-on), each with its name and notes
-function notesRailHTML(tool) {
-  const part = state.promptPart === "addon" ? "addon" : "base";
-  const rows = variantsOf(tool, part).map((v) => {
+// one row per variant of a part: its name, and its notes
+function variantRowsHTML(tool, part) {
+  return variantsOf(tool, part).map((v) => {
     const key = `${esc(tool)}|${esc(part)}|${esc(v.id)}`;
     return `<div class="nrow">
       <input class="vname" data-rename="${key}" value="${esc(v.name)}" maxlength="60" aria-label="variant name">
       <input class="vnotes" data-vnotes="${key}" value="${esc(v.notes)}" placeholder="notes" aria-label="notes about ${esc(v.name)}">
     </div>`;
-  });
+  }).join("");
+}
+function notesRailHTML(tool) {
+  const part = state.promptPart === "addon" ? "addon" : "base";
   return railHeadHTML("notes", "data-notes-toggle")
-    + `<div class="rail-body">${rows.join("") || `<div class="empty">No variants yet.</div>`}</div>`;
+    + `<div class="rail-body">${variantRowsHTML(tool, part) || `<div class="empty">No variants yet.</div>`}</div>`;
+}
+
+// the runs that used a variant, from what each run recorded
+function usedRuns(tool, part, vid) {
+  return state.runs.filter((s) => {
+    const used = s.prompts_used && s.prompts_used[tool] && s.prompts_used[tool][part];
+    return used && used.id === vid;
+  });
+}
+
+// the design view's right rail: the notes of the part in view, then the runs that used the selected variant
+function designRailHTML(tool) {
+  if (tool !== "transcribe" && tool !== "extract") return "";
+  const part = state.promptPart === "addon" ? "addon" : "base";
+  const current = variantNamed(tool, part, state.settings[tool][part] || "");
+  const runs = current ? usedRuns(tool, part, current.id) : [];
+  const used = runs.slice(0, 50).map((s) => `<div class="usedrow">${esc(sampleName(s))} · ${esc(s.run)}</div>`).join("");
+  return `<div class="dsec"><h3>notes</h3>${variantRowsHTML(tool, part)}</div>`
+    + (used ? `<div class="dsec"><h3>used in</h3>${used}</div>` : "");
 }
 
 
@@ -75,11 +97,12 @@ function promptPanel(tool, detail = false) {
     current && `<button class="pico" data-delete="${key}" ${part === "base" && variantsOf(tool, "base").length <= 1 ? "disabled" : ""} title="delete this variant">${icon("trash2")}</button>`,
     onVariant && `<button class="pico ${dirty ? "" : "off"}" data-revert title="undo unsaved edits">${icon("rotate-ccw")}</button>`,
     onVariant && `<button class="pico ${dirty ? "" : "off"}" data-save title="save text">${icon("save")}</button>`,
-    onVariant && `<button class="pico ${state.notesRail ? "on" : ""}" data-notes-toggle title="notes">${icon("notebook-pen")}</button>`,
+    onVariant && state.workview !== "design" && `<button class="pico ${state.notesRail ? "on" : ""}" data-notes-toggle title="notes">${icon("notebook-pen")}</button>`,
   ].filter(Boolean).join("");
   const bar = `<div class="ptabs"><div class="tabs">${tabs}${edited}</div><div class="controls">${controls}</div></div>`;
   // the notes rail belongs to the base or add-on in view, so it is not offered on full
-  const shell = (main) => workShellHTML({ main, rail: notesRailHTML(tool), open: state.notesRail && onVariant });
+  // in the design view the notes sit in the right rail instead
+  const shell = (main) => state.workview === "design" ? main : workShellHTML({ main, rail: notesRailHTML(tool), open: state.notesRail && onVariant });
   if (part === "full") return `<div class="pwrap">${bar}${shell(`<pre class="ptext full">${esc(composedText(tool))}</pre>`)}</div>`;
   let body;
   if (part === "base") {
@@ -92,35 +115,41 @@ function promptPanel(tool, detail = false) {
   return `<div class="pwrap">${bar}${shell(body)}</div>`;
 }
 
+// the settings of a tool: its model, reasoning and so on (compress has its own)
+function configBody(tool) {
+  const c = state.settings[tool];
+  if (tool === "compress") {
+    return row("longest side", pills("compress.longest_side", "num",
+        [[1200, "1200 px"], [1600, "1600 px"], [2400, "2400 px"], [0, "original"]], c.longest_side))
+      + row("compression", `<span class="slider"><input type="range" class="range" min="0" max="90" tool="5" value="${c.compression}" data-range><span class="pct">${c.compression}%</span></span>`);
+  }
+  const models = MODELS.includes(c.model) ? MODELS : [...MODELS, c.model];
+  let body = row("model", pills(`${tool}.model`, "text", models.map((m) => [m, m]), c.model)
+      + (keysMissing(c.model) ? ` <span class="warn">key not set</span>` : ""))
+    + row("reasoning", pills(`${tool}.reasoning`, "text", LEVELS.map((l) => [l, l]), c.reasoning))
+    + row("temperature", pills(`${tool}.temperature`, "temp", [["off", "off"], [0, "0"], [0.3, "0.3"], [0.7, "0.7"], [1, "1"]], c.temperature === null ? "off" : (c.temperature ?? 0))
+      + (c.temperature !== null && (c.model.startsWith("claude") || c.reasoning !== "none") ? ` <span class="note">not sent</span>` : ""))
+    + row("base prompt", pills(`${tool}.base`, "text", variantsOf(tool, "base").map((b) => [b.name, b.name]), c.base))
+    + row("add-on", pills(`${tool}.addon`, "text", addonOptions(tool), c.addon || ""));
+  if (tool === "transcribe") {
+    body += row("re-read", pills("transcribe.retry_unclear", "num", [[0, "off"], [1, "1+ unclear"], [3, "3+"], [5, "5+"]], c.retry_unclear ?? 0));
+  }
+  if (tool === "extract") {
+    body += row("pages", pills("extract.images", "text", [["always", "always"], ["unclear", "when unclear"], ["never", "text only"]], c.images ?? "always"));
+  }
+  return body;
+}
+
 function editorHTML(tool) {
   const c = state.settings[tool];
   const title = TOOLS.find((p) => p.key === tool).t;
   const canRun = !!state.info && !state.info.summary.running;
   let stabs = "", body;
   if (tool === "compress") {
-    body = row("longest side", pills("compress.longest_side", "num",
-        [[1200, "1200 px"], [1600, "1600 px"], [2400, "2400 px"], [0, "original"]], c.longest_side))
-      + row("compression", `<span class="slider"><input type="range" class="range" min="0" max="90" tool="5" value="${c.compression}" data-range><span class="pct">${c.compression}%</span></span>`);
+    body = configBody(tool);
   } else {
     stabs = ["prompt", "config"].map((t) => `<button class="tab ${state.settingsTab === t ? "on" : ""}" data-stab="${t}">${t}</button>`).join("");
-    if (state.settingsTab === "prompt") {
-      body = promptPanel(tool);
-    } else {
-      const models = MODELS.includes(c.model) ? MODELS : [...MODELS, c.model];
-      body = row("model", pills(`${tool}.model`, "text", models.map((m) => [m, m]), c.model)
-          + (keysMissing(c.model) ? ` <span class="warn">key not set</span>` : ""))
-        + row("reasoning", pills(`${tool}.reasoning`, "text", LEVELS.map((l) => [l, l]), c.reasoning))
-        + row("temperature", pills(`${tool}.temperature`, "temp", [["off", "off"], [0, "0"], [0.3, "0.3"], [0.7, "0.7"], [1, "1"]], c.temperature === null ? "off" : (c.temperature ?? 0))
-          + (c.temperature !== null && (c.model.startsWith("claude") || c.reasoning !== "none") ? ` <span class="note">not sent</span>` : ""))
-        + row("base prompt", pills(`${tool}.base`, "text", variantsOf(tool, "base").map((b) => [b.name, b.name]), c.base))
-        + row("add-on", pills(`${tool}.addon`, "text", addonOptions(tool), c.addon || ""));
-      if (tool === "transcribe") {
-        body += row("re-read", pills("transcribe.retry_unclear", "num", [[0, "off"], [1, "1+ unclear"], [3, "3+"], [5, "5+"]], c.retry_unclear ?? 0));
-      }
-      if (tool === "extract") {
-        body += row("pages", pills("extract.images", "text", [["always", "always"], ["unclear", "when unclear"], ["never", "text only"]], c.images ?? "always"));
-      }
-    }
+    body = state.settingsTab === "prompt" ? promptPanel(tool) : configBody(tool);
   }
   return `<div class="editor">
       <div class="etitle"><span>${esc(title)}</span>${stabs}
@@ -197,7 +226,7 @@ async function deleteVariant(key) {
 }
 
 // save the text that was edited, variant by variant: each one that changed is written in place
-async function savePart(tool = state.editing || state.tool, part = state.promptPart) {
+async function savePart(tool = promptTool(), part = state.promptPart) {
   for (const name of promptKeys(tool, part)) {
     if (!isDirty(tool, part, name)) continue;
     const res = await fetch(`/api/prompts/${tool}/${part}/${encodeURIComponent(name)}`, {
@@ -214,15 +243,21 @@ async function savePart(tool = state.editing || state.tool, part = state.promptP
 }
 
 // leaving the editor saves its unsaved text: a press outside it, or the page closing
+// the tool whose prompt is open: the editor's, or the design view's (none in the run view)
+function openPromptTool() {
+  return state.editing || (state.workview === "design" ? state.designTool : null);
+}
+function promptTool() { return openPromptTool() || state.tool; }
+
 function editorLeaving(target) {
-  const tool = state.editing;
+  const tool = openPromptTool();
   if (!tool || (target && target.closest && target.closest(".editor"))) return;
   for (const part of ["base", "addon"]) {
     if (partDirty(tool, part)) savePart(tool, part);
   }
 }
 window.addEventListener("pagehide", () => {
-  const tool = state.editing;
+  const tool = openPromptTool();
   if (!tool) return;
   for (const part of ["base", "addon"]) for (const name of promptKeys(tool, part)) {
     if (!isDirty(tool, part, name)) continue;
@@ -246,7 +281,7 @@ async function saveNotes(el) {
 }
 
 function revertPart() {
-  const tool = state.editing || state.tool, part = state.promptPart;
+  const tool = promptTool(), part = state.promptPart;
   for (const name of promptKeys(tool, part)) delete state.drafts[draftKey(tool, part, name)];
   saveDrafts();
   $("pane")._html = null; // typed text is not in the cache, so redraw the pane
