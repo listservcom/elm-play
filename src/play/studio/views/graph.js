@@ -1,11 +1,16 @@
 // the studio's graph view: the drawing, its header controls, the settings rail, and the sample.
 // Loaded before the page's main script; it uses the page's state and helpers as globals.
 
-// the three ways to see a graph, one button each, and compact/full for json
-function graphControls(on) {
+// the graph's views: json, drawn, panes (one slot each, ghosts keep the places when the graph is not shown)
+function graphModes(on) {
   const ghost = `<span class="slot ghost"></span>`;
   const modes = [["json", "braces"], ["drawn", "network"], ["panes", "columns"]];
-  const a = on ? modes.map(([m, ic]) => `<button class="slot ${state.show === m ? "on" : ""}" data-show="${m}">${icon(ic)}</button>`).join("") : ghost.repeat(3);
+  return on ? modes.map(([m, ic]) => `<button class="slot ${state.show === m ? "on" : ""}" data-show="${m}">${icon(ic)}</button>`).join("") : ghost.repeat(3);
+}
+
+// the graph's controls on the right of its header: compact/full, the drawing's switches, and the settings gear
+function graphTools(on) {
+  const ghost = `<span class="slot ghost"></span>`;
   const b = on ? `<button class="slot" data-toggleview>${icon(state.view === "compact" ? "minimize" : "maximize")}</button>` : ghost;
   // the drawing's own switches; the slots stay in place in the other views
   const c = on && state.show === "drawn"
@@ -17,7 +22,12 @@ function graphControls(on) {
       + `<button class="slot" data-shot title="save picture of the graph">${icon("camera")}</button>`
       + `<button class="slot ${state.rail ? "on" : ""}" data-rail-toggle title="graph settings">${icon("gear")}</button>`
     : ghost.repeat(7);
-  return a + b + c;
+  return b + c;
+}
+
+// the graph's own header, under the tab bar: its views on the left, its controls and gear on the right
+function graphHeader(on) {
+  return `<div class="ptabs"><div class="tabs">${graphModes(on)}</div><div class="controls">${graphTools(on)}</div></div>`;
 }
 
 // the drawing in its work shell: the drawing on the left, the settings rail on the right when open

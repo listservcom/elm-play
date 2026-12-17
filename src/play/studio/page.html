@@ -1052,9 +1052,8 @@ function tabbar(tool) {
   const d = state.info.steps[tool];
   const tab = state.tabs[tool];
   const tabs = TABS[tool] || [];
-  const graphOn = tool === "extract" && tab === "graph" && d && d.graph;
   const tabsHtml = tabs.map((t) => `<button class="tab ${tab === t ? "on" : ""}" data-tab="${t}">${t}</button>`).join("");
-  return `<div class="tabbar"><div class="tabs">${tabsHtml}</div><div class="controls">${graphControls(graphOn)}</div></div>`;
+  return `<div class="tabbar"><div class="tabs">${tabsHtml}</div></div>`;
 }
 // one pane: a header with a title, a value on the right, and optionally a text/json button
 const COPIED = {};
@@ -1159,7 +1158,9 @@ function stepHTML() {
   } else {
     body = one(`<div class="nothing">Nothing to show here.</div>`);
   }
-  return tabbar(tool) + notes + body;
+  // the graph has its own header under the tab bar; the other tabs carry their own
+  const header = tool === "extract" && tab === "graph" ? graphHeader(!!d.graph) : "";
+  return tabbar(tool) + notes + header + body;
 }
 
 // the panes view: nodes and edges side by side. Clicking an id marks it in both panes (click again to clear)
@@ -1627,7 +1628,7 @@ function stableHTML(file) {
   const got = state.stable[file], d = got && got.data;
   if (!d || !d.runs) return `<div class="nothing"></div>`;
   const g = d.full;
-  const bar = `<div class="tabbar"><div class="tabs"></div><div class="controls">${graphControls(true)}</div></div>`;
+  const bar = graphHeader(true);
   if (state.show === "json") return bar + one(pane("Graph", `${d.runs} runs`, pre(rows(d[state.view]))));
   if (state.show === "panes") return bar + graphPanes(g);
   return bar + one(pane("Graph", `${d.runs} runs`, `${drawnHTML(`data-for="stable|${esc(file)}|${esc(got.key)}" data-mode-ids="${state.showIds}" data-mode-labels="${state.showLabels}" data-mode-focus="${state.focus}"`)}`));

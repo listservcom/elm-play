@@ -80,7 +80,7 @@ function promptPanel(tool, detail = false) {
   const bar = `<div class="ptabs"><div class="tabs">${tabs}${edited}</div><div class="controls">${controls}</div></div>`;
   // the notes rail belongs to the base or add-on in view, so it is not offered on full
   const shell = (main) => workShellHTML({ main, rail: notesRailHTML(tool), open: state.notesRail && onVariant });
-  if (part === "full") return shell(`<div class="pwrap">${bar}<pre class="ptext full">${esc(composedText(tool))}</pre></div>`);
+  if (part === "full") return `<div class="pwrap">${bar}${shell(`<pre class="ptext full">${esc(composedText(tool))}</pre>`)}</div>`;
   let body;
   if (part === "base") {
     const options = variantsOf(tool, "base").map((v) => [v.name, v.name]);
@@ -89,7 +89,7 @@ function promptPanel(tool, detail = false) {
     const addon = state.settings[tool].addon || "";
     body = pills(`${tool}.addon`, "text", addonOptions(tool), addon) + (addon ? variantText(tool, "addon", addon) : "");
   }
-  return shell(`<div class="pwrap">${bar}${body}</div>`);
+  return `<div class="pwrap">${bar}${shell(body)}</div>`;
 }
 
 function editorHTML(tool) {
