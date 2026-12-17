@@ -207,6 +207,14 @@
   :root[data-theme="dark"] .th-moon { display: none; }
   /* the log under the sets view */
   #log { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  /* the messages that need attention, pinned above the log's filters */
+  .pins:empty { display: none; }
+  .pins { flex: none; padding: 10px 0 8px; border-bottom: 1px solid var(--line); }
+  .pin { padding: 3px var(--indent-r) 3px var(--indent-l); font: 12px/1.5 var(--mono); }
+  .pin .ptool { color: var(--soft); margin-right: 8px; }
+  .pin .pmsg { color: var(--ink); }
+  .pin.error .pmsg { color: var(--red); }
+  .pin.warn .pmsg { color: var(--warn); }
   aside#steps #log { border-top: 0; }
   aside#steps.collapsed #log { display: none; }
   #log[hidden] { display: none; }
@@ -543,7 +551,7 @@
     <span class="ends"><button class="ibtn" id="sgear" data-icon="gear" title="settings"></button><button class="ibtn" id="blog" hidden title="log"></button></span>
     <span class="ends"><button class="ibtn" id="stoggle" data-icon="panel-right" title="hide or show steps"></button></span>
   </div>
-  <div id="log" hidden><div class="lbar" id="lbar"></div><div class="llist" id="llist" data-scroll="log"></div></div>
+  <div id="log" hidden><div class="pins" id="pins"></div><div class="lbar" id="lbar"></div><div class="llist" id="llist" data-scroll="log"></div></div>
   <div id="stepslist"></div>
 </aside>
 </div>
@@ -648,7 +656,6 @@ const state = {
   newName: "",                                             // the name typed for a new variant
   drafts: JSON.parse(remembered("drafts", "{}")),         // unsaved prompt text, by draft key
   texts: { transcribe: { base: {}, addon: {} }, extract: { base: {}, addon: {} } }, // saved prompt text
-  showError: false,
   keys: {}, samples: [], prompts: { transcribe: { base: [], addon: [] }, extract: { base: [], addon: [] } },
   settings: loadSettings(),
   tabs: { transcribe: remembered("tab-transcribe", "text"), extract: remembered("tab-extract", "graph") },
@@ -1097,9 +1104,6 @@ function runHead() {
   const cost = s.input_tokens ? ` · ${s.seconds}s · ${s.input_tokens} tokens in · ${s.output_tokens} out` : "";
   const info = `
       <div class="when">${esc(when(s))} · ${esc(s.run)}${cost}</div>
-      ${s.error ? `<div class="error" id="error"><span class="dot"></span>Something failed in ${esc(s.error.split(":")[0])}.
-        <span class="label">${state.showError ? "Hide" : "Show"}</span>
-        ${state.showError ? `<pre>${esc(s.error)}</pre>` : ""}</div>` : ""}
       ${s.reused_from ? `<div class="reused">Steps ${s.reused.map(esc).join(", ")} reused from run ${esc(s.reused_from)}, with the settings they ran with.</div>` : ""}`;
   // the tabs of transcribe and extract sit in this header, after the title; read and compress have none
   const tabsList = TABS[state.tool] || [];
@@ -1500,7 +1504,6 @@ async function mainClick(e) {
     return setSetting(el.dataset.set, v);
   }
   if ((el = hit("[data-info]"))) { state.showInfo = !state.showInfo; remember("showInfo", state.showInfo ? "yes" : "no"); return renderAll(); }
-  if ((el = hit("#error"))) { state.showError = !state.showError; return renderAll(); }
 }
 $("main").addEventListener("click", mainClick);
 $("steps").addEventListener("click", mainClick);
@@ -1744,6 +1747,19 @@ function logLines() {
     <span class="lm">${esc(e.msg)}</span></div>`).join("");
 }
 $("blog").onclick = () => { state.logOpen = !state.logOpen; remember("logOpen", state.logOpen ? "yes" : "no"); renderAll(); };
+// the messages that need attention: the run's error, then its errors and warnings, above the filters
+function pinsHTML() {
+  const s = state.appMode !== "sets" && state.info ? state.info.summary : null;
+  const items = [];
+  if (s && s.error) {
+    const at = s.error.indexOf(":");
+    items.push({ level: "error", tool: at > 0 ? s.error.slice(0, at) : "", msg: at > 0 ? s.error.slice(at + 1).trim() : s.error });
+  }
+  for (const e of currentLogs()) {
+    if ((e.level === "error" || e.level === "warn") && !items.some((x) => x.msg === e.msg)) items.push(e);
+  }
+  return items.map((e) => `<div class="pin ${e.level}"><span class="ptool">${esc(e.tool || "")}</span><span class="pmsg">${esc(e.msg)}</span></div>`).join("");
+}
 function renderLog() {
   const el = $("log"), available = logAvailable(), open = available && state.logOpen;
   const blog = $("blog");
@@ -1757,6 +1773,7 @@ function renderLog() {
   const lv = (name, ic) => `<button class="ibtn lv-${name} ${state.logLevels.includes(name) ? "on" : ""}" data-lv="${name}" title="${name === "error" ? "errors" : name === "warn" ? "warnings" : "info"}">${icon(ic)}</button>`;
   setHTML($("lbar"), `<input class="lfilter" value="${esc(state.logText)}" autocomplete="off" spellcheck="false">
     ${lv("error", "circle-alert")}${lv("warn", "triangle-alert")}${lv("info", "info")}`);
+  setHTML($("pins"), pinsHTML());
   setHTML($("llist"), logLines());
 }
 $("log").addEventListener("input", (e) => {

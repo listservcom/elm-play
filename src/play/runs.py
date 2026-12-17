@@ -251,6 +251,7 @@ def run_sample(
         go(sample, settings, folder, summary, ask, start, origin)
     except Exception as e:  # anything unexpected still ends up in the run, not a crash
         summary.error = summary.error or f"{type(e).__name__}: {e}"
+        log_run(folder, "error", str(e) or type(e).__name__)
     for problem in summary.problems:
         log_run(folder, "warn", problem)
     log_run(folder, "info", "run finished")
