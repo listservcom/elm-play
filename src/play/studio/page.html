@@ -1072,9 +1072,11 @@ function runHead() {
         <span class="label">${state.showError ? "Hide" : "Show"}</span>
         ${state.showError ? `<pre>${esc(s.error)}</pre>` : ""}</div>` : ""}
       ${s.reused_from ? `<div class="reused">Steps ${s.reused.map(esc).join(", ")} reused from run ${esc(s.reused_from)}, with the settings they ran with.</div>` : ""}`;
-  // the extract tool's tabs sit in this header, after the title; the other tools keep their tab bar
-  const tabsHere = state.tool === "extract" ? `<div class="tabs">${TABS.extract.map((t) => `<button class="tab ${state.tabs.extract === t ? "on" : ""}" data-tab="${t}">${t}</button>`).join("")}</div>` : "";
-  return headBar(`<div class="htitle"><span class="hslot"></span>${tabsHere}</div>`, "run", info, !!s.error);
+  // the tabs of transcribe and extract sit in this header, after the title; read and compress have none
+  const tabsList = TABS[state.tool] || [];
+  const tabsHere = tabsList.length ? `<div class="tabs">${tabsList.map((t) => `<button class="tab ${state.tabs[state.tool] === t ? "on" : ""}" data-tab="${t}">${t}</button>`).join("")}</div>` : "";
+  // the tabs start at the left edge: the run's buttons on the right need the room that a title slot would take
+  return headBar(`<div class="htitle">${tabsHere || `<span class="hslot"></span>`}</div>`, "run", info, !!s.error);
 }
 
 // a step card: its name, the settings it used, and its play and gear buttons
@@ -1185,13 +1187,6 @@ function paneHTML() {
   return stepHTML();
 }
 
-function tabbar(tool) {
-  const d = state.info.steps[tool];
-  const tab = state.tabs[tool];
-  const tabs = TABS[tool] || [];
-  const tabsHtml = tabs.map((t) => `<button class="tab ${tab === t ? "on" : ""}" data-tab="${t}">${t}</button>`).join("");
-  return `<div class="tabbar"><div class="tabs">${tabsHtml}</div></div>`;
-}
 // one pane: a header with a title, a value on the right, and optionally a text/json button
 const COPIED = {};
 // one pane: a header with a title, a value, copy and text/json slots, then the body
@@ -1239,17 +1234,17 @@ function stepHTML() {
     const outTitle = d.text != null ? "Text" : "Pages";
     if (d.original && name.endsWith(".pdf")) {
       const paper = `<div class="col"><div class="paper" data-pdf="${esc(file("read", name))}"></div></div>`;
-      return tabbar(tool) + split("read:original", paper, pane(outTitle, "", out));
+      return split("read:original", paper, pane(outTitle, "", out));
     }
     const original = !d.original ? pre("(not saved)")
       : d.original_text != null ? pre(d.original_text)
       : images("read", [name]);
-    return tabbar(tool) + split("read:original", pane("Original file", "", original), pane(outTitle, "", out));
+    return split("read:original", pane("Original file", "", original), pane(outTitle, "", out));
   }
   if (tool === "compress") {
     const before = d.sizes.map((x) => x.before), after = d.sizes.map((x) => x.after);
     const kb = (xs) => `${xs.reduce((a, x) => a + x.kb, 0).toFixed(1)} KB`;
-    return tabbar(tool) + split("compress:pages",
+    return split("compress:pages",
       pane("Before", kb(before), images("read", i.steps.read.pages, before)),
       pane("After", kb(after), images("compress", d.pages, after)));
   }
@@ -1297,7 +1292,7 @@ function stepHTML() {
   }
   // the graph has its own header under the tab bar; the other tabs carry their own
   const header = tool === "extract" && tab === "graph" ? graphHeader(!!d.graph) : "";
-  return (tool === "extract" ? "" : tabbar(tool)) + notes + header + body;
+  return notes + header + body;
 }
 
 // the panes view: nodes and edges side by side. Clicking an id marks it in both panes (click again to clear)
