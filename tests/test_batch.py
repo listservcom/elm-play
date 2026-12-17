@@ -78,7 +78,7 @@ def test_repeat_from_read_runs_everything_again(roots):
 
 
 def test_repeats_are_skipped_when_the_first_run_left_nothing_to_reuse(roots):
-    # a photo whose transcribe step fails has no text, so extract can't start from it
+    # a photo whose transcribe tool fails has no text, so extract can't start from it
     got = wait(roots, begin(roots, ["p.jpg"], repeats=4, ask=fake(error="boom", transcript="")))
     entry = got["files"]["p.jpg"]
     assert len(entry["runs"]) == 1 and entry["skipped"] == 3 and entry["planned"] == 1
@@ -128,9 +128,9 @@ def test_the_log_says_what_each_run_did(roots):
     bid = begin(roots, ["p.jpg"], repeats=2)
     wait(roots, bid)
     events = batch.read_log([bid], roots / "batches")
-    msgs = [(e["level"], e["step"], e["msg"].split(" ·")[0]) for e in events]
+    msgs = [(e["level"], e["tool"], e["msg"].split(" ·")[0]) for e in events]
     assert ("info", None, "batch done") in msgs
-    steps = {(e["n"], e["step"]) for e in events if e["step"] and e["level"] == "info"}
+    steps = {(e["n"], e["tool"]) for e in events if e["tool"] and e["level"] == "info"}
     assert (1, "transcribe") in steps and (1, "extract") in steps
     assert (2, "extract") in steps and (2, "transcribe") not in steps  # the repeat reused the text
     assert any(
@@ -144,7 +144,7 @@ def test_a_failed_call_is_an_error_event(roots):
     bid = begin(roots, ["p.jpg"], repeats=1, ask=fake(error="boom\nmore", transcript=""))
     wait(roots, bid)
     errors = [e for e in batch.read_log([bid], roots / "batches") if e["level"] == "error"]
-    assert errors and errors[0]["step"] == "transcribe" and errors[0]["msg"] == "boom"
+    assert errors and errors[0]["tool"] == "transcribe" and errors[0]["msg"] == "boom"
 
 
 def test_batch_runs_carry_the_batch_id(roots):

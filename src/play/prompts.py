@@ -1,11 +1,11 @@
-"""Prompts: named sections for each step, each holding variants (one prompt text each).
+"""Prompts: named sections for each tool, each holding variants (one prompt text each).
 
-    prompts/<step>/<section>/index.json    id -> {name, file, notes, created_at, updated_at}
-    prompts/<step>/<section>/<name>.md     the text the model reads
+    prompts/<tool>/<section>/index.json    id -> {name, file, notes, created_at, updated_at}
+    prompts/<tool>/<section>/<name>.md     the text the model reads
 
 A variant has a stable id, which references use, and a name, unique within its section, which people and
 file names use. Renaming changes the name and the file, never the id. Old versions from before this layout
-live under prompts/<step>/_archive/ and are not read. See notes/55-prompt-layout.md.
+live under prompts/<tool>/_archive/ and are not read. See notes/55-prompt-layout.md.
 """
 
 import json
@@ -16,31 +16,31 @@ from pathlib import Path
 
 PROMPTS = Path("prompts")
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9 _.-]{0,59}")
-STEPS = ("transcribe", "extract")
+TOOLS = ("transcribe", "extract")
 
 
 def _now() -> str:
     return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def _dir(step: str, section: str, root: Path) -> Path:
-    return root / step / section
+def _dir(tool: str, section: str, root: Path) -> Path:
+    return root / tool / section
 
 
 # The sections a step may have, in order. A section is a unique name, not a type.
-# Every step has base and addon for now; a step can get its own list in STEP_SECTIONS later.
+# Every tool has base and addon for now; a tool can get its own list in TOOL_SECTIONS later.
 DEFAULT_SECTIONS = ("base", "addon")
-STEP_SECTIONS: dict[str, tuple[str, ...]] = {}
+TOOL_SECTIONS: dict[str, tuple[str, ...]] = {}
 
 
-def sections_for(step: str) -> tuple[str, ...]:
+def sections_for(tool: str) -> tuple[str, ...]:
     """The sections a step may use, in order."""
-    return STEP_SECTIONS.get(step, DEFAULT_SECTIONS)
+    return TOOL_SECTIONS.get(tool, DEFAULT_SECTIONS)
 
 
-def folders(step: str, root: Path = PROMPTS) -> list[str]:
-    """The section folders on disk for a step: folders with an index. Folders starting with _ are not sections."""
-    d = root / step
+def folders(tool: str, root: Path = PROMPTS) -> list[str]:
+    """The section folders on disk for a tool: folders with an index. Folders starting with _ are not sections."""
+    d = root / tool
     if not d.is_dir():
         return []
     return sorted(
@@ -50,42 +50,42 @@ def folders(step: str, root: Path = PROMPTS) -> list[str]:
     )
 
 
-def index(step: str, section: str, root: Path = PROMPTS) -> dict[str, dict]:
-    path = _dir(step, section, root) / "index.json"
+def index(tool: str, section: str, root: Path = PROMPTS) -> dict[str, dict]:
+    path = _dir(tool, section, root) / "index.json"
     return json.loads(path.read_text()) if path.exists() else {}
 
 
-def _save_index(step: str, section: str, data: dict, root: Path) -> None:
-    d = _dir(step, section, root)
+def _save_index(tool: str, section: str, data: dict, root: Path) -> None:
+    d = _dir(tool, section, root)
     d.mkdir(parents=True, exist_ok=True)
     (d / "index.json").write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
 
 
-def variants(step: str, section: str, root: Path = PROMPTS) -> list[dict]:
+def variants(tool: str, section: str, root: Path = PROMPTS) -> list[dict]:
     """Every variant in a section, by name, each with its id."""
     return [
         {"id": vid, **entry}
         for vid, entry in sorted(
-            index(step, section, root).items(), key=lambda kv: kv[1]["name"].casefold()
+            index(tool, section, root).items(), key=lambda kv: kv[1]["name"].casefold()
         )
     ]
 
 
-def find(step: str, section: str, ref: str, root: Path = PROMPTS) -> tuple[str, dict]:
+def find(tool: str, section: str, ref: str, root: Path = PROMPTS) -> tuple[str, dict]:
     """A variant by its id, or by its name."""
-    idx = index(step, section, root)
+    idx = index(tool, section, root)
     if ref in idx:
         return ref, idx[ref]
     for vid, entry in idx.items():
         if entry["name"] == ref:
             return vid, entry
     have = ", ".join(sorted(e["name"] for e in idx.values())) or "none"
-    raise FileNotFoundError(f"no variant {ref!r} in {step} {section} (there is: {have})")
+    raise FileNotFoundError(f"no variant {ref!r} in {tool} {section} (there is: {have})")
 
 
-def read(step: str, section: str, ref: str, root: Path = PROMPTS) -> str:
-    _, entry = find(step, section, ref, root)
-    return (_dir(step, section, root) / entry["file"]).read_text().strip()
+def read(tool: str, section: str, ref: str, root: Path = PROMPTS) -> str:
+    _, entry = find(tool, section, ref, root)
+    return (_dir(tool, section, root) / entry["file"]).read_text().strip()
 
 
 def _check_name(name: str) -> str:
@@ -103,14 +103,14 @@ def _new_id(taken: dict) -> str:
 
 
 def create(
-    step: str, section: str, name: str, text: str, notes: str = "", root: Path = PROMPTS
+    tool: str, section: str, name: str, text: str, notes: str = "", root: Path = PROMPTS
 ) -> str:
     """A new variant in a section. Returns its id. Names are unique within the section."""
     name = _check_name(name)
-    idx = index(step, section, root)
+    idx = index(tool, section, root)
     if any(e["name"].casefold() == name.casefold() for e in idx.values()):
         raise FileExistsError(f"there is already a variant called {name!r} in {section}")
-    d = _dir(step, section, root)
+    d = _dir(tool, section, root)
     d.mkdir(parents=True, exist_ok=True)
     file = f"{name}.md"
     if (d / file).exists():
@@ -125,12 +125,12 @@ def create(
         "created_at": now,
         "updated_at": now,
     }
-    _save_index(step, section, idx, root)
+    _save_index(tool, section, idx, root)
     return vid
 
 
 def update(
-    step: str,
+    tool: str,
     section: str,
     ref: str,
     text: str | None = None,
@@ -139,9 +139,9 @@ def update(
     root: Path = PROMPTS,
 ) -> None:
     """Change a variant's text, notes or name. Only what is given changes; updated_at moves when anything does."""
-    vid, entry = find(step, section, ref, root)
-    d = _dir(step, section, root)
-    idx = index(step, section, root)
+    vid, entry = find(tool, section, ref, root)
+    d = _dir(tool, section, root)
+    idx = index(tool, section, root)
     changed = False
     if text is not None:
         new = text.strip() + "\n"
@@ -167,59 +167,59 @@ def update(
     if changed:
         entry["updated_at"] = _now()
         idx[vid] = entry
-        _save_index(step, section, idx, root)
+        _save_index(tool, section, idx, root)
 
 
-def compose(step: str, base: str, addon: str | None, root: Path = PROMPTS) -> str:
+def compose(tool: str, base: str, addon: str | None, root: Path = PROMPTS) -> str:
     """The whole prompt for the steps that ask a model: the base, then the add-on if there is one."""
-    parts = [read(step, "base", base, root)] + ([read(step, "addon", addon, root)] if addon else [])
+    parts = [read(tool, "base", base, root)] + ([read(tool, "addon", addon, root)] if addon else [])
     return "\n\n".join(parts) + "\n"
 
 
-def used(step: str, base: str, addon: str | None, root: Path = PROMPTS) -> dict:
+def used(tool: str, base: str, addon: str | None, root: Path = PROMPTS) -> dict:
     """What a run records: the id and name of the base and of the add-on it used (None if no add-on)."""
 
     def ref(section: str, name: str) -> dict:
-        vid, entry = find(step, section, name, root)
+        vid, entry = find(tool, section, name, root)
         return {"id": vid, "name": entry["name"]}
 
     return {"base": ref("base", base), "addon": ref("addon", addon) if addon else None}
 
 
 def record(settings, root: Path = PROMPTS) -> dict:
-    """What a run or batch records as prompts_used: the prompt for each step that asks a model.
+    """What a run or batch records as prompts_used: the prompt for each tool that asks a model.
 
     A name that is no longer there records as None, so an old settings file still runs its history.
     """
     out = {}
-    for step in STEPS:
-        s = getattr(settings, step)
+    for tool in TOOLS:
+        s = getattr(settings, tool)
         try:
-            out[step] = used(step, s.base, s.addon, root)
+            out[tool] = used(tool, s.base, s.addon, root)
         except FileNotFoundError:
-            out[step] = None
+            out[tool] = None
     return out
 
 
-def check(step: str, root: Path = PROMPTS) -> list[str]:
+def check(tool: str, root: Path = PROMPTS) -> list[str]:
     """Problems in a step's sections: index entries with no file, files with no index entry, and folders
-    that are not sections the step may use."""
+    that are not sections the tool may use."""
     problems = []
-    for folder in folders(step, root):
-        if folder not in sections_for(step):
-            problems.append(f"{step}/{folder} is a folder but not a section of {step}")
-    for section in folders(step, root):
-        d = _dir(step, section, root)
-        idx = index(step, section, root)
+    for folder in folders(tool, root):
+        if folder not in sections_for(tool):
+            problems.append(f"{tool}/{folder} is a folder but not a section of {tool}")
+    for section in folders(tool, root):
+        d = _dir(tool, section, root)
+        idx = index(tool, section, root)
         listed = {e["file"] for e in idx.values()}
         for vid, e in idx.items():
             if not (d / e["file"]).exists():
                 problems.append(
-                    f"{step}/{section}: {e['name']} ({vid}) is in the index but {e['file']} is missing"
+                    f"{tool}/{section}: {e['name']} ({vid}) is in the index but {e['file']} is missing"
                 )
         for path in sorted(d.glob("*.md")):
             if path.name not in listed:
-                problems.append(f"{step}/{section}: {path.name} has no index entry")
+                problems.append(f"{tool}/{section}: {path.name} has no index entry")
     return problems
 
 
@@ -230,15 +230,15 @@ def migrate(root: Path = PROMPTS) -> list[str]:
     """
     done = []
     now = _now()
-    for step in STEPS:
-        step_dir = root / step
-        if not step_dir.is_dir():
+    for tool in TOOLS:
+        tool_dir = root / tool
+        if not tool_dir.is_dir():
             continue
-        if (step_dir / "addons").is_dir() and not (step_dir / "addon").exists():
-            (step_dir / "addons").rename(step_dir / "addon")
-            done.append(f"{step}: addons renamed to addon")
-        for section in sections_for(step):
-            d = step_dir / section
+        if (tool_dir / "addons").is_dir() and not (tool_dir / "addon").exists():
+            (tool_dir / "addons").rename(tool_dir / "addon")
+            done.append(f"{tool}: addons renamed to addon")
+        for section in sections_for(tool):
+            d = tool_dir / section
             if not d.is_dir() or (d / "index.json").exists():
                 continue
             idx = {}
@@ -250,12 +250,12 @@ def migrate(root: Path = PROMPTS) -> list[str]:
                     "created_at": now,
                     "updated_at": now,
                 }
-            _save_index(step, section, idx, root)
-            done.append(f"{step}/{section}: {len(idx)} variant(s) indexed")
-        old = step_dir / "versions"
+            _save_index(tool, section, idx, root)
+            done.append(f"{tool}/{section}: {len(idx)} variant(s) indexed")
+        old = tool_dir / "versions"
         if old.is_dir():
-            archive = step_dir / "_archive"
+            archive = tool_dir / "_archive"
             archive.mkdir(exist_ok=True)
             old.rename(archive / "versions")
-            done.append(f"{step}: versions moved to _archive/versions")
+            done.append(f"{tool}: versions moved to _archive/versions")
     return done

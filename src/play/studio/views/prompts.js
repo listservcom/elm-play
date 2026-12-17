@@ -1,33 +1,33 @@
 // the studio's prompt view: the drafts, the prompt panel (run record or editor), and the editor's saving.
 // Loaded before the page's main script; it uses the page's state and helpers as globals.
 
-const draftKey = (step, part, name) => `${step}|${part}|${name}`;
-const promptKeys = (step, part) => (part === "base" ? [state.settings[step].base] : state.settings[step].addon ? [state.settings[step].addon] : []);
+const draftKey = (tool, part, name) => `${tool}|${part}|${name}`;
+const promptKeys = (tool, part) => (part === "base" ? [state.settings[tool].base] : state.settings[tool].addon ? [state.settings[tool].addon] : []);
 // the add-on choices: none, or one of the variants in the add-on section
-const addonOptions = (step) => [["", "none"], ...variantsOf(step, "addon").map((v) => [v.name, v.name])];
-const savedText = (step, part, name) => (state.texts[step][part] || {})[name] ?? "";
-const shownText = (step, part, name) => {
-  const k = draftKey(step, part, name);
-  return k in state.drafts ? state.drafts[k] : savedText(step, part, name);
+const addonOptions = (tool) => [["", "none"], ...variantsOf(tool, "addon").map((v) => [v.name, v.name])];
+const savedText = (tool, part, name) => (state.texts[tool][part] || {})[name] ?? "";
+const shownText = (tool, part, name) => {
+  const k = draftKey(tool, part, name);
+  return k in state.drafts ? state.drafts[k] : savedText(tool, part, name);
 };
-const isDirty = (step, part, name) => {
-  const k = draftKey(step, part, name);
-  return k in state.drafts && state.drafts[k].trim() !== savedText(step, part, name).trim();
+const isDirty = (tool, part, name) => {
+  const k = draftKey(tool, part, name);
+  return k in state.drafts && state.drafts[k].trim() !== savedText(tool, part, name).trim();
 };
-const partDirty = (step, part) => promptKeys(step, part).some((n) => isDirty(step, part, n));
+const partDirty = (tool, part) => promptKeys(tool, part).some((n) => isDirty(tool, part, n));
 function saveDrafts() { remember("drafts", JSON.stringify(state.drafts)); }
 async function loadPromptTexts() { state.texts = await (await fetch("/api/prompts")).json(); }
 
 // the whole prompt as the model will get it, drafts included
-function composedText(step) {
-  const c = state.settings[step];
-  return [shownText(step, "base", c.base), ...(c.addon ? [shownText(step, "addon", c.addon)] : [])]
+function composedText(tool) {
+  const c = state.settings[tool];
+  return [shownText(tool, "base", c.base), ...(c.addon ? [shownText(tool, "addon", c.addon)] : [])]
     .map((s) => s.trim()).join("\n\n") + "\n";
 }
 
 // the variants of a part (base or add-ons) with their ids, notes and times
-const variantsOf = (step, part) => (state.prompts[step] && state.prompts[step][part]) || [];
-const variantNamed = (step, part, name) => variantsOf(step, part).find((v) => v.name === name) || null;
+const variantsOf = (tool, part) => (state.prompts[tool] && state.prompts[tool][part]) || [];
+const variantNamed = (tool, part, name) => variantsOf(tool, part).find((v) => v.name === name) || null;
 
 // the bar for a new variant: a name, then a plus. A new add-on is switched on, so its text shows straight away.
 function newVariantBar(part) {
@@ -36,97 +36,97 @@ function newVariantBar(part) {
 }
 
 // one variant in use: its text (saved in place) and its notes (saved when you leave the notes box)
-function variantBlock(step, part, name) {
-  const v = variantNamed(step, part, name);
+function variantBlock(tool, part, name) {
+  const v = variantNamed(tool, part, name);
   const notes = v ? v.notes : "";
   return `<div class="plabel">${esc(name)}</div>
-    <div class="ptext" contenteditable="true" spellcheck="false" data-edit="${esc(draftKey(step, part, name))}">${esc(shownText(step, part, name))}</div>
-    <input class="vnotes" data-vnotes="${esc(step)}|${esc(part)}|${esc(v ? v.id : "")}" value="${esc(notes)}" aria-label="notes about ${esc(name)}">`;
+    <div class="ptext" contenteditable="true" spellcheck="false" data-edit="${esc(draftKey(tool, part, name))}">${esc(shownText(tool, part, name))}</div>
+    <input class="vnotes" data-vnotes="${esc(tool)}|${esc(part)}|${esc(v ? v.id : "")}" value="${esc(notes)}" aria-label="notes about ${esc(name)}">`;
 }
 
 // the prompt. In a run it is the record of what that run sent, with the variants it used: read-only.
-// In a step's settings it is the editor: the base or the add-ons in use, with their text and notes.
-function promptPanel(step, detail = false) {
+// In a tool's settings it is the editor: the base or the add-on in use, with their text and notes.
+function promptPanel(tool, detail = false) {
   if (detail) {
     const used = state.info && state.info.summary && state.info.summary.prompts_used
-      ? state.info.summary.prompts_used[step] : null;
+      ? state.info.summary.prompts_used[tool] : null;
     const base = used && used.base ? `${used.base.name} [${used.base.id}]` : "";
     const adds = used && used.addon ? `${used.addon.name} [${used.addon.id}]` : "";
-    const ran = state.info && state.info.steps[step] ? state.info.steps[step].prompt : null;
+    const ran = state.info && state.info.steps[tool] ? state.info.steps[tool].prompt : null;
     return `<div class="pwrap detail"><div class="ptabs"><div class="tabs"><span class="plab">prompt</span><span class="vused">${esc([base, adds].filter(Boolean).join(" · "))}</span></div></div>
       <pre class="ptext full">${esc(ran ?? "")}</pre></div>`;
   }
   const part = state.promptPart;
   const tabs = [["base", "base"], ["addon", "add-on"], ["full", "full"]]
     .map(([v, name]) => `<button class="tab ${part === v ? "on" : ""}" data-part="${v}">${name}</button>`).join("");
-  const dirty = part !== "full" && partDirty(step, part);
+  const dirty = part !== "full" && partDirty(tool, part);
   const edited = dirty ? ` <span class="vedit">· edited</span>` : "";
   const bar = `<div class="ptabs"><div class="tabs">${tabs}${edited}</div><div class="controls">
       <button class="pico ${dirty ? "" : "off"}" data-revert title="undo unsaved edits">${icon("rotate-ccw")}</button>
       <button class="pico ${dirty ? "" : "off"}" data-save title="save text">${icon("save")}</button></div></div>`;
-  if (part === "full") return `<div class="pwrap">${bar}<pre class="ptext full">${esc(composedText(step))}</pre></div>`;
+  if (part === "full") return `<div class="pwrap">${bar}<pre class="ptext full">${esc(composedText(tool))}</pre></div>`;
   let body;
   if (part === "base") {
-    const options = variantsOf(step, "base").map((v) => [v.name, v.name]);
-    body = `${pills(`${step}.base`, "text", options, state.settings[step].base)}`
-      + variantBlock(step, "base", state.settings[step].base);
+    const options = variantsOf(tool, "base").map((v) => [v.name, v.name]);
+    body = `${pills(`${tool}.base`, "text", options, state.settings[tool].base)}`
+      + variantBlock(tool, "base", state.settings[tool].base);
   } else {
-    const addon = state.settings[step].addon || "";
-    body = `${pills(`${step}.addon`, "text", addonOptions(step), addon)}`
-      + (addon ? variantBlock(step, "addon", addon) : "");
+    const addon = state.settings[tool].addon || "";
+    body = `${pills(`${tool}.addon`, "text", addonOptions(tool), addon)}`
+      + (addon ? variantBlock(tool, "addon", addon) : "");
   }
   return `<div class="pwrap">${bar}${body}${newVariantBar(part)}</div>`;
 }
 
-function editorHTML(step) {
-  const c = state.settings[step];
-  const title = STEPS.find((p) => p.key === step).t;
+function editorHTML(tool) {
+  const c = state.settings[tool];
+  const title = TOOLS.find((p) => p.key === tool).t;
   const canRun = !!state.info && !state.info.summary.running;
   let stabs = "", body;
-  if (step === "compress") {
+  if (tool === "compress") {
     body = row("longest side", pills("compress.longest_side", "num",
         [[1200, "1200 px"], [1600, "1600 px"], [2400, "2400 px"], [0, "original"]], c.longest_side))
-      + row("compression", `<span class="slider"><input type="range" class="range" min="0" max="90" step="5" value="${c.compression}" data-range><span class="pct">${c.compression}%</span></span>`);
+      + row("compression", `<span class="slider"><input type="range" class="range" min="0" max="90" tool="5" value="${c.compression}" data-range><span class="pct">${c.compression}%</span></span>`);
   } else {
     stabs = ["prompt", "config"].map((t) => `<button class="tab ${state.settingsTab === t ? "on" : ""}" data-stab="${t}">${t}</button>`).join("");
     if (state.settingsTab === "prompt") {
-      body = promptPanel(step);
+      body = promptPanel(tool);
     } else {
       const models = MODELS.includes(c.model) ? MODELS : [...MODELS, c.model];
-      body = row("model", pills(`${step}.model`, "text", models.map((m) => [m, m]), c.model)
+      body = row("model", pills(`${tool}.model`, "text", models.map((m) => [m, m]), c.model)
           + (keysMissing(c.model) ? ` <span class="warn">key not set</span>` : ""))
-        + row("reasoning", pills(`${step}.reasoning`, "text", LEVELS.map((l) => [l, l]), c.reasoning))
-        + row("temperature", pills(`${step}.temperature`, "temp", [["off", "off"], [0, "0"], [0.3, "0.3"], [0.7, "0.7"], [1, "1"]], c.temperature === null ? "off" : (c.temperature ?? 0))
+        + row("reasoning", pills(`${tool}.reasoning`, "text", LEVELS.map((l) => [l, l]), c.reasoning))
+        + row("temperature", pills(`${tool}.temperature`, "temp", [["off", "off"], [0, "0"], [0.3, "0.3"], [0.7, "0.7"], [1, "1"]], c.temperature === null ? "off" : (c.temperature ?? 0))
           + (c.temperature !== null && (c.model.startsWith("claude") || c.reasoning !== "none") ? ` <span class="note">not sent</span>` : ""))
-        + row("base prompt", pills(`${step}.base`, "text", variantsOf(step, "base").map((b) => [b.name, b.name]), c.base))
-        + row("add-on", pills(`${step}.addon`, "text", addonOptions(step), c.addon || ""));
-      if (step === "transcribe") {
+        + row("base prompt", pills(`${tool}.base`, "text", variantsOf(tool, "base").map((b) => [b.name, b.name]), c.base))
+        + row("add-on", pills(`${tool}.addon`, "text", addonOptions(tool), c.addon || ""));
+      if (tool === "transcribe") {
         body += row("re-read", pills("transcribe.retry_unclear", "num", [[0, "off"], [1, "1+ unclear"], [3, "3+"], [5, "5+"]], c.retry_unclear ?? 0));
       }
-      if (step === "extract") {
+      if (tool === "extract") {
         body += row("pages", pills("extract.images", "text", [["always", "always"], ["unclear", "when unclear"], ["never", "text only"]], c.images ?? "always"));
       }
     }
   }
   return `<div class="editor">
       <div class="etitle"><span>${esc(title)}</span>${stabs}
-        <button class="play" data-run-here="${step}" ${canRun ? "" : "disabled"}>${icon("play")}</button></div>
+        <button class="play" data-run-here="${tool}" ${canRun ? "" : "disabled"}>${icon("play")}</button></div>
       ${body}
     </div>`;
 }
 
 // save the text that was edited, variant by variant: each one that changed is written in place
 async function savePart() {
-  const step = state.editing || state.step, part = state.promptPart;
-  for (const name of promptKeys(step, part)) {
-    if (!isDirty(step, part, name)) continue;
-    const res = await fetch(`/api/prompts/${step}/${part}/${encodeURIComponent(name)}`, {
+  const tool = state.editing || state.tool, part = state.promptPart;
+  for (const name of promptKeys(tool, part)) {
+    if (!isDirty(tool, part, name)) continue;
+    const res = await fetch(`/api/prompts/${tool}/${part}/${encodeURIComponent(name)}`, {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text: state.drafts[draftKey(step, part, name)] }),
+      body: JSON.stringify({ text: state.drafts[draftKey(tool, part, name)] }),
     });
     if (!res.ok) return alert((await res.json()).error);
   }
-  for (const name of promptKeys(step, part)) delete state.drafts[draftKey(step, part, name)];
+  for (const name of promptKeys(tool, part)) delete state.drafts[draftKey(tool, part, name)];
   saveDrafts();
   await Promise.all([loadPromptTexts(), loadStatus()]);
   $("pane")._html = null;
@@ -135,8 +135,8 @@ async function savePart() {
 
 // the notes of one variant: saved when the box loses focus
 async function saveNotes(el) {
-  const [step, part, vid] = el.dataset.vnotes.split("|");
-  const res = await fetch(`/api/prompts/${step}/${part}/${encodeURIComponent(vid)}`, {
+  const [tool, part, vid] = el.dataset.vnotes.split("|");
+  const res = await fetch(`/api/prompts/${tool}/${part}/${encodeURIComponent(vid)}`, {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ notes: el.value }),
   });
   if (!res.ok) return alert((await res.json()).error);
@@ -146,8 +146,8 @@ async function saveNotes(el) {
 }
 
 function revertPart() {
-  const step = state.editing || state.step, part = state.promptPart;
-  for (const name of promptKeys(step, part)) delete state.drafts[draftKey(step, part, name)];
+  const tool = state.editing || state.tool, part = state.promptPart;
+  for (const name of promptKeys(tool, part)) delete state.drafts[draftKey(tool, part, name)];
   saveDrafts();
   $("pane")._html = null; // typed text is not in the cache, so redraw the pane
   renderAll();
@@ -155,16 +155,16 @@ function revertPart() {
 
 // a new variant, with the typed name and empty text. It is then the base in use, or a switched-on add-on
 async function newVariant(part) {
-  const step = state.editing || state.step;
+  const tool = state.editing || state.tool;
   const name = state.newName.trim();
   if (!name) return;
-  const res = await fetch(`/api/prompts/${step}/${part}`, {
+  const res = await fetch(`/api/prompts/${tool}/${part}`, {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, text: "" }),
   });
   if (!res.ok) return alert((await res.json()).error);
   state.newName = "";
-  if (part === "base") state.settings[step].base = name;
-  else state.settings[step].addon = name;
+  if (part === "base") state.settings[tool].base = name;
+  else state.settings[tool].addon = name;
   saveSettings();
   await Promise.all([loadStatus(), loadPromptTexts()]);
   $("pane")._html = null;
@@ -173,8 +173,8 @@ async function newVariant(part) {
 
 function saveSettings() { remember("settings", JSON.stringify(state.settings)); }
 function setSetting(path, value) {
-  const [step, field] = path.split(".");
-  state.settings[step][field] = value;
+  const [tool, field] = path.split(".");
+  state.settings[tool][field] = value;
   saveSettings(); renderAll();
 }
 

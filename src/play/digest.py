@@ -34,16 +34,16 @@ def counted(items: list[str], of: int) -> str:
 
 def prompt_line(settings: dict, used: dict | None, steps: set[str]) -> str:
     out = []
-    for step in ("transcribe", "extract"):
-        if step not in steps:  # a text file has no transcribe step, so its prompt is not news
+    for tool in ("transcribe", "extract"):
+        if tool not in steps:  # a text file has no transcribe tool, so its prompt is not news
             continue
-        s = settings[step]
-        rec = (used or {}).get(step) or {}
+        s = settings[tool]
+        rec = (used or {}).get(tool) or {}
         base_ref = rec.get("base") or {}
         base = s["base"] + (f" [{base_ref['id']}]" if base_ref.get("id") else "")
         add = rec.get("addon")
         adds = [f"{add['name']} [{add['id']}]"] if add else ([s["addon"]] if s.get("addon") else [])
-        out.append(f"{step}: {' + '.join([base, *adds])}")
+        out.append(f"{tool}: {' + '.join([base, *adds])}")
     return " · ".join(out)
 
 
@@ -165,7 +165,7 @@ def source_lines(folder: Path) -> list[str]:
     text_file = next((o for o in originals if o.suffix in (".txt", ".md")), None)
     if text_file:
         return ["original text:", text_file.read_text().rstrip()]
-    # a PDF with its own text is read without transcription: the text then comes from the read step
+    # a PDF with its own text is read without transcription: the text then comes from the read tool
     spoken, label = folder / runs.FOLDERS["transcribe"] / "text.txt", "transcription"
     if not spoken.exists():
         spoken, label = folder / runs.FOLDERS["read"] / "text.txt", "text read from the file"

@@ -37,10 +37,10 @@ from play.ask import Call, ask
 from play.graph import read_graph
 from play.pages import Page
 from play.settings import Settings
-from play.steps.compress import compress
-from play.steps.extract import extract
-from play.steps.read import read
-from play.steps.transcribe import transcribe, unclear_count
+from play.tools.compress import compress
+from play.tools.extract import extract
+from play.tools.read import read
+from play.tools.transcribe import transcribe, unclear_count
 
 RUNS = Path("work/runs")
 ARCHIVE = Path("work/archive")  # archived runs wait here until deleted for good
@@ -67,7 +67,7 @@ class Summary(BaseModel):
     batch: str = ""
     """The batch that made this run, if any. Batch runs stay out of the normal runs list."""
     prompts_used: dict = {}
-    """The prompt this run sent, per step: the id and name of its base and add-on."""
+    """The prompt this run sent, per tool: the id and name of its base and add-on."""
     pages: int = 0
     nodes: int | None = None
     edges: int | None = None
@@ -170,13 +170,13 @@ def reuse(origin: Path, folder: Path, start: str, settings: Settings) -> list[st
     the settings it ran with, so the new run's settings show what really happened."""
     origin_settings = Settings.model_validate_json((origin / "settings.json").read_text())
     copied = []
-    for step in ORDER[: ORDER.index(start)]:
-        src = origin / FOLDERS[step]
+    for tool in ORDER[: ORDER.index(start)]:
+        src = origin / FOLDERS[tool]
         if src.is_dir():
-            shutil.copytree(src, folder / FOLDERS[step])
-            copied.append(step)
-            if step in ("compress", "transcribe"):
-                setattr(settings, step, getattr(origin_settings, step))
+            shutil.copytree(src, folder / FOLDERS[tool])
+            copied.append(tool)
+            if tool in ("compress", "transcribe"):
+                setattr(settings, tool, getattr(origin_settings, tool))
     return copied
 
 
@@ -195,7 +195,7 @@ def run_sample(
     With origin and start (compress, transcribe or extract), the steps before start are copied
     from the earlier run at origin, and only the steps from start on are run.
     on_folder is called as soon as the folder exists, so a caller can point at the run while it
-    goes. The summary is saved after each step, with running set until the end.
+    goes. The summary is saved after each tool, with running set until the end.
     """
     if origin is not None:
         check_origin(origin, start)
@@ -244,12 +244,12 @@ def go(
 ) -> None:
     """The steps in order, from `start`. Each saves what it made; a failure stops the run there."""
 
-    def begin(step: str) -> None:
-        summary.steps.append(step)
+    def begin(tool: str) -> None:
+        summary.steps.append(tool)
         save(folder / "summary.json", summary)  # so the studio can show progress
 
-    def failed(step: str, message: str) -> None:
-        summary.error = f"{step}: {message}"
+    def failed(tool: str, message: str) -> None:
+        summary.error = f"{tool}: {message}"
 
     # 1 read: from the sample, or what the earlier run left
     if start == "read":

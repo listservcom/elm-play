@@ -2,7 +2,7 @@ import json
 
 from play import runs
 from play.settings import Settings
-from play.steps.transcribe import unclear_count
+from play.tools.transcribe import unclear_count
 from tests.fakes import fake, photo
 
 UNCLEAR = "[unclear: a smudge over the total]\nCORNER CYCLES\nTire repair  $12.00"

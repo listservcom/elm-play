@@ -23,7 +23,7 @@ class Compress(BaseModel):
 
 
 class AskSettings(BaseModel):
-    """Settings for a step that asks a model."""
+    """Settings for a tool that asks a model."""
 
     model: str = "gpt-6-luna"
     """Which model to ask. Names starting with 'claude' go to Anthropic, the rest to OpenAI."""
@@ -33,9 +33,9 @@ class AskSettings(BaseModel):
     """How much the answer varies. None leaves it out. Only sent to OpenAI models, and only with reasoning
     'none': reasoning models refuse it, and the newer Claude models reject any value but their default."""
     base: str
-    """The stable part of the prompt: prompts/<step>/base/<base>.md"""
+    """The stable part of the prompt: prompts/<tool>/base/<base>.md"""
     addon: str | None = None
-    """The one add-on on top of the base: prompts/<step>/addon/<name>.md. None leaves it out."""
+    """The one add-on on top of the base: prompts/<tool>/addon/<name>.md. None leaves it out."""
 
 
 class Transcribe(AskSettings):

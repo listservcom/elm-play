@@ -13,7 +13,7 @@ Settings for extract (run and prompt): --model, --reasoning, --base, --addon (on
     --no-images (don't send pages along with the text).
 Settings for the other steps: --longest-side, --compression (compress); --transcribe-model,
     --transcribe-reasoning, --transcribe-base, --transcribe-addon (transcribe).
-    play prompt --step transcribe shows or saves the transcribe prompt.
+    play prompt --tool transcribe shows or saves the transcribe prompt.
 Views (for run and show): --view compact (short keys, the default) or --view full.
 """
 
@@ -33,12 +33,12 @@ def settings_from(args: argparse.Namespace) -> Settings:
         s.compress.longest_side = args.longest_side
     if args.compression is not None:
         s.compress.compression = args.compression
-    for step, prefix in ((s.transcribe, "transcribe_"), (s.extract, "")):
+    for tool, prefix in ((s.transcribe, "transcribe_"), (s.extract, "")):
         for name in ("model", "reasoning", "base"):
             if value := getattr(args, prefix + name):
-                setattr(step, name, value)
+                setattr(tool, name, value)
         if addon := getattr(args, prefix + "addon"):
-            step.addon = addon
+            tool.addon = addon
     if args.no_images:
         s.extract.images = "never"
     return s
@@ -134,10 +134,10 @@ def studio(args: argparse.Namespace) -> int:
 
 
 def prompt(args: argparse.Namespace) -> int:
-    step = getattr(settings_from(args), args.step)
-    text = prompts.compose(args.step, step.base, step.addon)
+    tool = getattr(settings_from(args), args.tool)
+    text = prompts.compose(args.tool, tool.base, tool.addon)
     if args.save_as_base:
-        vid = prompts.create(args.step, "base", args.save_as_base, text)
+        vid = prompts.create(args.tool, "base", args.save_as_base, text)
         print(f"saved base {args.save_as_base} as {vid}")
     else:
         print(text, end="")
@@ -197,7 +197,7 @@ def main(argv: list[str] | None = None) -> int:
     p.set_defaults(go=studio)
 
     p = commands.add_parser("prompt", help="show the prompt, or save it as a new base")
-    p.add_argument("--step", choices=["extract", "transcribe"], default="extract")
+    p.add_argument("--tool", choices=["extract", "transcribe"], default="extract")
     p.add_argument("--save-as-base", metavar="NAME")
     add_settings(p)
     p.set_defaults(go=prompt)

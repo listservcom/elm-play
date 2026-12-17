@@ -9,7 +9,7 @@ The runs are ordinary runs in work/runs/, so every view of a run works on them. 
 keeps the names, so progress is read from each run's summary.
 
 Each batch also writes a log, one JSON line per event, in work/logs/<id>.jsonl:
-    {"t": time, "level": info|warn|error, "file": ..., "n": which repeat, "step": ..., "msg": ...}
+    {"t": time, "level": info|warn|error, "file": ..., "n": which repeat, "tool": ..., "msg": ...}
 """
 
 import json
@@ -76,7 +76,7 @@ def log(
     msg: str,
     file: str | None = None,
     n: int | None = None,
-    step: str | None = None,
+    tool: str | None = None,
 ) -> None:
     """Add one event to a batch's log."""
     line = {
@@ -84,7 +84,7 @@ def log(
         "level": level,
         "file": file,
         "n": n,
-        "step": step,
+        "tool": tool,
         "msg": msg,
     }
     path = log_path(batch_id, root)
@@ -188,15 +188,15 @@ def work(folder: Path, data: dict, samples: dict[str, Path], settings: Settings,
     def save() -> None:
         runs.save(folder / "batch.json", data)
 
-    def note(level: str, msg: str, file=None, n=None, step=None) -> None:
-        log(folder.parent, data["id"], level, msg, file, n, step)
+    def note(level: str, msg: str, file=None, n=None, tool=None) -> None:
+        log(folder.parent, data["id"], level, msg, file, n, tool)
 
     def report(run_folder: Path, file: str, n: int | None) -> None:
         """What a finished run did, as events: each model call, then anything wrong."""
         s = runs.Summary.model_validate_json((run_folder / "summary.json").read_text())
-        for step in ("transcribe", "extract"):
-            made = run_folder / runs.FOLDERS[step] / "call.json"
-            if step in s.reused or not made.exists():
+        for tool in ("transcribe", "extract"):
+            made = run_folder / runs.FOLDERS[tool] / "call.json"
+            if tool in s.reused or not made.exists():
                 continue
             call = json.loads(made.read_text())
             if not call.get("error"):
@@ -205,13 +205,13 @@ def work(folder: Path, data: dict, samples: dict[str, Path], settings: Settings,
                     f"{call['input_tokens']} in / {call['output_tokens']} out · {call['seconds']} s",
                     file,
                     n,
-                    step,
+                    tool,
                 )
         for problem in s.problems:
             note("warn", problem, file, n, "extract")
         if s.error:
-            step, _, rest = s.error.partition(": ")
-            note("error", (rest or s.error).splitlines()[0], file, n, step)
+            tool, _, rest = s.error.partition(": ")
+            note("error", (rest or s.error).splitlines()[0], file, n, tool)
         elif s.nodes is not None:
             note("info", f"done · {s.nodes} nodes · {s.edges} edges", file, n)
 

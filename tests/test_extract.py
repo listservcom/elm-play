@@ -1,6 +1,6 @@
 from play.pages import Page
 from play.settings import Extract
-from play.steps.extract import extract
+from play.tools.extract import extract
 from tests.fakes import fake
 
 PAGE = Page("page-1.jpg", "image/jpeg", b"x")

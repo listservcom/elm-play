@@ -1,7 +1,7 @@
 from play.settings import Compress, Transcribe
-from play.steps.compress import compress
-from play.steps.read import read
-from play.steps.transcribe import transcribe
+from play.tools.compress import compress
+from play.tools.read import read
+from play.tools.transcribe import transcribe
 from tests.fakes import TRANSCRIPT, blank_pdf, fake, photo
 
 

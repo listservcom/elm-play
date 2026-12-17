@@ -20,10 +20,10 @@ from urllib.parse import parse_qs, unquote, urlparse
 from play import batch, digest, prompts, runs, sweep
 from play.ask import ask
 from play.settings import Settings
-from play.steps.read import IMAGE_FILES, TEXT_FILES
+from play.tools.read import IMAGE_FILES, TEXT_FILES
 
 PAGE = Path(__file__).with_name("page.html")
-PROMPT_STEPS = ("transcribe", "extract")
+PROMPT_TOOLS = ("transcribe", "extract")
 UI_DIR = Path(__file__).with_name("ui")
 STATIC_DIRS = {"ui": UI_DIR, "views": Path(__file__).with_name("views")}
 UI_TYPES = {".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8"}
@@ -54,7 +54,7 @@ def run_info(folder: Path) -> dict:
     summary = runs.Summary.model_validate_json((folder / "summary.json").read_text()).model_dump(
         mode="json"
     )
-    f = {step: folder / name for step, name in runs.FOLDERS.items()}
+    f = {tool: folder / name for tool, name in runs.FOLDERS.items()}
     info: dict = {"summary": summary, "steps": {}}
     if f["read"].exists():
         originals = sorted(f["read"].glob("original.*"))
@@ -72,11 +72,11 @@ def run_info(folder: Path) -> dict:
             "pages": pages_in(f["compress"]),
             "sizes": json_of(f["compress"] / "sizes.json") or [],
         }
-    for step in ("transcribe", "extract"):
-        if f[step].exists():
-            info["steps"][step] = {
-                "prompt": text_of(f[step] / "prompt.md"),
-                "call": json_of(f[step] / "call.json"),
+    for tool in ("transcribe", "extract"):
+        if f[tool].exists():
+            info["steps"][tool] = {
+                "prompt": text_of(f[tool] / "prompt.md"),
+                "call": json_of(f[tool] / "call.json"),
             }
     if "transcribe" in info["steps"]:
         info["steps"]["transcribe"]["text"] = text_of(f["transcribe"] / "text.txt")
@@ -93,28 +93,28 @@ def run_info(folder: Path) -> dict:
 def prompt_texts() -> dict:
     """The text of every variant in the base and add-on sections, by name, for the steps that ask a model."""
     return {
-        step: {
+        tool: {
             section: {
-                v["name"]: prompts.read(step, section, v["id"])
-                for v in prompts.variants(step, section)
+                v["name"]: prompts.read(tool, section, v["id"])
+                for v in prompts.variants(tool, section)
             }
-            for section in prompts.sections_for(step)
+            for section in prompts.sections_for(tool)
         }
-        for step in PROMPT_STEPS
+        for tool in PROMPT_TOOLS
     }
 
 
 def prompt_options() -> dict:
     """The variants in each section, with their ids, notes and times, for the steps that ask a model."""
     return {
-        step: {
+        tool: {
             section: [
                 {k: v[k] for k in ("id", "name", "notes", "created_at", "updated_at")}
-                for v in prompts.variants(step, section)
+                for v in prompts.variants(tool, section)
             ]
-            for section in prompts.sections_for(step)
+            for section in prompts.sections_for(tool)
         }
-        for step in PROMPT_STEPS
+        for tool in PROMPT_TOOLS
     }
 
 
@@ -255,9 +255,9 @@ class Handler(BaseHTTPRequestHandler):
         return unquote(self.path.removeprefix("/api/runs/"))
 
     def send_file(self) -> None:
-        """/files/<run>/<step folder>/<file>: a page or the original, as saved in the run."""
-        run, step, name = unquote(self.path.removeprefix("/files/")).split("/")
-        path = runs.find(run) / Path(step).name / Path(name).name
+        """/files/<run>/<tool folder>/<file>: a page or the original, as saved in the run."""
+        run, tool, name = unquote(self.path.removeprefix("/files/")).split("/")
+        path = runs.find(run) / Path(tool).name / Path(name).name
         if not path.is_file():
             raise FileNotFoundError(name)
         kind = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
@@ -352,23 +352,23 @@ class Handler(BaseHTTPRequestHandler):
                 runs.archive(runs.find(name))
                 self.send_json({"archived": name})
             elif self.path.startswith("/api/prompts/"):
-                # /api/prompts/<step>/<section> makes a variant; /api/prompts/<step>/<section>/<ref> changes one
+                # /api/prompts/<tool>/<section> makes a variant; /api/prompts/<tool>/<section>/<ref> changes one
                 rest = [unquote(x) for x in self.path.removeprefix("/api/prompts/").split("/")]
                 if (
                     len(rest) < 2
-                    or rest[0] not in PROMPT_STEPS
+                    or rest[0] not in PROMPT_TOOLS
                     or rest[1] not in prompts.sections_for(rest[0])
                 ):
                     raise ValueError("no such prompt")
-                step, section, body = rest[0], rest[1], json.loads(data or b"{}")
+                tool, section, body = rest[0], rest[1], json.loads(data or b"{}")
                 if len(rest) == 2:
                     vid = prompts.create(
-                        step, section, body["name"], body.get("text", ""), body.get("notes", "")
+                        tool, section, body["name"], body.get("text", ""), body.get("notes", "")
                     )
                     self.send_json({"created": vid})
                 elif len(rest) == 3:
                     prompts.update(
-                        step,
+                        tool,
                         section,
                         rest[2],
                         text=body.get("text"),

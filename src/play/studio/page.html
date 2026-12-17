@@ -192,34 +192,34 @@
 
   /* the steps: four cards in one flush row */
   .steps { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid var(--line); }
-  .step { position: relative; padding: 10px 14px 10px var(--in); border-right: 1px solid var(--line);
+  .tool { position: relative; padding: 10px 14px 10px var(--in); border-right: 1px solid var(--line);
           box-shadow: inset 0 -2px 0 transparent; cursor: pointer; }
-  .step:last-child { border-right: 0; }
-  .step:hover { background: var(--hover); }
-  .step.on { background: var(--accent-soft); box-shadow: inset 0 -2px 0 var(--accent); }
-  .step.off { color: var(--soft); opacity: .6; }
-  .step.editing { background: var(--hover); }
-  .step .t { font-weight: 600; }
-  .step .v { color: var(--soft); font-size: 12px; line-height: 1.35; }
+  .tool:last-child { border-right: 0; }
+  .tool:hover { background: var(--hover); }
+  .tool.on { background: var(--accent-soft); box-shadow: inset 0 -2px 0 var(--accent); }
+  .tool.off { color: var(--soft); opacity: .6; }
+  .tool.editing { background: var(--hover); }
+  .tool .t { font-weight: 600; }
+  .tool .v { color: var(--soft); font-size: 12px; line-height: 1.35; }
   .srow { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 26px; }
-  .step .t .dot { position: static; margin-right: 6px; vertical-align: 1px; }
-  .step .v { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-  .step .srow .play, .step .srow .gear { position: static; transform: none; flex: none; }
-  .step .srow .gear { bottom: auto; }
-  .step .srow .gspace { width: 28px; flex: none; }
-  .step + .step::before { content: "→"; position: absolute; left: -8px; top: 50%; transform: translateY(-50%);
+  .tool .t .dot { position: static; margin-right: 6px; vertical-align: 1px; }
+  .tool .v { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .tool .srow .play, .tool .srow .gear { position: static; transform: none; flex: none; }
+  .tool .srow .gear { bottom: auto; }
+  .tool .srow .gspace { width: 28px; flex: none; }
+  .tool + .tool::before { content: "→"; position: absolute; left: -8px; top: 50%; transform: translateY(-50%);
           background: var(--card); color: var(--soft); font-size: 12px; line-height: 1; padding: 3px 0; z-index: 2; }
   .play, .gear { position: absolute; right: 10px; border: 0; background: none; color: var(--soft);
                  padding: 5px; border-radius: 8px; display: flex; opacity: 0; transition: opacity .15s; }
   .play { top: 50%; transform: translateY(-50%); }
   .gear { bottom: 8px; }
   .play:hover:not(:disabled), .gear:hover { background: var(--card); color: var(--ink); }
-  .step:hover .play, .step:hover .gear, .step.editing .gear { opacity: 1; }
+  .tool:hover .play, .tool:hover .gear, .tool.editing .gear { opacity: 1; }
   .play.running { opacity: 1; color: var(--accent); }
   .play.running .ic { animation: spin 1s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
 
-  /* the bar above what a step shows: text tabs on the left, two icon slots on the right */
+  /* the bar above what a tool shows: text tabs on the left, two icon slots on the right */
   .tabbar { display: flex; align-items: stretch; justify-content: space-between;
             border-bottom: 1px solid var(--line); padding: 0 var(--in); min-height: 42px; }
   .tabs { display: flex; gap: 22px; align-items: center; }
@@ -299,7 +299,7 @@
   /* the original PDF: a plain sheet, no viewer controls, no scroll bar */
   .paper { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; background: var(--card); }
 
-  /* the settings view for a step */
+  /* the settings view for a tool */
   .editor { flex: 1; overflow: auto; padding: 18px var(--in) 40px; display: flex; flex-direction: column; gap: 16px; }
   .pwrap { display: flex; flex-direction: column; gap: 6px; }
   .pwrap.detail { flex: 1; min-height: 0; overflow: auto; gap: 6px; padding: 0 var(--in) 30px; }
@@ -368,40 +368,40 @@
   .fab .ic { width: 22px; height: 22px; }
   /* the prep row: read, compress and transcribe, compact; extract below is full size */
   .prep { display: flex; border-bottom: 1px solid var(--line); }
-  .prep .step.compact { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px;
+  .prep .tool.compact { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px;
                         padding: 5px 10px 5px 14px; border-right: 1px solid var(--line); }
-  .prep .step.compact:last-child { border-right: 0; }
-  .prep .step.compact .t { font-weight: 600; white-space: nowrap; font-size: 13px; }
-  .prep .step.compact .t .dot { position: static; margin-right: 5px; }
-  .prep .step.compact .v { font-size: 12px; color: var(--soft); white-space: nowrap; overflow: hidden;
+  .prep .tool.compact:last-child { border-right: 0; }
+  .prep .tool.compact .t { font-weight: 600; white-space: nowrap; font-size: 13px; }
+  .prep .tool.compact .t .dot { position: static; margin-right: 5px; }
+  .prep .tool.compact .v { font-size: 12px; color: var(--soft); white-space: nowrap; overflow: hidden;
                            text-overflow: ellipsis; max-width: 200px; }
-  .prep .step.compact { flex-direction: column; align-items: stretch; gap: 0; padding: 3px 10px 3px 14px; }
-  .prep .step.compact .crow { display: flex; align-items: center; gap: 6px; min-height: 20px; }
-  .prep .step.compact .crow .play { margin-left: auto; }
-  .prep .step.compact .v { min-height: 15px; font-size: 11.5px; line-height: 1.25; }
-  .prep .step.compact .play, .prep .step.compact .gear { position: static; transform: none; opacity: 0;
+  .prep .tool.compact { flex-direction: column; align-items: stretch; gap: 0; padding: 3px 10px 3px 14px; }
+  .prep .tool.compact .crow { display: flex; align-items: center; gap: 6px; min-height: 20px; }
+  .prep .tool.compact .crow .play { margin-left: auto; }
+  .prep .tool.compact .v { min-height: 15px; font-size: 11.5px; line-height: 1.25; }
+  .prep .tool.compact .play, .prep .tool.compact .gear { position: static; transform: none; opacity: 0;
                                                          padding: 2px; }
-  .prep .step.compact:hover .play, .prep .step.compact:hover .gear,
-  .prep .step.compact.editing .gear { opacity: 1; }
-  .prep .step.compact .play.running { opacity: 1; }
-  .prep .step.compact + .step.compact::before { content: "→"; position: absolute; left: -9px; top: 50%;
+  .prep .tool.compact:hover .play, .prep .tool.compact:hover .gear,
+  .prep .tool.compact.editing .gear { opacity: 1; }
+  .prep .tool.compact .play.running { opacity: 1; }
+  .prep .tool.compact + .tool.compact::before { content: "→"; position: absolute; left: -9px; top: 50%;
           transform: translateY(-50%); background: var(--card); color: var(--soft); font-size: 12px; line-height: 1;
           padding: 3px 0; z-index: 2; }
-  .prep .step.compact { position: relative; }
+  .prep .tool.compact { position: relative; }
   .full-row { border-bottom: 1px solid var(--line); }
-  .full-row .step.full { position: relative; padding: 12px 52px 12px var(--in); min-height: 82px; cursor: pointer; }
-  .full-row .step.full .n { color: var(--soft); font-size: 12px; }
-  .full-row .step.full .t { font-weight: 600; }
-  .full-row .step.full .t .d { color: var(--soft); font-weight: 400; font-size: 12px; }
-  .full-row .step.full .v { color: var(--soft); font-size: 12px; margin-top: 3px; line-height: 1.35; white-space: normal; }
-  .full-row .step.full .dot { position: absolute; left: 10px; top: 14px; }
-  .full-row .step.full .play { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); }
-  .full-row .step.full .gear { position: absolute; right: 10px; bottom: 8px; }
-  .full-row .step.full.off { color: var(--soft); opacity: .6; }
-  .full-row .step.full.on { background: var(--accent-soft); box-shadow: inset 0 -2px 0 var(--accent); }
-  .full-row .step.full:hover { background: var(--hover); }
-  .full-row .step.full:hover .play, .full-row .step.full:hover .gear, .full-row .step.full.editing .gear { opacity: 1; }
-  .full-row .step.full .play.running { opacity: 1; }
+  .full-row .tool.full { position: relative; padding: 12px 52px 12px var(--in); min-height: 82px; cursor: pointer; }
+  .full-row .tool.full .n { color: var(--soft); font-size: 12px; }
+  .full-row .tool.full .t { font-weight: 600; }
+  .full-row .tool.full .t .d { color: var(--soft); font-weight: 400; font-size: 12px; }
+  .full-row .tool.full .v { color: var(--soft); font-size: 12px; margin-top: 3px; line-height: 1.35; white-space: normal; }
+  .full-row .tool.full .dot { position: absolute; left: 10px; top: 14px; }
+  .full-row .tool.full .play { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); }
+  .full-row .tool.full .gear { position: absolute; right: 10px; bottom: 8px; }
+  .full-row .tool.full.off { color: var(--soft); opacity: .6; }
+  .full-row .tool.full.on { background: var(--accent-soft); box-shadow: inset 0 -2px 0 var(--accent); }
+  .full-row .tool.full:hover { background: var(--hover); }
+  .full-row .tool.full:hover .play, .full-row .tool.full:hover .gear, .full-row .tool.full.editing .gear { opacity: 1; }
+  .full-row .tool.full .play.running { opacity: 1; }
 </style>
 </head>
 <body>
@@ -465,7 +465,7 @@ function rows(g) {
 const fmt = (n) => (n == null ? "—" : Number(n).toLocaleString("en-US"));
 const secs = (s) => (s == null ? "—" : `${Number(s).toFixed(1)} s`);
 
-const STEPS = [
+const TOOLS = [
   { key: "read", n: 1, t: "read", d: "file → text" },
   { key: "compress", n: 2, t: "compress", d: "pages → smaller pages" },
   { key: "transcribe", n: 3, t: "transcribe", d: "pages → text" },
@@ -484,10 +484,10 @@ function loadSettings() {
   const fresh = structuredClone(DEFAULT_SETTINGS);
   try {
     const saved = JSON.parse(remembered("settings", "null")) || {};
-    for (const step of Object.keys(fresh)) Object.assign(fresh[step], saved[step] || {});
+    for (const tool of Object.keys(fresh)) Object.assign(fresh[tool], saved[tool] || {});
   } catch {}
   delete fresh.compress.quality; // a setting from before compression
-  for (const step of Object.keys(fresh)) delete fresh[step].addons; // a list from before one add-on
+  for (const tool of Object.keys(fresh)) delete fresh[tool].addons; // a list from before one add-on
   return fresh;
 }
 
@@ -512,7 +512,7 @@ const state = {
   selectedRuns: JSON.parse(remembered("selectedRuns", "{}")), // the run picked for each file
   showInfo: remembered("showInfo", "no") === "yes",
   main: remembered("main", "run"),
-  step: remembered("step", "extract"),
+  tool: remembered("tool", "extract"),
   editing: remembered("editing", "") || null,
   settingsTab: remembered("settingsTab", "config"),
   promptPart: remembered("promptPart", "base"),           // base, add, or full
@@ -569,8 +569,8 @@ function found(s) {
   if (s.extras.length) f += ` · extras`;
   return f;
 }
-function settingText(step, c) {
-  if (step === "compress") return `${c.longest_side ? c.longest_side + " px" : "original size"} · ${c.compression ?? "?"}%`;
+function settingText(tool, c) {
+  if (tool === "compress") return `${c.longest_side ? c.longest_side + " px" : "original size"} · ${c.compression ?? "?"}%`;
   return `${c.model} · ${c.reasoning}`;
 }
 function keysMissing(model) { return model.startsWith("claude") ? !state.keys.anthropic : !state.keys.openai; }
@@ -600,7 +600,7 @@ async function loadRun(name) {
 
 // the viewer shows the original file as it is: images, pdf, or text
 const TEXT_TYPES = [".txt", ".md"];
-// url is what to show; name tells the type. Samples come from /samples/, step outputs from /files/
+// url is what to show; name tells the type. Samples come from /samples/, tool outputs from /files/
 async function openViewer(url, name) {
   const frame = $("vframe");
   const ext = name.slice(name.lastIndexOf(".")).toLowerCase();
@@ -784,9 +784,9 @@ rail.addEventListener("drop", (e) => {
   if (e.dataTransfer.files.length) addFiles([...e.dataTransfer.files]);
 });
 
-/* the main area: a run (header, step cards, the open step), or the archive */
+/* the main area: a run (header, step cards, the open tool), or the archive */
 
-const file = (step, name) => `/files/${encodeURIComponent(state.run)}/${FOLDERS[step]}/${encodeURIComponent(name)}`;
+const file = (tool, name) => `/files/${encodeURIComponent(state.run)}/${FOLDERS[tool]}/${encodeURIComponent(name)}`;
 
 function archiveButton(mode) {
   if (!state.archived.length) return "";
@@ -819,7 +819,7 @@ function card(p, s, failedAt, compact) {
   const ran = stepRan(p.key);
   const applicable = p.key === "read" || ran || s.pages > 0;
   const running = s.running && s.steps.at(-1) === p.key;
-  // the card shows the settings you have now; a step that ran with other settings says so
+  // the card shows the settings you have now; a tool that ran with other settings says so
   let text;
   if (p.key === "read") text = s.pages ? `${s.pages} page${s.pages > 1 ? "s" : ""}` : "text";
   else if (!applicable) text = "only for images";
@@ -829,20 +829,20 @@ function card(p, s, failedAt, compact) {
   }
   const canPlay = !!state.run && !s.running && applicable;
   const dot = failedAt === p.key ? `<span class="dot"></span>` : "";
-  const flags = `${ran ? (state.step === p.key ? "on" : "") : "off"} ${state.editing === p.key ? "editing" : ""}`;
+  const flags = `${ran ? (state.tool === p.key ? "on" : "") : "off"} ${state.editing === p.key ? "editing" : ""}`;
   const play = `<button class="play ${running ? "running" : ""}" data-play="${p.key}" ${canPlay || running ? "" : "disabled"}>${running ? icon("loader") : icon("play")}</button>`;
   const gear = p.key !== "read" ? `<button class="gear" data-gear="${p.key}">${icon("gear")}</button>` : "";
   if (compact) {
     // two tight rows: the name with its icons, then the basic values of the settings
     const values = p.key === "compress" ? `${state.settings.compress.longest_side ? state.settings.compress.longest_side + " px" : "original"} · ${state.settings.compress.compression}%`
       : p.key === "transcribe" ? `${state.settings.transcribe.model} · ${state.settings.transcribe.reasoning}` : "";
-    return `<div class="step compact ${flags}" data-step="${p.key}">
+    return `<div class="tool compact ${flags}" data-tool="${p.key}">
       <div class="crow"><span class="t">${dot}${p.t}</span>${play}${gear}</div>
       <div class="v">${esc(values)}</div></div>`;
   }
   return `
-    <div class="step full ${flags}" data-step="${p.key}">
-      <div class="n">step ${p.n}</div>
+    <div class="tool full ${flags}" data-tool="${p.key}">
+      <div class="n">tool ${p.n}</div>
       <div class="t">${p.t} <span class="d">(${p.d})</span></div>
       <div class="v">${esc(text)}</div>
       ${dot}${play}${gear}
@@ -853,14 +853,14 @@ function cardsHTML() {
   const s = state.info.summary;
   const failedAt = s.error ? s.error.split(":")[0] : null;
   return `<div class="hsplit"><div class="hleft"><div class="hscroll" data-scroll="detail">${detailHTML()}</div></div>
-    <div class="hright" data-scroll="cards"><div class="prep">${STEPS.slice(0, 3).map((p) => card(p, s, failedAt, true)).join("")}</div>
-    <div class="full-row">${card(STEPS[3], s, failedAt, false)}</div></div></div>`;
+    <div class="hright" data-scroll="cards"><div class="prep">${TOOLS.slice(0, 3).map((p) => card(p, s, failedAt, true)).join("")}</div>
+    <div class="full-row">${card(TOOLS[3], s, failedAt, false)}</div></div></div>`;
 }
 
 // the left half of the header: the node or edge picked in the panes or the drawing, in compact keys
 function detailHTML() {
   const d = state.info.steps.extract, sel = state.sel;
-  const inGraph = state.step === "extract" && state.tabs.extract === "graph" && d && d.graph
+  const inGraph = state.tool === "extract" && state.tabs.extract === "graph" && d && d.graph
     && (state.show === "panes" || state.show === "drawn");
   if (!inGraph) return "";
   if (!sel) return `<div class="nothing">Select a node or edge.</div>`;
@@ -927,11 +927,11 @@ function paneHTML() {
   return stepHTML();
 }
 
-function tabbar(step) {
-  const d = state.info.steps[step];
-  const tab = state.tabs[step];
-  const tabs = TABS[step] || [];
-  const graphOn = step === "extract" && tab === "graph" && d && d.graph;
+function tabbar(tool) {
+  const d = state.info.steps[tool];
+  const tab = state.tabs[tool];
+  const tabs = TABS[tool] || [];
+  const graphOn = tool === "extract" && tab === "graph" && d && d.graph;
   const tabsHtml = tabs.map((t) => `<button class="tab ${tab === t ? "on" : ""}" data-tab="${t}">${t}</button>`).join("");
   return `<div class="tabbar"><div class="tabs">${tabsHtml}</div><div class="controls">${graphControls(graphOn)}</div></div>`;
 }
@@ -960,9 +960,9 @@ function transcribeDecision(s) {
   if (!s || !s.transcribe_tries) return "";
   return `tries ${s.transcribe_tries} · final ${s.transcribe_from}`;
 }
-function images(step, names, sizes) {
+function images(tool, names, sizes) {
   return `<div class="imgs">${names.map((n, k) => `<figure>
-    <a href="${file(step, n)}" data-view="${file(step, n)}" data-name="${esc(n)}"><img src="${file(step, n)}" alt="${esc(n)}"></a>
+    <a href="${file(tool, n)}" data-view="${file(tool, n)}" data-name="${esc(n)}"><img src="${file(tool, n)}" alt="${esc(n)}"></a>
     <figcaption>${esc(n)}${sizes && sizes[k] ? ` · ${sizes[k].width} × ${sizes[k].height} px · ${sizes[k].kb} KB` : ""}</figcaption>
   </figure>`).join("")}</div>`;
 }
@@ -973,72 +973,72 @@ function pills(path, kind, options, current) {
 function row(label, body) { return `<div class="row"><span class="lbl">${label}</span>${body}</div>`; }
 
 function stepHTML() {
-  const i = state.info, step = state.step, d = i.steps[step];
-  if (!d) return `<div class="nothing">This step did not run for this sample.</div>`;
+  const i = state.info, tool = state.tool, d = i.steps[tool];
+  if (!d) return `<div class="nothing">This tool did not run for this sample.</div>`;
 
-  if (step === "read") {
+  if (tool === "read") {
     const name = d.original ? d.original.split("/").pop() : "";
     const out = d.text != null ? pre(d.text) : d.pages && d.pages.length ? images("read", d.pages) : pre("(nothing)");
     const outTitle = d.text != null ? "Text" : "Pages";
     if (d.original && name.endsWith(".pdf")) {
       const paper = `<div class="col"><div class="paper" data-pdf="${esc(file("read", name))}"></div></div>`;
-      return tabbar(step) + split("read:original", paper, pane(outTitle, "", out));
+      return tabbar(tool) + split("read:original", paper, pane(outTitle, "", out));
     }
     const original = !d.original ? pre("(not saved)")
       : d.original_text != null ? pre(d.original_text)
       : images("read", [name]);
-    return tabbar(step) + split("read:original", pane("Original file", "", original), pane(outTitle, "", out));
+    return tabbar(tool) + split("read:original", pane("Original file", "", original), pane(outTitle, "", out));
   }
-  if (step === "compress") {
+  if (tool === "compress") {
     const before = d.sizes.map((x) => x.before), after = d.sizes.map((x) => x.after);
     const kb = (xs) => `${xs.reduce((a, x) => a + x.kb, 0).toFixed(1)} KB`;
-    return tabbar(step) + split("compress:pages",
+    return tabbar(tool) + split("compress:pages",
       pane("Before", kb(before), images("read", i.steps.read.pages, before)),
       pane("After", kb(after), images("compress", d.pages, after)));
   }
 
-  const tab = state.tabs[step];
+  const tab = state.tabs[tool];
   const c = d.call || {};
   let notes = "", body;
   if (tab === "prompt") {
-    body = promptPanel(step, true);
+    body = promptPanel(tool, true);
   } else if (tab === "call") {
     const sentImages = c.images && c.images.length ? images("compress", c.images) : "";
-    const request = pane("Request", `${(c.images && c.images.length) ? "image+text" : "text"} · ${fmt(c.input_tokens)}`, (json) => json ? pre(JSON.stringify(c.request || {}, null, 2)) : pre(c.text || "") + sentImages, `${step}:request`, (json) => json ? JSON.stringify(c.request || {}, null, 2) : c.text || "");
+    const request = pane("Request", `${(c.images && c.images.length) ? "image+text" : "text"} · ${fmt(c.input_tokens)}`, (json) => json ? pre(JSON.stringify(c.request || {}, null, 2)) : pre(c.text || "") + sentImages, `${tool}:request`, (json) => json ? JSON.stringify(c.request || {}, null, 2) : c.text || "");
     // extract shows only what it sent; transcribe also shows what came back
-    body = step === "extract" ? one(request) : split(`${step}:call`,
+    body = tool === "extract" ? one(request) : split(`${tool}:call`,
       request,
       pane("Response", `${fmt(c.input_tokens)} · ${secs(c.seconds)}`,
         (json) => json ? pre(JSON.stringify(c.response || { error: c.error }, null, 2))
-          : pre(c.error ? "ERROR: " + c.error + "\n\n" + (c.answer || "") : c.answer || ""), `${step}:response`,
+          : pre(c.error ? "ERROR: " + c.error + "\n\n" + (c.answer || "") : c.answer || ""), `${tool}:response`,
         (json) => json ? JSON.stringify(c.response || { error: c.error }, null, 2)
           : (c.error ? "ERROR: " + c.error + "\n\n" + (c.answer || "") : c.answer || "")));
   } else if (tab === "response") {
     body = one(pane("Response", "", pre(JSON.stringify(c.response || { error: c.error }, null, 2)), "tab:response",
       () => JSON.stringify(c.response || { error: c.error }, null, 2), false));
-  } else if (step === "transcribe" && tab === "text") {
+  } else if (tool === "transcribe" && tab === "text") {
     body = split("transcribe:text",
       pane("Sent", transcribeDecision(i.summary), images("compress", c.images || [])),
       pane("Text back", `${fmt(c.input_tokens)} · ${secs(c.seconds)}`, pre(d.text ?? "(none: see the call)")));
-  } else if (step === "transcribe" && tab === "issues") {
+  } else if (tool === "transcribe" && tab === "issues") {
     const issues = (d.text ?? "").split("\n").filter(issueLine).length;
     body = one(pane("Text", `${issues} line${issues === 1 ? "" : "s"} to check`,
       `<pre class="issues">${(d.text ?? "").split("\n").map((l) => (issueLine(l) ? `<span class="hl">${esc(l)}</span>` : esc(l))).join("\n")}</pre>`));
-  } else if (step === "extract") {
+  } else if (tool === "extract") {
     const s = i.summary;
     const lines = [
       ...s.problems.map((p) => `<div class="warn">Problem: ${esc(p)}</div>`),
       ...(s.extras.length ? [`<div><span class="what">Extras the model added:</span> ${s.extras.map(esc).join(", ")}</div>`] : []),
     ];
     notes = lines.length ? `<div class="notes">${lines.join("")}</div>` : "";
-    body = !d.graph ? one(`<div class="nothing">No graph: the extract step did not finish. The call tab shows what came back.</div>`)
+    body = !d.graph ? one(`<div class="nothing">No graph: the extract tool did not finish. The call tab shows what came back.</div>`)
       : state.show === "json" ? one(pane("Graph", "", pre(rows(d.graph[state.view]))))
       : state.show === "panes" ? graphPanes(d.graph.full)
       : one(pane("Graph", "", `${drawnHTML(`data-for="${esc(state.run)}" data-mode-ids="${state.showIds}" data-mode-labels="${state.showLabels}" data-mode-focus="${state.focus}"`)}`));
   } else {
     body = one(`<div class="nothing">Nothing to show here.</div>`);
   }
-  return tabbar(step) + notes + body;
+  return tabbar(tool) + notes + body;
 }
 
 // the panes view: nodes and edges side by side. Clicking an id marks it in both panes (click again to clear)
@@ -1070,11 +1070,11 @@ function graphPanes(g) {
 function postPane() {
   drawPdfs();
   const d = state.info && state.info.steps.extract;
-  if (!state.editing && state.main === "run" && state.step === "extract" && state.tabs.extract === "graph"
+  if (!state.editing && state.main === "run" && state.tool === "extract" && state.tabs.extract === "graph"
       && state.show === "drawn" && d && d.graph) drawGraph(d.graph.full);
 }
 
-/* the settings view for one step: a title with tabs, then the chips */
+/* the settings view for one tool: a title with tabs, then the chips */
 
 /* clicks, changes and slides: one listener for the whole main area */
 
@@ -1123,10 +1123,10 @@ $("main").addEventListener("click", async (e) => {
   if ((el = hit("[data-gear]"))) {
     const key = el.dataset.gear;
     keep("editing", state.editing === key ? null : key);
-    keep("step", key);
+    keep("tool", key);
     return renderAll();
   }
-  if ((el = hit("[data-step]"))) { keep("step", el.dataset.step); keep("editing", null); return renderAll(); }
+  if ((el = hit("[data-tool]"))) { keep("tool", el.dataset.tool); keep("editing", null); return renderAll(); }
   if ((el = hit("[data-stab]"))) { keep("settingsTab", el.dataset.stab); return renderAll(); }
   if ((el = hit("[data-newvariant]"))) return newVariant(el.dataset.newvariant);
   if ((el = hit("[data-part]"))) { keep("promptPart", el.dataset.part); return renderAll(); }
@@ -1139,7 +1139,7 @@ $("main").addEventListener("click", async (e) => {
     return;
   }
   if ((el = hit("[data-tab]"))) {
-    state.tabs[state.step] = el.dataset.tab; remember("tab-" + state.step, el.dataset.tab); return renderAll();
+    state.tabs[state.tool] = el.dataset.tab; remember("tab-" + state.tool, el.dataset.tab); return renderAll();
   }
   if ((el = hit("[data-show]"))) { keep("show", el.dataset.show); return renderAll(); }
   if ((el = hit("[data-pick]"))) {
@@ -1222,13 +1222,13 @@ $("main").addEventListener("input", (e) => {
   if (e.target.matches("[data-range]")) e.target.parentElement.querySelector(".pct").textContent = e.target.value + "%";
   const edit = e.target.closest && e.target.closest("[data-edit]");
   if (edit) {
-    const [step, part, name] = edit.dataset.edit.split("|");
+    const [tool, part, name] = edit.dataset.edit.split("|");
     const k = edit.dataset.edit;
     const text = edit.innerText;
-    if (text.trim() === savedText(step, part, name).trim()) delete state.drafts[k];
+    if (text.trim() === savedText(tool, part, name).trim()) delete state.drafts[k];
     else state.drafts[k] = text;
     saveDrafts();
-    const dirty = partDirty(step, part);
+    const dirty = partDirty(tool, part);
     document.querySelectorAll("[data-save], [data-revert]").forEach((b) => b.classList.toggle("off", !dirty));
     // the version chip says "edited" while the text differs from the saved version
     const chip = document.querySelector(".vbtn");
@@ -1253,10 +1253,10 @@ async function emptyArchive() {
 }
 
 /* run from a step: the steps before it are copied from the open run */
-async function runFrom(step) {
+async function runFrom(tool) {
   if (!state.info) return;
   const res = await fetch("/api/runs", { method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ from_run: state.run, from_step: step, settings: state.settings }) });
+    body: JSON.stringify({ from_run: state.run, from_step: tool, settings: state.settings }) });
   const got = await res.json();
   if (!res.ok) return alert(got.error);
   keep("editing", null);
@@ -1424,9 +1424,9 @@ const span = (xs) => {
 function logLines() {
   const words = state.logText.toLowerCase().split(/\s+/).filter(Boolean);
   const shown = state.logs.filter((e) => state.logLevels.includes(e.level) && words.every((w) =>
-    `${e.file || ""} r${e.n || ""} ${e.step || ""} ${e.msg}`.toLowerCase().includes(w)));
+    `${e.file || ""} r${e.n || ""} ${e.tool || ""} ${e.msg}`.toLowerCase().includes(w)));
   return shown.map((e) => `<div class="ll ${e.level}"><span class="lt">${esc(e.t.slice(11))}</span>
-    <span class="lw">${e.file ? esc(e.file) + (e.n ? " r" + e.n : "") : ""}</span><span class="ls">${esc(e.step || "")}</span>
+    <span class="lw">${e.file ? esc(e.file) + (e.n ? " r" + e.n : "") : ""}</span><span class="ls">${esc(e.tool || "")}</span>
     <span class="lm">${esc(e.msg)}</span></div>`).join("");
 }
 function renderLog() {
@@ -1513,9 +1513,9 @@ async function startBatch(files) {
   const set = currentSet();
   if (!set) return;
   const b = state.bset, settings = JSON.parse(JSON.stringify(state.settings));
-  for (const step of ["transcribe", "extract"]) {
-    settings[step].model = b.model; settings[step].reasoning = b.reasoning;
-    settings[step].temperature = b.temp === "off" ? null : b.temp;
+  for (const tool of ["transcribe", "extract"]) {
+    settings[tool].model = b.model; settings[tool].reasoning = b.reasoning;
+    settings[tool].temperature = b.temp === "off" ? null : b.temp;
   }
   const res = await fetch("/api/batches", { method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ set: set.name, files, settings, repeats: b.repeats, repeat_from: b.from, concurrency: b.parallel }) });
