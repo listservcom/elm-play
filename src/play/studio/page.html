@@ -483,6 +483,10 @@
   .full-row .tool.full:hover { background: var(--hover); }
   .full-row .tool.full:hover .play { opacity: 1; }
   .full-row .tool.full .play.running { opacity: 1; }
+  /* one small tooltip for every control: shown after a short pause, hidden on press or leave */
+  #tip { position: fixed; z-index: 60; pointer-events: none; padding: 3px 7px; border-radius: 5px; font-size: 11px; line-height: 1.4;
+         color: var(--soft); background: var(--card); border: 1px solid var(--line); white-space: nowrap; opacity: 0; transition: opacity .18s; }
+  #tip.on { opacity: 1; }
 </style>
 </head>
 <body>
@@ -497,14 +501,14 @@
 <aside id="rail">
   <div class="bar">
     <span class="ends">
-      <button class="ibtn" id="panel" data-icon="panel"></button>
+      <button class="ibtn" id="panel" data-icon="panel" title="show or hide the list"></button>
     </span>
     <span class="ends">
-      <button class="ibtn" id="archtoggle" hidden></button><button class="ibtn" id="restoreall" hidden></button><button class="ibtn" id="deleteall" hidden></button>
-      <button class="ibtn" id="blog" hidden></button>
-      <button class="ibtn" id="appmode"></button>
-      <button class="ibtn" id="mode"></button>
-      <button class="ibtn" id="add" data-icon="plus"></button>
+      <button class="ibtn" id="archtoggle" hidden title="show archived"></button><button class="ibtn" id="restoreall" hidden title="restore all"></button><button class="ibtn" id="deleteall" hidden title="delete all"></button>
+      <button class="ibtn" id="blog" hidden title="log"></button>
+      <button class="ibtn" id="appmode" title="samples or sets"></button>
+      <button class="ibtn" id="mode" title="files or list"></button>
+      <button class="ibtn" id="add" data-icon="plus" title="add"></button>
     </span>
   </div>
   <div class="filterrow"><input id="filter" placeholder="filter" autocomplete="off"></div>
@@ -657,7 +661,7 @@ function toggleTheme() {
   $("pane")._html = null; // the drawing takes the new colors
   renderAll();
 }
-const themeButton = () => `<button class="ibtn" data-theme-toggle><span class="th-moon">${icon("moon")}</span><span class="th-sun">${icon("sun")}</span></button>`;
+const themeButton = () => `<button class="ibtn" data-theme-toggle title="light or dark"><span class="th-moon">${icon("moon")}</span><span class="th-sun">${icon("sun")}</span></button>`;
 // the top bar: which view is shown, the theme, and the fab that shows or hides the bar
 function drawTop() {
   $("toptitle").textContent = state.info ? sampleName(state.info.summary) : "";
@@ -1053,13 +1057,13 @@ const file = (tool, name) => `/files/${encodeURIComponent(state.run)}/${FOLDERS[
 function archiveButton(mode) {
   if (!hasArchived()) return "";
   return mode === "archive"
-    ? `<button class="ibtn on" data-main="run">${icon("archive")}</button>`
-    : `<button class="ibtn" data-main="archive">${icon("archive")}</button>`;
+    ? `<button class="ibtn on" data-main="run" title="leave the archive">${icon("archive")}</button>`
+    : `<button class="ibtn" data-main="archive" title="archive">${icon("archive")}</button>`;
 }
 function headBar(title, mode, infoHTML = "", failed = false) {
-  const info = infoHTML ? `<button class="ibtn ${state.showInfo ? "on" : ""}" data-info>${icon("info")}${failed ? `<span class="dot"></span>` : ""}</button>` : "";
+  const info = infoHTML ? `<button class="ibtn ${state.showInfo ? "on" : ""}" data-info title="details">${icon("info")}${failed ? `<span class="dot"></span>` : ""}</button>` : "";
   const pop = infoHTML && state.showInfo ? `<div class="infopop">${infoHTML}</div>` : "";
-  const copy = mode === "run" && state.run ? `<button class="ibtn" data-digest="run">${icon("copy")}</button>` : "";
+  const copy = mode === "run" && state.run ? `<button class="ibtn" data-digest="run" title="copy the run">${icon("copy")}</button>` : "";
   return `<header><div class="head">${title}<div class="hbtns">${info}${copy}${sweepButton()}${archiveButton(mode)}</div></div>${pop}</header>`;
 }
 
@@ -1096,7 +1100,7 @@ function card(p, s, failedAt) {
   const canPlay = !!state.run && !s.running && applicable;
   const dot = failedAt === p.key ? `<span class="dot"></span>` : "";
   const flags = `${ran ? (state.tool === p.key ? "on" : "") : "off"} ${state.editing === p.key ? "editing" : ""}`;
-  const play = `<button class="play ${running ? "running" : ""}" data-play="${p.key}" ${canPlay || running ? "" : "disabled"}>${running ? icon("loader") : icon("play")}</button>`;
+  const play = `<button class="play ${running ? "running" : ""}" data-play="${p.key}" title="run from this step" ${canPlay || running ? "" : "disabled"}>${running ? icon("loader") : icon("play")}</button>`;
   return `
     <div class="tool full ${flags}" data-tool="${p.key}">
       <div class="n">tool ${p.n}</div>
@@ -1148,6 +1152,7 @@ function archiveList() {
 }
 
 function renderAll() {
+  if (window.tipCheck) window.tipCheck();
   drawTop();
   if (state.workview === "design") return renderDesign();
   const head = $("head"), cards = $("cards"), paneEl = $("pane"), fab = $("fab");
@@ -1232,7 +1237,7 @@ function stepHTML() {
   if (tool === "read") {
     const name = d.original ? d.original.split("/").pop() : "";
     const out = d.text != null ? pre(d.text) : d.pages && d.pages.length ? images("read", d.pages) : pre("(nothing)");
-    const outTitle = d.text != null ? "Text" : "File";
+    const outTitle = d.text != null ? "Text" : "Files";
     if (d.original && name.endsWith(".pdf")) {
       const paper = `<div class="col"><div class="paper" data-pdf="${esc(file("read", name))}"></div></div>`;
       return split("read:original", paper, pane(outTitle, "", out));
@@ -1240,7 +1245,7 @@ function stepHTML() {
     const original = !d.original ? pre("(not saved)")
       : d.original_text != null ? pre(d.original_text)
       : images("read", [name]);
-    return split("read:original", pane("File", "", original), pane(outTitle, "", out));
+    return split("read:original", pane("Pages", "", original), pane(outTitle, "", out));
   }
   if (tool === "compress") {
     const before = d.sizes.map((x) => x.before), after = d.sizes.map((x) => x.after);
@@ -1628,14 +1633,14 @@ function drawSetBuilder() {
   const files = state.samples.filter((n) => !inSet.has(n) && (!word || n.toLowerCase().includes(word)));
   const list = state.spop === "list" ? `<div class="vpop">${state.sets.map((s) => `<div class="vrow">
       <button class="vitem ${s.name === state.setName ? "on" : ""}" data-openset="${esc(s.name)}" style="flex:1">${esc(s.name)}</button>
-      <button class="ibtn" data-dropset="${esc(s.name)}">${icon("x")}</button></div>`).join("")}</div>` : "";
+      <button class="ibtn" data-dropset="${esc(s.name)}" title="delete this set">${icon("x")}</button></div>`).join("")}</div>` : "";
   setHTML($("runs"), `
     <div class="scol"><div class="sh"><span class="grow">files</span></div>
       <div class="slist" data-scroll="sfiles">${files.map((n) => `<div class="swipe" data-swipe="${esc(n)}" data-kind="pick">
         <div class="behind right">${icon("plus")}</div><div class="face scard" data-mv="${esc(n)}">${esc(n)}</div></div>`).join("")}</div></div>
     <div class="scol"><div class="sh">
         <input class="setname" data-setname value="${esc(set ? set.name : "")}" maxlength="40" autocomplete="off" spellcheck="false">
-        <button class="ibtn" data-slist ${state.sets.length > 1 ? "" : "disabled"}>${icon("list")}</button>
+        <button class="ibtn" data-slist title="sets list" ${state.sets.length > 1 ? "" : "disabled"}>${icon("list")}</button>
         <button class="ibtn" data-sdone title="done">${icon("check")}</button><button class="ibtn" data-newset>${icon("plus")}</button>${list}</div>
       <div class="slist" data-scroll="sset">${(set ? set.files : []).map((n) => `<div class="swipe" data-swipe="${esc(n)}" data-kind="unpick">
         <div class="behind">${icon("x")}</div><div class="face scard" data-unmv="${esc(n)}">${esc(n)}</div></div>`).join("")}</div></div>`);
@@ -1708,7 +1713,7 @@ function renderLog() {
   setHTML(blog, icon("scroll-text") + (state.logs.some((e) => e.level === "error") ? `<span class="edot"></span>` : ""));
   el.hidden = !open;
   if (!open) return;
-  const lv = (name, ic) => `<button class="ibtn lv-${name} ${state.logLevels.includes(name) ? "on" : ""}" data-lv="${name}">${icon(ic)}</button>`;
+  const lv = (name, ic) => `<button class="ibtn lv-${name} ${state.logLevels.includes(name) ? "on" : ""}" data-lv="${name}" title="${name === "error" ? "errors" : name === "warn" ? "warnings" : "info"}">${icon(ic)}</button>`;
   setHTML($("lbar"), `<input class="lfilter" value="${esc(state.logText)}" autocomplete="off" spellcheck="false">
     ${lv("error", "circle-alert")}${lv("warn", "triangle-alert")}${lv("info", "info")}`);
   setHTML($("llist"), logLines());
@@ -1721,8 +1726,8 @@ $("log").addEventListener("input", (e) => {
 
 function setsHead() {
   const set = currentSet(), b = state.bset, stat = setStats();
-  const play = `<button class="ibtn" data-brun ${set && set.files.length && !stat.running ? "" : "disabled"}>${icon(stat.running ? "loader" : "play")}</button>`;
-  const stepper = `<span class="stepper"><button class="ibtn" data-bstep="-1">${icon("minus")}</button><span class="num">${b.repeats}</span><button class="ibtn" data-bstep="1">${icon("plus")}</button></span>`;
+  const play = `<button class="ibtn" data-brun title="run the set" ${set && set.files.length && !stat.running ? "" : "disabled"}>${icon(stat.running ? "loader" : "play")}</button>`;
+  const stepper = `<span class="stepper"><button class="ibtn" data-bstep="-1" title="fewer repeats">${icon("minus")}</button><span class="num">${b.repeats}</span><button class="ibtn" data-bstep="1" title="more repeats">${icon("plus")}</button></span>`;
   const chips = `<span class="pills">${LEVELS.map((l) => `<button class="pill ${b.reasoning === l ? "on" : ""}" data-bset="reasoning" data-value="${l}">${l}</button>`).join("")}</span>`;
   const chip = (key, options) => `<span class="pills">${options.map(([v, label]) => `<button class="pill ${String(b[key]) === String(v) ? "on" : ""}" data-bset="${key}" data-value="${esc(v)}">${esc(label)}</button>`).join("")}</span>`;
   const pop = state.spop === "gear" ? `<div class="infopop">
@@ -1735,9 +1740,9 @@ function setsHead() {
   return `<header><div class="head"><span class="ctrls">${play}${stepper}</span>
     <div class="hbtns">${progress}
       <button class="ibtn ${state.setEditing ? "on" : ""}" data-sedit title="edit set">${icon("pencil")}</button>
-      <button class="ibtn" data-digest="set" ${set ? "" : "disabled"}>${icon("copy")}</button>${sweepButton()}
-      <button class="ibtn" data-bview>${icon(state.setView === "compact" ? "minimize" : "maximize")}</button>
-      <button class="ibtn ${state.spop === "gear" ? "on" : ""}" data-bgear>${icon("gear")}</button></div></div>${pop}</header>`;
+      <button class="ibtn" data-digest="set" title="copy the set" ${set ? "" : "disabled"}>${icon("copy")}</button>${sweepButton()}
+      <button class="ibtn" data-bview title="compact or detailed">${icon(state.setView === "compact" ? "minimize" : "maximize")}</button>
+      <button class="ibtn ${state.spop === "gear" ? "on" : ""}" data-bgear title="settings for the batch">${icon("gear")}</button></div></div>${pop}</header>`;
 }
 
 function dotFor(r) {
@@ -1829,7 +1834,7 @@ async function copyDigest(el, kind) {
   el.innerHTML = icon("check");
   setTimeout(() => { el.innerHTML = before; }, 900);
 }
-const sweepButton = () => `<button class="ibtn ${state.sweepArmed ? "on" : ""}" data-sweep>${icon(state.sweepArmed ? "check" : "brush-cleaning")}</button>`;
+const sweepButton = () => `<button class="ibtn ${state.sweepArmed ? "on" : ""}" data-sweep title="sweep unused files">${icon(state.sweepArmed ? "check" : "brush-cleaning")}</button>`;
 let sweepTimer = null;
 // the first click arms it (the icon turns into a check), the second one sweeps; it disarms by itself
 async function sweepClick() {
@@ -1874,6 +1879,37 @@ setInterval(async () => {
   const typing = document.activeElement && document.activeElement.closest && document.activeElement.closest("[data-edit], [data-newname], [data-vnotes], [data-rename], [data-setname], .lfilter");
   if (!typing) renderAll();
 }, 1500);
+
+// tooltips: a control's title shows as a small label after a pause; the browser's own tip is taken away so only one shows
+(() => {
+  const tip = document.createElement("div");
+  tip.id = "tip";
+  document.body.append(tip);
+  let timer = null, shown = null;
+  const hide = () => { clearTimeout(timer); timer = null; tip.classList.remove("on"); shown = null; };
+  // the page redraws every second or so: keep the tip while its control is still there
+  window.tipCheck = () => { if (shown && !shown.isConnected) hide(); if (timer && !shown) { /* a pending tip waits for its control */ } };
+  document.addEventListener("pointerover", (e) => {
+    const b = e.target.closest("button[title], button[data-tip]");
+    if (b === shown) return;
+    hide();
+    if (!b) return;
+    if (b.title) { b.dataset.tip = b.title; b.removeAttribute("title"); }
+    if (!b.dataset.tip || b.disabled) return;
+    timer = setTimeout(() => {
+      if (!b.isConnected) return hide();
+      shown = b;
+      tip.textContent = b.dataset.tip;
+      const r = b.getBoundingClientRect(), w = tip.offsetWidth;
+      tip.style.left = Math.max(6, Math.min(innerWidth - w - 6, r.left + r.width / 2 - w / 2)) + "px";
+      tip.style.top = (r.bottom + 6) + "px";
+      tip.classList.add("on");
+    }, 900);
+  });
+  document.addEventListener("pointerout", (e) => { if (shown && !shown.contains(e.relatedTarget)) hide(); });
+  document.addEventListener("pointerdown", hide);
+  window.addEventListener("scroll", hide, true);
+})();
 </script>
 </body>
 </html>
