@@ -369,6 +369,9 @@ class Handler(BaseHTTPRequestHandler):
                     raise FileExistsError(f"a file called {name!r} is already on the list")
                 SAMPLES.mkdir(parents=True, exist_ok=True)
                 os.replace(ARCHIVED_SAMPLES / name, SAMPLES / name)
+                for s in runs.archived_runs():  # the runs archived with the file come back too
+                    if Path(s.sample).name == name:
+                        runs.restore(runs.find(s.run, runs.ARCHIVE))
                 self.send_json({"restored": name})
             elif self.path.startswith("/api/runs/") and self.path.endswith("/archive"):
                 name = unquote(self.path.removeprefix("/api/runs/").removesuffix("/archive"))

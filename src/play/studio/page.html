@@ -60,6 +60,9 @@
   .file { padding: 10px 18px; border-bottom: 1px solid var(--line); cursor: pointer; border-left: 3px solid transparent; }
   .file:hover { background: var(--hover); }
   .file.on { background: var(--accent-soft); border-left-color: var(--accent); }
+  .file.archived .name { color: var(--soft); }
+  #deleteall.armed { color: var(--red); }
+  [hidden] { display: none !important; }
   .file .name { font-weight: 600; }
   .file .when { color: var(--soft); font-size: 12px; }
   .swipe { position: relative; overflow: hidden; border-bottom: 1px solid var(--line); }
@@ -432,7 +435,7 @@
       <button class="ibtn" id="add" data-icon="plus"></button>
     </span>
   </div>
-  <div class="filterrow"><input id="filter" placeholder="filter" autocomplete="off"><button class="ibtn" id="mode"></button></div>
+  <div class="filterrow"><input id="filter" placeholder="filter" autocomplete="off"><button class="ibtn" id="archtoggle" hidden></button><button class="ibtn" id="restoreall" hidden></button><button class="ibtn" id="deleteall" hidden></button><button class="ibtn" id="mode"></button></div>
   <div id="runs"></div>
   <input type="file" id="picker" multiple hidden accept=".txt,.md,.jpg,.jpeg,.png,.webp,.pdf">
 </aside>
@@ -510,7 +513,7 @@ function loadSettings() {
 
 // everything the page shows is remembered, so a reload comes back to the same place
 const state = {
-  runs: [], archived: [], archivedFiles: [], run: null, info: null,
+  runs: [], archived: [], archivedFiles: [], railArchive: false, run: null, info: null,
   railMode: remembered("railMode", "files"),  // files or runs
   appMode: remembered("appMode", "work"),     // work (one file at a time) or sets (batches)
   setName: remembered("setName", ""),         // the set that is open
@@ -574,6 +577,13 @@ function setRail(open) {
 setRail(remembered("rail", "open") === "open");
 $("panel").onclick = () => setRail(document.querySelector("aside").classList.contains("collapsed"));
 $("mode").onclick = () => { keep("railMode", state.railMode === "files" ? "runs" : "files"); drawRuns(); };
+$("archtoggle").onclick = () => { state.railArchive = !state.railArchive; drawRuns(); };
+$("restoreall").onclick = () => restoreAll();
+$("deleteall").onclick = () => {  // the first press arms it; the second, within 3 seconds, deletes
+  if (!deleteArmed) { deleteArmed = setTimeout(() => { deleteArmed = null; drawRuns(); }, 3000); return drawRuns(); }
+  clearTimeout(deleteArmed); deleteArmed = null;
+  deleteAllArchived();
+};
 
 function sampleName(s) { return s.sample.split("/").pop(); }
 function when(s) { return s.started.replace("T", " ").slice(0, 16); }
@@ -706,7 +716,7 @@ $("filter").addEventListener("input", drawRuns);
    A flick carries the row the rest of the way; a short move glides back. Left archives or deletes,
    right restores (archived rows only). */
 
-const SWIPE = { commit: 0.35, flickSpeed: 0.5, flickMin: 0.06 };   // share of the row, px per ms
+const SWIPE = { commitPx: 96, commitShare: 0.4, flickSpeed: 0.35, flickPx: 24 };   // px, and px per ms
 let swiping = null, swipeX = 0, swipeDx = 0, swipeTrack = [], swiped = false, justSwiped = false;
 const swipeWait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -790,9 +800,10 @@ async function endSwipe() {
   const dir = swipeDx < 0 ? -1 : swipeDx > 0 ? 1 : 0;
   if (!dir) return;
   const speed = swipeSpeed();
-  const p = Math.abs(swipeDx) / W;
-  const flick = Math.abs(speed) > SWIPE.flickSpeed && p > SWIPE.flickMin && Math.sign(speed) === dir;
-  if (!(p >= SWIPE.commit || flick)) {
+  const dist = Math.abs(swipeDx);
+  const commitAt = Math.min(SWIPE.commitPx, SWIPE.commitShare * W);
+  const flick = Math.abs(speed) > SWIPE.flickSpeed && dist >= SWIPE.flickPx && Math.sign(speed) === dir;
+  if (!(dist >= commitAt || flick)) {
     paintSwipe(row, 0);  // a short move glides back
     return;
   }

@@ -48,6 +48,57 @@ async function runFile(name) {
   await chooseRun(name, got.run);
 }
 
+// the archive toggle shows only when something is archived; the restore and delete icons show while in it
+let deleteArmed = null;
+function drawArchiveHeader(filesMode) {
+  if (state.railArchive && !hasArchived()) state.railArchive = false;
+  const toggle = $("archtoggle"), inArchive = filesMode && state.railArchive;
+  toggle.hidden = !filesMode || !hasArchived();
+  toggle.classList.toggle("on", inArchive);
+  setHTML(toggle, icon("archive")); toggle.title = "Archived";
+  $("restoreall").hidden = !inArchive; $("deleteall").hidden = !inArchive;
+  setHTML($("restoreall"), icon("archive-restore")); $("restoreall").title = "Restore all";
+  setHTML($("deleteall"), icon("trash2"));
+  $("deleteall").title = deleteArmed ? "Press again to delete all archived" : "Delete all archived";
+  $("deleteall").classList.toggle("armed", !!deleteArmed);
+}
+
+// an archived file, drawn with the same size and layout as an active one; its controls are hidden but keep their space
+function archivedFileRow(name) {
+  const n = state.archived.filter((s) => sampleName(s) === name).length;
+  const hidden = `style="visibility:hidden" aria-hidden="true"`;
+  return `<div class="swipe" data-swipe="${esc(name)}" data-kind="sample">
+    <div class="behind">${icon("trash2")}</div>
+    <div class="behind right">${icon("archive-restore")}</div>
+    <div class="face file archived">
+      <div class="ftext">
+        <div class="name">${esc(name)}</div>
+        <div class="when">${n} run${n === 1 ? "" : "s"} · archived</div>
+      </div>
+      <div class="frail" ${hidden}>
+        ${iconButton("eye", "s", "tabindex=\"-1\"", "file-eye")}
+        ${iconButton("play", "s", "tabindex=\"-1\"", "file-play")}
+      </div></div>
+  </div>`;
+}
+
+async function restoreAll() {
+  for (const name of [...state.archivedFiles]) {  // a file brings its archived runs back with it
+    await fetch(`/api/archived-samples/${encodeURIComponent(name)}/restore`, { method: "POST" });
+  }
+  for (const s of [...state.archived]) {
+    await fetch(`/api/archive/${encodeURIComponent(s.run)}/restore`, { method: "POST" });
+  }
+  await Promise.all([loadRuns(), loadArchive(), loadStatus()]);
+  renderAll();
+}
+
+async function deleteAllArchived() {
+  await fetch("/api/archive", { method: "DELETE" });
+  await Promise.all([loadArchive(), loadRuns()]);
+  renderAll();
+}
+
 function runRow(s) {
   return `
     <div class="swipe" ${s.running ? "" : `data-swipe="${esc(s.run)}" data-kind="run"`}>
@@ -71,7 +122,10 @@ function drawRuns() {
   setHTML($("mode"), icon(filesMode ? "file" : "list"));
   const word = $("filter").value.toLowerCase();
   let html;
-  if (filesMode) {
+  if (filesMode && state.railArchive) {  // archive: only the files that can be restored or deleted
+    const names = state.archivedFiles.filter((n) => !word || n.toLowerCase().includes(word));
+    html = names.length ? names.map(archivedFileRow).join("") : `<div class="empty">Nothing archived.</div>`;
+  } else if (filesMode) {
     const names = state.samples.filter((n) => !word || n.toLowerCase().includes(word));
     html = names.length ? names.map((name) => {
       const mine = runsOf(name);
@@ -98,6 +152,7 @@ function drawRuns() {
       : `<div class="empty">${all.length ? "No runs match." : "No runs for this file yet."}</div>`);
   }
   setHTML($("runs"), html);
+  drawArchiveHeader(filesMode);
 }
 
 // swipe left on a file: its runs are archived, and the file leaves the list (kept under work/archived-samples/).
