@@ -38,7 +38,7 @@
   /* design has its own workspace; the run rails and views are hidden while it is shown */
   #designpane { display: none; }
   body[data-view="design"] #designpane { display: flex; flex: 1; min-height: 0; align-items: center; justify-content: center; color: var(--soft); }
-  body[data-view="design"] #rail, body[data-view="design"] #main > :not(#designpane) { display: none !important; }
+  body[data-view="design"] #rail, body[data-view="design"] #steps, body[data-view="design"] #main > :not(#designpane) { display: none !important; }
   button { font: inherit; color: inherit; cursor: pointer; }
   button:disabled { cursor: default; opacity: .4; }
   code { font-family: var(--mono); }
@@ -48,6 +48,30 @@
   aside { width: 290px; flex: none; border-right: 1px solid var(--line); display: flex;
           flex-direction: column; background: var(--side); }
   aside.dropping { box-shadow: inset 0 0 0 2px var(--accent); }
+  /* the right rail: the left rail mirrored. It closes to the right and its toggle sits at the far right */
+  aside#steps { width: 290px; flex: none; border-left: 1px solid var(--line); border-right: 0; display: flex; flex-direction: column; background: var(--side); }
+  aside#steps.collapsed { width: 64px; }
+  aside#steps .bar { padding: 0 18px 0 10px; }
+  aside#steps .bar .ends { display: flex; gap: 2px; }
+  aside#steps.collapsed .bar { justify-content: flex-end; }
+  aside#steps.collapsed .bar .ends:first-child, aside#steps.collapsed #stepslist { display: none; }
+  .sprog { display: flex; flex-direction: column; gap: 6px; padding: 12px 18px 10px; font-size: 12px; color: var(--soft); font-variant-numeric: tabular-nums; }
+  .sbar { height: 2px; background: var(--line); border-radius: 2px; overflow: hidden; }
+  .sbar i { display: block; height: 100%; background: var(--accent); }
+  .slist { display: flex; flex-direction: column; padding: 4px 0 12px; }
+  .srow { position: relative; display: flex; align-items: center; gap: 10px; border: 0; background: none; color: var(--soft);
+          font: inherit; font-size: 13px; text-align: left; padding: 8px 18px; }
+  .srow::before { content: ""; position: absolute; left: 27px; top: 0; bottom: 0; width: 1px; background: var(--line); }
+  .srow:first-child::before { top: 50%; }
+  .srow:last-child::before { bottom: 50%; }
+  .srow:hover { background: var(--hover); color: var(--ink); }
+  .srow.on { color: var(--ink); font-weight: 600; }
+  .srow.off .sname { opacity: .5; }
+  .srow .sstate { position: relative; width: 18px; height: 18px; display: flex; align-items: center; justify-content: center; flex: none; background: var(--side); border-radius: 50%; }
+  .srow .sstate .ic { width: 13px; height: 13px; }
+  .srow.running .sstate { color: var(--accent); }
+  .srow.failed .sstate { color: var(--red); }
+  .srow .sval { margin-left: auto; font-size: 12px; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .bar { display: flex; align-items: center; justify-content: space-between; height: var(--hdr-h); box-sizing: border-box; padding: 0 var(--indent-r) 0 var(--indent-l);
          padding: 0 10px 0 18px; border-bottom: 1px solid var(--line); }
   .bar h1 { font-size: 15px; margin: 0; letter-spacing: .02em; }
@@ -159,7 +183,7 @@
   aside.collapsed { width: 64px; }
   /* collapsed: the header stays a row with the same padding, so the toggle does not move;
      only the icons after it go */
-  aside.collapsed .bar .ends:not(:first-child), aside.collapsed .filterrow, aside.collapsed #runs { display: none; }
+  aside#rail.collapsed .bar .ends:not(:first-child), aside#rail.collapsed .filterrow, aside#rail.collapsed #runs { display: none; }
 
   /* the main area */
   main { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; }
@@ -499,6 +523,13 @@
   <div id="log" hidden><div class="lbar" id="lbar"></div><div class="llist" id="llist" data-scroll="log"></div></div>
   <button class="fab" id="fab" hidden data-empty-archive></button>
 </main>
+<aside id="steps">
+  <div class="bar">
+    <span class="ends"><button class="ibtn" id="sgear" data-icon="gear" title="design"></button></span>
+    <span class="ends"><button class="ibtn" id="stoggle" data-icon="panel-right" title="hide or show steps"></button></span>
+  </div>
+  <div id="stepslist"></div>
+</aside>
 </div>
 <div id="viewer" class="viewer" hidden><div class="vframe" id="vframe"></div></div>
 
@@ -651,6 +682,14 @@ function setRail(open) {
 }
 setRail(remembered("rail", "open") === "open");
 $("panel").onclick = () => setRail(document.querySelector("aside").classList.contains("collapsed"));
+/* the right rail: the same rail mirrored, showing the run's steps */
+function setSteps(open) {
+  $("steps").classList.toggle("collapsed", !open);
+  remember("stepsRail", open ? "open" : "closed");
+}
+setSteps(remembered("stepsRail", "open") === "open");
+$("stoggle").onclick = () => setSteps($("steps").classList.contains("collapsed"));
+$("sgear").onclick = () => { state.workview = "design"; remember("workview", "design"); renderAll(); };
 $("mode").onclick = () => { keep("railMode", state.railMode === "files" ? "runs" : "files"); drawRuns(); };
 $("archtoggle").onclick = () => { state.railArchive = !state.railArchive; drawRuns(); };
 $("restoreall").onclick = () => restoreAll();
@@ -677,6 +716,22 @@ function settingText(tool, c) {
 }
 function keysMissing(model) { return model.startsWith("claude") ? !state.keys.anthropic : !state.keys.openai; }
 function stepRan(key) { return !!state.info && key in state.info.steps; }
+
+// the right rail: the run's steps in order, with how many have run
+function stepsListHTML() {
+  if (state.appMode === "sets" || state.main === "archive" || !state.info) return "";
+  const s = state.info.summary;
+  const failedAt = s.error ? s.error.split(":")[0] : null;
+  const ran = TOOLS.filter((p) => stepRan(p.key)).length;
+  const rows = TOOLS.map((p) => {
+    const running = s.running && s.steps.at(-1) === p.key;
+    const failed = failedAt === p.key;
+    const status = running ? "loader" : failed ? "x" : stepRan(p.key) ? "check" : "minus";
+    const cls = [running && "running", failed && "failed", !stepRan(p.key) && "off", state.tool === p.key && "on"].filter(Boolean).join(" ");
+    return `<button class="srow ${cls}" data-tool="${p.key}"><span class="sstate">${icon(status)}</span><span class="sname">${esc(p.t)}</span></button>`;
+  }).join("");
+  return `<div class="sprog"><span>${ran} of ${TOOLS.length} steps</span><div class="sbar"><i style="width:${Math.round(100 * ran / TOOLS.length)}%"></i></div></div><div class="slist">${rows}</div>`;
+}
 
 /* loading */
 
@@ -1081,6 +1136,7 @@ function renderAll() {
   drawTop();
   const head = $("head"), cards = $("cards"), paneEl = $("pane"), fab = $("fab");
   drawRuns();
+  setHTML($("stepslist"), stepsListHTML());
   renderLog();
   if (state.appMode === "sets") {
     fab.hidden = true;
