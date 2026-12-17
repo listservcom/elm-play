@@ -27,6 +27,8 @@
             display: flex; align-items: center; justify-content: center; border-radius: 999px; outline: none;
             background: var(--card); border: 0; color: var(--soft); }
   #topfab:focus-visible { outline: none; }
+  /* in run view the sweep sits left of the theme button, so the fab moves left of both */
+  body[data-view="run"] #topfab { --fab-gap: 70px; }
   #topfab:hover { color: var(--ink); }
   #topfab svg { width: 16px; height: 16px; }
   body[data-top="closed"] #topfab { background: color-mix(in srgb, var(--card) 70%, transparent); }
@@ -456,6 +458,10 @@
   .ptext.full { cursor: default; }
   .etitle { display: flex; align-items: center; gap: 22px; font-weight: 500; }
   .row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+  /* the right rail's settings: each label above its choices, with the rail's own edges */
+  .rconfig { display: flex; flex-direction: column; gap: 14px; padding: 12px var(--indent-r) 14px var(--indent-l); border-bottom: 1px solid var(--line); }
+  .rconfig .row { flex-direction: column; align-items: flex-start; gap: 6px; }
+  .rconfig .lbl { color: var(--soft); font-size: 12px; }
   .lbl { width: 112px; color: var(--soft); font-size: 12.5px; }
   .pills { display: flex; gap: 6px; flex-wrap: wrap; }
   .pill { border: 1px solid var(--line); background: var(--card); border-radius: 99px; padding: 4px 12px;
@@ -501,7 +507,7 @@
 <header id="topbar">
   <div class="topbar-row"><div class="toptitle" id="toptitle"></div>
     <div class="tabs"><button class="tab" data-view-switch="design">design</button><button class="tab" data-view-switch="run">run</button></div>
-    <div class="controls" data-theme-slot></div>
+    <div class="controls"><span data-sweep-slot></span><span data-theme-slot></span></div>
   </div>
 </header>
 <button id="topfab" title="hide or show the top bar"></button>
@@ -534,7 +540,7 @@
 </main>
 <aside id="steps">
   <div class="bar">
-    <span class="ends"><button class="ibtn" id="sgear" data-icon="gear" title="design"></button><button class="ibtn" id="blog" hidden title="log"></button></span>
+    <span class="ends"><button class="ibtn" id="sgear" data-icon="gear" title="settings"></button><button class="ibtn" id="blog" hidden title="log"></button></span>
     <span class="ends"><button class="ibtn" id="stoggle" data-icon="panel-right" title="hide or show steps"></button></span>
   </div>
   <div id="log" hidden><div class="lbar" id="lbar"></div><div class="llist" id="llist" data-scroll="log"></div></div>
@@ -628,6 +634,7 @@ const state = {
   logs: [],                                   // events of the batches shown, newest first
   setFile: remembered("setFile", ""),         // sets: the file whose combined graph is open
   stable: {},                                 // sets: the combined graph per file, with the key it was loaded for
+  railConfig: remembered("railConfig", "no") === "yes",  // the right rail shows its settings at the top
   spop: null,                                 // an open sets popup: gear or list
   sweepArmed: false,                          // the sweep button was clicked once
   file: remembered("file", ""),               // the selected file
@@ -678,8 +685,12 @@ function drawTop() {
   $("topbar").querySelectorAll("[data-view-switch]").forEach((b) => b.classList.toggle("on", b.dataset.viewSwitch === state.workview));
   const slot = $("topbar").querySelector("[data-theme-slot]");
   if (!slot.firstChild) slot.innerHTML = themeButton();
+  // the sweep sits in the nav bar and only in the run view
+  $("topbar").querySelector("[data-sweep-slot]").innerHTML = state.workview === "run" ? sweepButton() : "";
+  $("sgear").classList.toggle("on", state.railConfig);
   $("topfab").innerHTML = icon("ellipsis");
 }
+$("topbar").addEventListener("click", (e) => { if (e.target.closest("[data-sweep]")) sweepClick(); });
 $("topfab").addEventListener("click", () => {
   state.topOpen = !state.topOpen; remember("topbar", state.topOpen ? "open" : "closed"); drawTop();
 });
@@ -737,7 +748,7 @@ function setSteps(open) {
 }
 setSteps(remembered("stepsRail", "open") === "open");
 $("stoggle").onclick = () => setSteps($("steps").classList.contains("collapsed"));
-$("sgear").onclick = () => { state.workview = "design"; remember("workview", "design"); renderAll(); };
+$("sgear").onclick = () => { state.railConfig = !state.railConfig; remember("railConfig", state.railConfig ? "yes" : "no"); renderAll(); };
 $("mode").onclick = () => {
   if (state.appMode === "sets") { keep("setRail", state.setRail === "batches" ? "sets" : "batches"); return drawRuns(); }
   keep("railMode", state.railMode === "files" ? "runs" : "files"); drawRuns();
@@ -770,11 +781,12 @@ function stepRan(key) { return !!state.info && key in state.info.steps; }
 
 // the right rail: the four step cards on top, the selected detail below
 function stepsListHTML() {
-  if (state.appMode === "sets" || state.main === "archive" || !state.info) return "";
+  const config = railConfigHTML();
+  if (state.appMode === "sets" || state.main === "archive" || !state.info) return config;
   const s = state.info.summary;
   const failedAt = s.error ? s.error.split(":")[0] : null;
   const cards = TOOLS.map((p) => `<div class="full-row">${card(p, s, failedAt)}</div>`).join("");
-  return `<div class="rsteps">${cards}</div><div class="rdetail">${detailHTML()}</div>`;
+  return `${config}<div class="rsteps">${cards}</div><div class="rdetail">${detailHTML()}</div>`;
 }
 
 /* loading */
@@ -1076,7 +1088,7 @@ function headBar(title, mode, infoHTML = "", failed = false) {
   const info = infoHTML ? `<button class="ibtn ${state.showInfo ? "on" : ""}" data-info title="details">${icon("info")}${failed ? `<span class="dot"></span>` : ""}</button>` : "";
   const pop = infoHTML && state.showInfo ? `<div class="infopop">${infoHTML}</div>` : "";
   const copy = mode === "run" && state.run ? `<button class="ibtn" data-digest="run" title="copy the run">${icon("copy")}</button>` : "";
-  return `<header><div class="head">${title}<div class="hbtns">${info}${copy}${sweepButton()}${archiveButton(mode)}</div></div>${pop}</header>`;
+  return `<header><div class="head">${title}<div class="hbtns">${info}${copy}${archiveButton(mode)}</div></div>${pop}</header>`;
 }
 
 function runHead() {
@@ -1359,7 +1371,7 @@ async function mainClick(e) {
   if ((el = hit("[data-sweep]"))) return sweepClick();
   if ((el = hit("[data-digest]"))) return copyDigest(el, el.dataset.digest);
   if (state.appMode === "sets") {
-    if (state.spop && !hit(".infopop, [data-bgear]")) { state.spop = null; renderAll(); }
+    if (state.spop && !hit(".vpop")) { state.spop = null; renderAll(); }
     if ((el = hit("[data-brun]"))) { const set = currentSet(); return startBatch(set.files); }
     if ((el = hit("[data-frun]"))) return startBatch([el.dataset.frun]);
     if ((el = hit("[data-bstep]"))) return setBset("repeats", Math.max(1, Math.min(20, state.bset.repeats + Number(el.dataset.bstep))));
@@ -1367,7 +1379,6 @@ async function mainClick(e) {
       const k = el.dataset.bset, v = el.dataset.value;
       return setBset(k, (k === "parallel" || k === "temp") && v !== "off" ? Number(v) : v);
     }
-    if ((el = hit("[data-bgear]"))) { state.spop = state.spop === "gear" ? null : "gear"; return renderAll(); }
       if ((el = hit("[data-lv]"))) {
       const name = el.dataset.lv, on = state.logLevels.includes(name);
       state.logLevels = on ? state.logLevels.filter((x) => x !== name) : [...state.logLevels, name];
@@ -1754,10 +1765,9 @@ $("log").addEventListener("input", (e) => {
   setHTML($("llist"), logLines());
 });
 
-function setsHead() {
-  const set = currentSet(), b = state.bset, stat = setStats();
-  const play = `<button class="ibtn" data-brun title="run the set" ${set && set.files.length && !stat.running ? "" : "disabled"}>${icon(stat.running ? "loader" : "play")}</button>`;
-  const stepper = `<span class="stepper"><button class="ibtn" data-bstep="-1" title="fewer repeats">${icon("minus")}</button><span class="num">${b.repeats}</span><button class="ibtn" data-bstep="1" title="more repeats">${icon("plus")}</button></span>`;
+// the batch's settings, shown at the top of the right rail when its gear is on
+function batchRows() {
+  const b = state.bset;
   const chips = `<span class="pills">${LEVELS.map((l) => `<button class="pill ${b.reasoning === l ? "on" : ""}" data-bset="reasoning" data-value="${l}">${l}</button>`).join("")}</span>`;
   const chip = (key, options) => `<span class="pills">${options.map(([v, label]) => `<button class="pill ${String(b[key]) === String(v) ? "on" : ""}" data-bset="${key}" data-value="${esc(v)}">${esc(label)}</button>`).join("")}</span>`;
   const pop = state.spop === "gear" ? `<div class="infopop">
@@ -1766,13 +1776,30 @@ function setsHead() {
       ${row("repeat from", chip("from", [["extract", "extract"], ["read", "everything"]]))}
       ${row("temperature", chip("temp", [["off", "off"], [0, "0"], [0.3, "0.3"], [0.7, "0.7"], [1, "1"]]))}
       ${row("parallel", chip("parallel", [1, 2, 3, 4].map((n) => [n, String(n)])))}</div>` : "";
+  return `${row("model", chip("model", MODELS.map((m) => [m, m])))}
+      ${row("reasoning", chips)}
+      ${row("repeat from", chip("from", [["extract", "extract"], ["read", "everything"]]))}
+      ${row("temperature", chip("temp", [["off", "off"], [0, "0"], [0.3, "0.3"], [0.7, "0.7"], [1, "1"]]))}
+      ${row("parallel", chip("parallel", [1, 2, 3, 4].map((n) => [n, String(n)])))}`;
+}
+// the right rail's settings: the batch's in sets, the open tool's in a run; the gear turns it on
+function railConfigHTML() {
+  if (!state.railConfig) return "";
+  const body = state.appMode === "sets" ? batchRows()
+    : state.tool && state.settings[state.tool] ? configBody(state.tool) : "";
+  return body ? `<div class="rconfig">${body}</div>` : "";
+}
+function setsHead() {
+  const set = currentSet(), b = state.bset, stat = setStats();
+  const play = `<button class="ibtn" data-brun title="run the set" ${set && set.files.length && !stat.running ? "" : "disabled"}>${icon(stat.running ? "loader" : "play")}</button>`;
+  const stepper = `<span class="stepper"><button class="ibtn" data-bstep="-1" title="fewer repeats">${icon("minus")}</button><span class="num">${b.repeats}</span><button class="ibtn" data-bstep="1" title="more repeats">${icon("plus")}</button></span>`;
   const progress = stat.planned ? `<span class="progress">${stat.done} / ${stat.planned}</span>` : "";
   return `<header><div class="head"><span class="ctrls">${play}${stepper}</span>
     <div class="hbtns">${progress}
       <button class="ibtn ${state.setEditing ? "on" : ""}" data-sedit title="edit set">${icon("pencil")}</button>
-      <button class="ibtn" data-digest="set" title="copy the set" ${set ? "" : "disabled"}>${icon("copy")}</button>${sweepButton()}
+      <button class="ibtn" data-digest="set" title="copy the set" ${set ? "" : "disabled"}>${icon("copy")}</button>
       <button class="ibtn" data-bview title="compact or detailed">${icon(state.setView === "compact" ? "minimize" : "maximize")}</button>
-      <button class="ibtn ${state.spop === "gear" ? "on" : ""}" data-bgear title="settings for the batch">${icon("gear")}</button></div></div>${pop}</header>`;
+    </div></div></header>`;
 }
 
 function dotFor(r) {
