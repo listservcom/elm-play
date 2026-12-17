@@ -818,6 +818,8 @@ async function endSwipe() {
   }
   await glideOff(row, dir, Math.abs(speed));
   const kind = row.dataset.kind, name = row.dataset.swipe;
+  if (kind === "pick") return moveFile(name, true);      // right: into the set
+  if (kind === "unpick") return moveFile(name, false);   // left: out of the set
   if (dir < 0) {
     if (kind === "run") await archiveRun(name);
     else if (kind === "file") await archiveFile(name);
@@ -1498,16 +1500,18 @@ function drawSets() {
       <button class="ibtn" data-dropset="${esc(s.name)}">${icon("x")}</button></div>`).join("")}</div>` : "";
   setHTML($("runs"), `
     <div class="scol"><div class="sh"><span class="grow">files</span></div>
-      <div class="slist" data-scroll="sfiles">${files.map((n) => `<button class="scard" data-mv="${esc(n)}">${esc(n)}</button>`).join("")}</div></div>
+      <div class="slist" data-scroll="sfiles">${files.map((n) => `<div class="swipe" data-swipe="${esc(n)}" data-kind="pick">
+        <div class="behind right">${icon("plus")}</div><div class="face scard" data-mv="${esc(n)}">${esc(n)}</div></div>`).join("")}</div></div>
     <div class="scol"><div class="sh">
         <input class="setname" data-setname value="${esc(set ? set.name : "")}" maxlength="40" autocomplete="off" spellcheck="false">
         <button class="ibtn" data-slist ${state.sets.length > 1 ? "" : "disabled"}>${icon("list")}</button>
         <button class="ibtn" data-newset>${icon("plus")}</button>${list}</div>
-      <div class="slist" data-scroll="sset">${(set ? set.files : []).map((n) => `<button class="scard" data-unmv="${esc(n)}">${esc(n)}</button>`).join("")}</div></div>`);
+      <div class="slist" data-scroll="sset">${(set ? set.files : []).map((n) => `<div class="swipe" data-swipe="${esc(n)}" data-kind="unpick">
+        <div class="behind">${icon("x")}</div><div class="face scard" data-unmv="${esc(n)}">${esc(n)}</div></div>`).join("")}</div></div>`);
 }
 
 $("runs").addEventListener("click", (e) => {
-  if (state.appMode !== "sets") return;
+  if (state.appMode !== "sets" || justSwiped) return;  // a swipe on a card is not a click
   const hit = (sel) => e.target.closest(sel);
   let el;
   if ((el = hit("[data-mv]"))) return moveFile(el.dataset.mv, true);
