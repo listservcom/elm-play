@@ -440,6 +440,12 @@ class Handler(BaseHTTPRequestHandler):
                     raise FileNotFoundError(f"no archived file called {name!r}")
                 (ARCHIVED_SAMPLES / name).unlink()
                 self.send_json({"deleted": name})
+            elif self.path.startswith("/api/prompts/"):  # /api/prompts/<tool>/<section>/<ref> takes a variant off the list
+                rest = [unquote(x) for x in self.path.removeprefix("/api/prompts/").split("/")]
+                if len(rest) != 3 or rest[0] not in PROMPT_TOOLS or rest[1] not in prompts.sections_for(rest[0]):
+                    raise FileNotFoundError("no such prompt")
+                prompts.remove(rest[0], rest[1], rest[2])
+                self.send_json({"removed": rest[2]})
             elif self.path.startswith("/api/archive/"):
                 name = unquote(self.path.removeprefix("/api/archive/"))
                 runs.delete(runs.find(name, runs.ARCHIVE))

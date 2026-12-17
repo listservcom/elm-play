@@ -35,13 +35,30 @@ function newVariantBar(part) {
     + `<button class="pico" data-newvariant="${part}" title="add a variant">${icon("plus")}</button></div>`;
 }
 
-// one variant in use: its text (saved in place) and its notes (saved when you leave the notes box)
+// a base that a tool uses cannot be deleted; an add-on can, and deleting it switches it off
+const inUseAnywhere = (part, name) => ["transcribe", "extract"].some((t) => state.settings[t][part] === name);
+
+// one variant in use: its name (renamed in place), clone and delete, its text (saved in place) and its notes
 function variantBlock(tool, part, name) {
   const v = variantNamed(tool, part, name);
   const notes = v ? v.notes : "";
-  return `<div class="plabel">${esc(name)}</div>
-    <div class="ptext" contenteditable="true" spellcheck="false" data-edit="${esc(draftKey(tool, part, name))}">${esc(shownText(tool, part, name))}</div>
-    <input class="vnotes" data-vnotes="${esc(tool)}|${esc(part)}|${esc(v ? v.id : "")}" value="${esc(notes)}" aria-label="notes about ${esc(name)}">`;
+  const key = `${esc(tool)}|${esc(part)}|${esc(v ? v.id : "")}`;
+  const blocked = part === "base" && variantsOf(tool, "base").length <= 1;  // the last base stays
+  return `<div class="vrow vhead"><input class="vname" data-rename="${key}" value="${esc(name)}" maxlength="60" aria-label="variant name">`
+    + `<button class="pico" data-clone="${key}" title="clone to a new variant">${icon("copy")}</button>`
+    + `<button class="pico" data-delete="${key}" ${blocked ? "disabled" : ""} title="${blocked ? "the only base" : "delete this variant"}">${icon("trash2")}</button></div>
+    <div class="ptext" contenteditable="true" spellcheck="false" data-edit="${esc(draftKey(tool, part, name))}">${esc(shownText(tool, part, name))}</div>`;
+}
+
+// the notes rail: each variant of the tool, base and add-ons, with its notes box (saved when the box loses focus)
+function notesRailHTML(tool) {
+  const rows = ["base", "addon"].flatMap((part) => variantsOf(tool, part).map((v) => `
+    <div class="nrow">
+      <div class="nname"><span class="nlabel">${esc(part === "base" ? "base" : "add-on")}</span>${esc(v.name)}</div>
+      <input class="vnotes" data-vnotes="${esc(tool)}|${esc(part)}|${esc(v.id)}" value="${esc(v.notes)}" placeholder="notes" aria-label="notes about ${esc(v.name)}">
+    </div>`));
+  return railHeadHTML("notes", "data-notes-toggle")
+    + `<div class="rail-body">${rows.join("") || `<div class="empty">No variants yet.</div>`}</div>`;
 }
 
 // the prompt. In a run it is the record of what that run sent, with the variants it used: read-only.
@@ -63,8 +80,11 @@ function promptPanel(tool, detail = false) {
   const edited = dirty ? ` <span class="vedit">· edited</span>` : "";
   const bar = `<div class="ptabs"><div class="tabs">${tabs}${edited}</div><div class="controls">
       <button class="pico ${dirty ? "" : "off"}" data-revert title="undo unsaved edits">${icon("rotate-ccw")}</button>
-      <button class="pico ${dirty ? "" : "off"}" data-save title="save text">${icon("save")}</button></div></div>`;
-  if (part === "full") return `<div class="pwrap">${bar}<pre class="ptext full">${esc(composedText(tool))}</pre></div>`;
+      <button class="pico ${dirty ? "" : "off"}" data-save title="save text">${icon("save")}</button>
+      <button class="pico ${state.notesRail ? "on" : ""}" data-notes-toggle title="notes">${icon("pencil")}</button></div></div>`;
+  // the notes rail belongs to the prompt's detail bar, so it opens from here in any detail view
+  const shell = (main) => workShellHTML({ main, rail: notesRailHTML(tool), open: state.notesRail });
+  if (part === "full") return shell(`<div class="pwrap">${bar}<pre class="ptext full">${esc(composedText(tool))}</pre></div>`);
   let body;
   if (part === "base") {
     const options = variantsOf(tool, "base").map((v) => [v.name, v.name]);
@@ -75,7 +95,7 @@ function promptPanel(tool, detail = false) {
     body = `${pills(`${tool}.addon`, "text", addonOptions(tool), addon)}`
       + (addon ? variantBlock(tool, "addon", addon) : "");
   }
-  return `<div class="pwrap">${bar}${body}${newVariantBar(part)}</div>`;
+  return shell(`<div class="pwrap">${bar}${body}${newVariantBar(part)}</div>`);
 }
 
 function editorHTML(tool) {
@@ -113,6 +133,73 @@ function editorHTML(tool) {
         <button class="play" data-run-here="${tool}" ${canRun ? "" : "disabled"}>${icon("play")}</button></div>
       ${body}
     </div>`;
+}
+
+// a name that is not taken in this part: "name copy", then "name copy 2", and so on
+function variantCopyName(tool, part, base) {
+  const taken = new Set(variantsOf(tool, part).map((x) => x.name.toLowerCase()));
+  let name = `${base.slice(0, 50)}`, n = 2;
+  while (taken.has(name.toLowerCase())) name = `${base.slice(0, 50)} ${n++}`;
+  return name;
+}
+
+// the variant's text as it shows, with its id and part, from a "tool|part|id" key
+const byKey = (key) => {
+  const [tool, part, vid] = key.split("|");
+  return { tool, part, vid, v: variantsOf(tool, part).find((x) => x.id === vid) || null };
+};
+
+async function cloneVariant(key) {
+  const { tool, part, v } = byKey(key);
+  if (!v) return;
+  const name = variantCopyName(tool, part, `${v.name} copy`);
+  const res = await fetch(`/api/prompts/${tool}/${part}`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name, text: shownText(tool, part, v.name), notes: v.notes }),
+  });
+  if (!res.ok) return alert((await res.json()).error);
+  if (part === "base") state.settings[tool].base = name;   // the clone is the one in use
+  else state.settings[tool].addon = name;
+  saveSettings();
+  await Promise.all([loadStatus(), loadPromptTexts()]);
+  $("pane")._html = null;
+  renderAll();
+}
+
+// the name changes in the file too; the settings and any unsaved text follow it
+async function renameVariant(el) {
+  const { tool, part, v } = byKey(el.dataset.rename);
+  const name = el.value.trim();
+  if (!v || !name || name === v.name) { el.value = v ? v.name : ""; return; }
+  const res = await fetch(`/api/prompts/${tool}/${part}/${v.id}`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }),
+  });
+  if (!res.ok) { el.value = v.name; return alert((await res.json()).error); }
+  for (const t of ["transcribe", "extract"]) if (state.settings[t][part] === v.name) state.settings[t][part] = name;
+  const draft = draftKey(tool, part, v.name);
+  if (draft in state.drafts) { state.drafts[draftKey(tool, part, name)] = state.drafts[draft]; delete state.drafts[draft]; }
+  saveSettings(); saveDrafts();
+  await Promise.all([loadStatus(), loadPromptTexts()]);
+  $("pane")._html = null;
+  renderAll();
+}
+
+// the variant leaves the list; its file waits in _archive/. A base in use hands over to another base;
+// an add-on in use switches off. The last base cannot be deleted.
+async function deleteVariant(key) {
+  const { tool, part, v } = byKey(key);
+  const others = variantsOf(tool, part).filter((x) => v && x.id !== v.id);
+  if (!v || (part === "base" && !others.length)) return;
+  const res = await fetch(`/api/prompts/${tool}/${part}/${v.id}`, { method: "DELETE" });
+  if (!res.ok) return alert((await res.json()).error);
+  for (const t of ["transcribe", "extract"]) {
+    if (state.settings[t][part] === v.name) state.settings[t][part] = part === "base" ? others[0].name : null;
+  }
+  delete state.drafts[draftKey(tool, part, v.name)];
+  saveSettings(); saveDrafts();
+  await Promise.all([loadStatus(), loadPromptTexts()]);
+  $("pane")._html = null;
+  renderAll();
 }
 
 // save the text that was edited, variant by variant: each one that changed is written in place

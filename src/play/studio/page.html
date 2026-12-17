@@ -333,6 +333,14 @@
   .vbtn:disabled { cursor: default; }
   .vdot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
   .vused, .vedit { color: var(--soft); font-size: 12px; }
+  /* on a phone an open rail is the whole view: the prompt goes behind it until it closes */
+  @media (max-width: 720px) {
+    .wshell[data-rail="open"] > .wrail { position: fixed; inset: 0; width: 100%; z-index: 20; }
+    .wshell[data-rail="open"] > .wrail .wrail-inner { width: 100%; }
+  }
+  .nrow { padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .nname { padding: 0 var(--in); font-weight: 600; font-size: 13px; }
+  .nlabel { color: var(--soft); font-weight: 400; font-size: 12px; margin-right: 8px; }
   .vnotes { display: block; width: 100%; border: 0; background: none; color: var(--soft); font: inherit; font-size: 12px; padding: 2px var(--in) 8px; outline: none; }
   .vpop { position: absolute; left: var(--in); top: 100%; z-index: 6; margin-top: 4px; min-width: 220px;
           display: flex; flex-direction: column; gap: 2px; padding: 6px; background: var(--card);
@@ -514,6 +522,7 @@ function loadSettings() {
 // everything the page shows is remembered, so a reload comes back to the same place
 const state = {
   runs: [], archived: [], archivedFiles: [], railArchive: false, run: null, info: null,
+  notesRail: remembered("notesRail", "") === "open",  // the notes rail beside a prompt; kept between visits
   railMode: remembered("railMode", "files"),  // files or runs
   appMode: remembered("appMode", "work"),     // work (one file at a time) or sets (batches)
   setName: remembered("setName", ""),         // the set that is open
@@ -1242,6 +1251,13 @@ $("main").addEventListener("click", async (e) => {
   if ((el = hit("[data-part]"))) { keep("promptPart", el.dataset.part); return renderAll(); }
   if ((el = hit("[data-save]"))) return savePart();
   if ((el = hit("[data-revert]"))) { revertPart(); return; }
+  if ((el = hit("[data-notes-toggle]"))) {
+    state.notesRail = !state.notesRail;
+    remember("notesRail", state.notesRail ? "open" : "");
+    $("pane")._html = null; renderAll(); return;
+  }
+  if ((el = hit("[data-clone]"))) return cloneVariant(el.dataset.clone);
+  if ((el = hit("[data-delete]"))) return deleteVariant(el.dataset.delete);
   if ((el = hit("[data-copy]"))) {
     navigator.clipboard.writeText(COPIED[el.dataset.copy] ?? "");
     el.innerHTML = icon("check");
@@ -1353,6 +1369,7 @@ $("main").addEventListener("keydown", (e) => {
 $("main").addEventListener("change", (e) => {
   if (e.target.matches("[data-range]")) setSetting("compress.compression", Number(e.target.value));
   if (e.target.matches("[data-vnotes]")) saveNotes(e.target);
+  if (e.target.matches("[data-rename]")) renameVariant(e.target);
 });
 
 async function emptyArchive() {
@@ -1694,7 +1711,7 @@ setInterval(async () => {
   await syncMain();
   if (state.info && state.info.summary.running) await loadRun(state.run);
   // a prompt being typed in is not redrawn under the cursor
-  const typing = document.activeElement && document.activeElement.closest && document.activeElement.closest("[data-edit], [data-newname], [data-vnotes], [data-setname], .lfilter");
+  const typing = document.activeElement && document.activeElement.closest && document.activeElement.closest("[data-edit], [data-newname], [data-vnotes], [data-rename], [data-setname], .lfilter");
   if (!typing) renderAll();
 }, 1500);
 </script>

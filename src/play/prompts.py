@@ -170,6 +170,18 @@ def update(
         _save_index(tool, section, idx, root)
 
 
+def remove(tool: str, section: str, ref: str, root: Path = PROMPTS) -> None:
+    """Take a variant off the list. Its file moves to _archive/ with its id, so nothing is lost."""
+    vid, entry = find(tool, section, ref, root)
+    d = _dir(tool, section, root)
+    idx = index(tool, section, root)
+    archive = d / "_archive"
+    archive.mkdir(parents=True, exist_ok=True)
+    (d / entry["file"]).rename(archive / f"{vid}-{entry['file']}")
+    del idx[vid]
+    _save_index(tool, section, idx, root)
+
+
 def compose(tool: str, base: str, addon: str | None, root: Path = PROMPTS) -> str:
     """The whole prompt for the steps that ask a model: the base, then the add-on if there is one."""
     parts = [read(tool, "base", base, root)] + ([read(tool, "addon", addon, root)] if addon else [])

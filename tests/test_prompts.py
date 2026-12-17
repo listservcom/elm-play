@@ -141,3 +141,12 @@ def test_record_gives_the_used_ids_and_marks_a_missing_name_as_none(tmp_path):
     gone = prompts.record(Settings(extract={"base": "gone", "addon": None}), root)
     assert gone["extract"] is None
     assert json.dumps(ok)  # plain data, ready for summary.json
+
+
+def test_remove_moves_the_file_aside_and_unindexes_it(tmp_path):
+    prompts.create("extract", "addon", "keep", "some text", root=tmp_path)
+    prompts.remove("extract", "addon", "keep", root=tmp_path)
+    assert prompts.variants("extract", "addon", tmp_path) == []
+    moved = list((tmp_path / "extract" / "addon" / "_archive").glob("v_*-keep.md"))
+    assert len(moved) == 1 and moved[0].read_text() == "some text\n"
+    assert prompts.check("extract", tmp_path) == []

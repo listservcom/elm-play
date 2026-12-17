@@ -51,9 +51,9 @@ async function runFile(name) {
 // the archive toggle shows only when something is archived; the restore and delete icons show while in it
 let deleteArmed = null;
 function drawArchiveHeader(filesMode) {
-  if (state.railArchive && !hasArchived()) state.railArchive = false;
+  if (!state.archivedFiles.length) state.railArchive = false;  // an empty archive is the active list
   const toggle = $("archtoggle"), inArchive = filesMode && state.railArchive;
-  toggle.hidden = !filesMode || !hasArchived();
+  toggle.hidden = !filesMode || !state.archivedFiles.length;
   toggle.classList.toggle("on", inArchive);
   setHTML(toggle, icon("archive")); toggle.title = "Archived";
   $("restoreall").hidden = !inArchive; $("deleteall").hidden = !inArchive;
@@ -122,9 +122,9 @@ function drawRuns() {
   setHTML($("mode"), icon(filesMode ? "file" : "list"));
   const word = $("filter").value.toLowerCase();
   let html;
-  if (filesMode && state.railArchive) {  // archive: only the files that can be restored or deleted
+  if (filesMode && state.railArchive && state.archivedFiles.length) {  // archive: only the files that can be restored or deleted
     const names = state.archivedFiles.filter((n) => !word || n.toLowerCase().includes(word));
-    html = names.length ? names.map(archivedFileRow).join("") : `<div class="empty">Nothing archived.</div>`;
+    html = names.map(archivedFileRow).join("") || `<div class="empty">No archived files match.</div>`;
   } else if (filesMode) {
     const names = state.samples.filter((n) => !word || n.toLowerCase().includes(word));
     html = names.length ? names.map((name) => {
