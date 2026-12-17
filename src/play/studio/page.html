@@ -25,9 +25,10 @@
   #topbar .tab.on::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--accent); }
   #topbar .controls { grid-column: 3; justify-self: end; display: flex; align-items: center; gap: 2px; }
   /* the fab is part of the top bar's layer and never moves; closed, it is see-through so the content under it shows */
-  #topfab { position: fixed; top: 13px; right: var(--indent-r); z-index: 10; width: 44px; height: 26px; padding: 0;
-            display: flex; align-items: center; justify-content: center; border-radius: 999px;
-            background: var(--card); border: 1px solid var(--line); color: var(--soft); }
+  #topfab { position: fixed; top: 9px; right: var(--indent-r); z-index: 10; width: 44px; height: 26px; padding: 0;
+            display: flex; align-items: center; justify-content: center; border-radius: 999px; outline: none;
+            background: var(--card); border: 0; color: var(--soft); }
+  #topfab:focus-visible { outline: none; }
   #topfab:hover { color: var(--ink); }
   #topfab svg { width: 16px; height: 16px; }
   body[data-top="closed"] #topfab { background: color-mix(in srgb, var(--card) 70%, transparent); }

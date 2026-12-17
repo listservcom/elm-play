@@ -24,7 +24,7 @@
   :root {
     --indent-l: 18px;   /* left indent of a bar or header */
     --indent-r: 10px;   /* right indent of a bar or header */
-    --bar-h: 52px;      /* top bars */
+    --bar-h: 44px;      /* top bars */
     --hdr-h: 52px;      /* headers: the rails' and the workspace's, which line up */
     --head-h: 34px;     /* pane headers */
     --rail-w: 300px;    /* a right rail's width, unless a view sets its own */
