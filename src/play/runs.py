@@ -93,6 +93,30 @@ class Summary(BaseModel):
         self.output_tokens += call.output_tokens or 0
 
 
+LOG = "log.jsonl"  # the events of one run, in its folder; the studio reads them with the run
+
+
+def log_run(folder: Path, level: str, msg: str, tool: str | None = None) -> None:
+    """Add one event to a run's log: its start, each step, its problems and its end."""
+    line = {"t": datetime.now().isoformat(timespec="seconds"), "level": level, "tool": tool, "msg": msg}
+    with (folder / LOG).open("a") as f:
+        f.write(json.dumps(line) + "\n")
+
+
+def read_run_log(folder: Path) -> list[dict]:
+    """The events of a run, newest first."""
+    path = folder / LOG
+    if not path.exists():
+        return []
+    found = []
+    for line in path.read_text().splitlines():
+        try:
+            found.append(json.loads(line))
+        except json.JSONDecodeError:
+            pass  # a line cut short while it was being written
+    return found[::-1]
+
+
 def save(path: Path, data: object) -> None:
     """Write a file whole: it is written beside the target and then renamed, so a reader (the
     studio, while a run is going) never sees half of it."""
@@ -220,12 +244,16 @@ def run_sample(
     )
     save(folder / "settings.json", settings)
     save(folder / "summary.json", summary)
+    log_run(folder, "info", "run started")
     if on_folder:
         on_folder(folder)
     try:
         go(sample, settings, folder, summary, ask, start, origin)
     except Exception as e:  # anything unexpected still ends up in the run, not a crash
         summary.error = summary.error or f"{type(e).__name__}: {e}"
+    for problem in summary.problems:
+        log_run(folder, "warn", problem)
+    log_run(folder, "info", "run finished")
     summary.running = False
     save(folder / "summary.json", summary)
     if summary.error:
@@ -245,10 +273,12 @@ def go(
     """The steps in order, from `start`. Each saves what it made; a failure stops the run there."""
 
     def begin(tool: str) -> None:
+        log_run(folder, "info", "step started", tool)
         summary.steps.append(tool)
         save(folder / "summary.json", summary)  # so the studio can show progress
 
     def failed(tool: str, message: str) -> None:
+        log_run(folder, "error", message, tool)
         summary.error = f"{tool}: {message}"
 
     # 1 read: from the sample, or what the earlier run left

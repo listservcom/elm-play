@@ -63,7 +63,7 @@ def run_info(folder: Path) -> dict:
         mode="json"
     )
     f = {tool: folder / name for tool, name in runs.FOLDERS.items()}
-    info: dict = {"summary": summary, "steps": {}}
+    info: dict = {"summary": summary, "steps": {}, "log": runs.read_run_log(folder)}
     if f["read"].exists():
         originals = sorted(f["read"].glob("original.*"))
         original = originals[0] if originals else None

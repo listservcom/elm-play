@@ -204,7 +204,9 @@
   :root[data-theme="dark"] .th-sun { display: flex; }
   :root[data-theme="dark"] .th-moon { display: none; }
   /* the log under the sets view */
-  #log { flex: none; height: 30%; min-height: 120px; display: flex; flex-direction: column; border-top: 1px solid var(--line); }
+  #log { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  aside#steps #log { border-top: 0; }
+  aside#steps.collapsed #log { display: none; }
   #log[hidden] { display: none; }
   .lbar { display: flex; align-items: center; gap: 2px; min-height: 36px; padding: 0 8px 0 var(--in);
           border-bottom: 1px solid var(--line); background: var(--side); }
@@ -220,6 +222,12 @@
   .ll .lw { width: 130px; flex: none; overflow: hidden; text-overflow: ellipsis; color: var(--soft); }
   .ll .ls { width: 74px; flex: none; color: var(--soft); }
   .ll .lm { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  /* in the right rail the message takes a line of its own, so it is never cut off */
+  aside#steps .ll { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; white-space: normal; }
+  aside#steps .ll .lw:empty { display: none; }
+  aside#steps .ll .lt { grid-column: 1; grid-row: 1; }
+  aside#steps .ll .ls { grid-column: 2; grid-row: 1; width: auto; }
+  aside#steps .ll .lm { grid-column: 1 / -1; grid-row: 2; overflow: visible; white-space: normal; }
   .ll.warn .lm { color: var(--warn); }
   .ll.error .lm { color: var(--red); }
   [data-blog] { position: relative; }
@@ -430,7 +438,7 @@
            padding: 7px 10px; border-radius: 6px; outline: none; }
   .vpop .pico { width: 30px; height: 30px; }
   .ptabs { position: sticky; top: -18px; z-index: 3; margin: 0;
-           height: var(--sub-h); box-sizing: border-box; display: flex; align-items: center; justify-content: space-between;
+           height: var(--hdr-h); box-sizing: border-box; display: flex; align-items: center; justify-content: space-between;
            padding: 0 var(--indent-r) 0 var(--indent-l);
            background: var(--card); border-bottom: 1px solid var(--line); }
   .ptabs .controls { display: flex; gap: 4px; }
@@ -505,7 +513,6 @@
     </span>
     <span class="ends">
       <button class="ibtn" id="archtoggle" hidden title="show archived"></button><button class="ibtn" id="restoreall" hidden title="restore all"></button><button class="ibtn" id="deleteall" hidden title="delete all"></button>
-      <button class="ibtn" id="blog" hidden title="log"></button>
       <button class="ibtn" id="appmode" title="samples or sets"></button>
       <button class="ibtn" id="mode" title="files or list"></button>
       <button class="ibtn" id="add" data-icon="plus" title="add"></button>
@@ -513,7 +520,6 @@
   </div>
   <div class="filterrow"><input id="filter" placeholder="filter" autocomplete="off"></div>
   <div id="runs"></div>
-  <div id="log" hidden><div class="lbar" id="lbar"></div><div class="llist" id="llist" data-scroll="log"></div></div>
   <input type="file" id="picker" multiple hidden accept=".txt,.md,.jpg,.jpeg,.png,.webp,.pdf">
 </aside>
 <aside id="drail">
@@ -528,9 +534,10 @@
 </main>
 <aside id="steps">
   <div class="bar">
-    <span class="ends"><button class="ibtn" id="sgear" data-icon="gear" title="design"></button></span>
+    <span class="ends"><button class="ibtn" id="sgear" data-icon="gear" title="design"></button><button class="ibtn" id="blog" hidden title="log"></button></span>
     <span class="ends"><button class="ibtn" id="stoggle" data-icon="panel-right" title="hide or show steps"></button></span>
   </div>
+  <div id="log" hidden><div class="lbar" id="lbar"></div><div class="llist" id="llist" data-scroll="log"></div></div>
   <div id="stepslist"></div>
 </aside>
 </div>
@@ -1697,9 +1704,13 @@ const span = (xs) => {
 };
 
 // the log: filtered by level toggles and by words (every word must match)
+// the events in view: a set's batches in sets mode, else the open run's own log
+const currentLogs = () => (state.appMode === "sets" ? state.logs : state.info ? state.info.log || [] : []);
+// the log can open in sets mode, and for an open run; not in the design view
+const logAvailable = () => state.workview !== "design" && (state.appMode === "sets" || !!state.info);
 function logLines() {
   const words = state.logText.toLowerCase().split(/\s+/).filter(Boolean);
-  const shown = state.logs.filter((e) => state.logLevels.includes(e.level) && words.every((w) =>
+  const shown = currentLogs().filter((e) => state.logLevels.includes(e.level) && words.every((w) =>
     `${e.file || ""} r${e.n || ""} ${e.tool || ""} ${e.msg}`.toLowerCase().includes(w)));
   return shown.map((e) => `<div class="ll ${e.level}"><span class="lt">${esc(e.t.slice(11))}</span>
     <span class="lw">${e.file ? esc(e.file) + (e.n ? " r" + e.n : "") : ""}</span><span class="ls">${esc(e.tool || "")}</span>
@@ -1707,11 +1718,13 @@ function logLines() {
 }
 $("blog").onclick = () => { state.logOpen = !state.logOpen; remember("logOpen", state.logOpen ? "yes" : "no"); renderAll(); };
 function renderLog() {
-  const el = $("log"), open = state.appMode === "sets" && state.logOpen;
+  const el = $("log"), available = logAvailable(), open = available && state.logOpen;
   const blog = $("blog");
-  blog.hidden = state.appMode !== "sets";
-  blog.classList.toggle("on", state.logOpen);
-  setHTML(blog, icon("scroll-text") + (state.logs.some((e) => e.level === "error") ? `<span class="edot"></span>` : ""));
+  blog.hidden = !available;
+  blog.classList.toggle("on", open);
+  setHTML(blog, icon("scroll-text") + (currentLogs().some((e) => e.level === "error") ? `<span class="edot"></span>` : ""));
+  // the log takes the rail's place for the step list while it is open
+  $("stepslist").hidden = open;
   el.hidden = !open;
   if (!open) return;
   const lv = (name, ic) => `<button class="ibtn lv-${name} ${state.logLevels.includes(name) ? "on" : ""}" data-lv="${name}" title="${name === "error" ? "errors" : name === "warn" ? "warnings" : "info"}">${icon(ic)}</button>`;

@@ -24,6 +24,7 @@ def test_a_text_run_is_a_readable_folder(tmp_path):
         "4-extract/call.json",
         "4-extract/graph.json",
         "4-extract/prompt.md",
+        "log.jsonl",
         "settings.json",
         "summary.json",
     ]
@@ -49,6 +50,7 @@ def test_a_photo_runs_all_four_steps(tmp_path):
         "4-extract/call.json",
         "4-extract/graph.json",
         "4-extract/prompt.md",
+        "log.jsonl",
         "settings.json",
         "summary.json",
     ]
