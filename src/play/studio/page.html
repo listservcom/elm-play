@@ -1249,7 +1249,6 @@ $("main").addEventListener("click", async (e) => {
   }
   if ((el = hit("[data-tool]"))) { keep("tool", el.dataset.tool); keep("editing", null); return renderAll(); }
   if ((el = hit("[data-stab]"))) { keep("settingsTab", el.dataset.stab); return renderAll(); }
-  if ((el = hit("[data-newvariant]"))) return newVariant(el.dataset.newvariant);
   if ((el = hit("[data-part]"))) { keep("promptPart", el.dataset.part); return renderAll(); }
   if ((el = hit("[data-save]"))) return savePart();
   if ((el = hit("[data-revert]"))) { revertPart(); return; }
@@ -1346,7 +1345,6 @@ $("main").addEventListener("click", async (e) => {
   if ((el = hit("#error"))) { state.showError = !state.showError; return renderAll(); }
 });
 $("main").addEventListener("input", (e) => {
-  if (e.target.matches("[data-newname]")) { state.newName = e.target.value; return; }
   if (e.target.matches("[data-range]")) e.target.parentElement.querySelector(".pct").textContent = e.target.value + "%";
   const edit = e.target.closest && e.target.closest("[data-edit]");
   if (edit) {
@@ -1366,7 +1364,6 @@ $("main").addEventListener("input", (e) => {
   }
 });
 $("main").addEventListener("keydown", (e) => {
-  if (e.target.matches && e.target.matches("[data-newname]") && e.key === "Enter") { e.preventDefault(); newVariant(state.promptPart); }
 });
 $("main").addEventListener("change", (e) => {
   if (e.target.matches("[data-range]")) setSetting("compress.compression", Number(e.target.value));

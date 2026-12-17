@@ -29,37 +29,25 @@ function composedText(tool) {
 const variantsOf = (tool, part) => (state.prompts[tool] && state.prompts[tool][part]) || [];
 const variantNamed = (tool, part, name) => variantsOf(tool, part).find((v) => v.name === name) || null;
 
-// the bar for a new variant: a name, then a plus. A new add-on is switched on, so its text shows straight away.
-function newVariantBar(part) {
-  return `<div class="vrow"><input class="vname" data-newname maxlength="60" value="${esc(state.newName)}" aria-label="new variant name">`
-    + `<button class="pico" data-newvariant="${part}" title="add a variant">${icon("plus")}</button></div>`;
+// the variant's text, directly under the chips (saved in place)
+function variantText(tool, part, name) {
+  return `<div class="ptext" contenteditable="true" spellcheck="false" data-edit="${esc(draftKey(tool, part, name))}">${esc(shownText(tool, part, name))}</div>`;
 }
 
-// a base that a tool uses cannot be deleted; an add-on can, and deleting it switches it off
-const inUseAnywhere = (part, name) => ["transcribe", "extract"].some((t) => state.settings[t][part] === name);
-
-// one variant in use: its name (renamed in place), clone and delete, its text (saved in place) and its notes
-function variantBlock(tool, part, name) {
-  const v = variantNamed(tool, part, name);
-  const notes = v ? v.notes : "";
-  const key = `${esc(tool)}|${esc(part)}|${esc(v ? v.id : "")}`;
-  const blocked = part === "base" && variantsOf(tool, "base").length <= 1;  // the last base stays
-  return `<div class="vrow vhead"><input class="vname" data-rename="${key}" value="${esc(name)}" maxlength="60" aria-label="variant name">`
-    + `<button class="pico" data-clone="${key}" title="clone to a new variant">${icon("copy")}</button>`
-    + `<button class="pico" data-delete="${key}" ${blocked ? "disabled" : ""} title="${blocked ? "the only base" : "delete this variant"}">${icon("trash2")}</button></div>
-    <div class="ptext" contenteditable="true" spellcheck="false" data-edit="${esc(draftKey(tool, part, name))}">${esc(shownText(tool, part, name))}</div>`;
-}
-
-// the notes rail: each variant of the tool, base and add-ons, with its notes box (saved when the box loses focus)
+// the notes rail: the variants of the part in view (base or add-on), each with its name and notes
 function notesRailHTML(tool) {
-  const rows = ["base", "addon"].flatMap((part) => variantsOf(tool, part).map((v) => `
-    <div class="nrow">
-      <div class="nname"><span class="nlabel">${esc(part === "base" ? "base" : "add-on")}</span>${esc(v.name)}</div>
-      <input class="vnotes" data-vnotes="${esc(tool)}|${esc(part)}|${esc(v.id)}" value="${esc(v.notes)}" placeholder="notes" aria-label="notes about ${esc(v.name)}">
-    </div>`));
+  const part = state.promptPart === "addon" ? "addon" : "base";
+  const rows = variantsOf(tool, part).map((v) => {
+    const key = `${esc(tool)}|${esc(part)}|${esc(v.id)}`;
+    return `<div class="nrow">
+      <input class="vname" data-rename="${key}" value="${esc(v.name)}" maxlength="60" aria-label="variant name">
+      <input class="vnotes" data-vnotes="${key}" value="${esc(v.notes)}" placeholder="notes" aria-label="notes about ${esc(v.name)}">
+    </div>`;
+  });
   return railHeadHTML("notes", "data-notes-toggle")
     + `<div class="rail-body">${rows.join("") || `<div class="empty">No variants yet.</div>`}</div>`;
 }
+
 
 // the prompt. In a run it is the record of what that run sent, with the variants it used: read-only.
 // In a tool's settings it is the editor: the base or the add-on in use, with their text and notes.
@@ -76,26 +64,32 @@ function promptPanel(tool, detail = false) {
   const part = state.promptPart;
   const tabs = [["base", "base"], ["addon", "add-on"], ["full", "full"]]
     .map(([v, name]) => `<button class="tab ${part === v ? "on" : ""}" data-part="${v}">${name}</button>`).join("");
-  const dirty = part !== "full" && partDirty(tool, part);
+  const onVariant = part !== "full";
+  const current = onVariant ? variantNamed(tool, part, state.settings[tool][part] || "") : null;
+  const key = current ? `${esc(tool)}|${esc(part)}|${esc(current.id)}` : "";
+  const dirty = onVariant && partDirty(tool, part);
   const edited = dirty ? ` <span class="vedit">· edited</span>` : "";
-  const bar = `<div class="ptabs"><div class="tabs">${tabs}${edited}</div><div class="controls">
-      <button class="pico ${dirty ? "" : "off"}" data-revert title="undo unsaved edits">${icon("rotate-ccw")}</button>
-      <button class="pico ${dirty ? "" : "off"}" data-save title="save text">${icon("save")}</button>
-      <button class="pico ${state.notesRail ? "on" : ""}" data-notes-toggle title="notes">${icon("pencil")}</button></div></div>`;
-  // the notes rail belongs to the prompt's detail bar, so it opens from here in any detail view
-  const shell = (main) => workShellHTML({ main, rail: notesRailHTML(tool), open: state.notesRail });
+  // the controls depend on the tab: a variant's clone and delete, its edits, and its notes (base and add-on only)
+  const controls = [
+    current && `<button class="pico" data-clone="${key}" title="clone to a new variant">${icon("copy")}</button>`,
+    current && `<button class="pico" data-delete="${key}" ${part === "base" && variantsOf(tool, "base").length <= 1 ? "disabled" : ""} title="delete this variant">${icon("trash2")}</button>`,
+    onVariant && `<button class="pico ${dirty ? "" : "off"}" data-revert title="undo unsaved edits">${icon("rotate-ccw")}</button>`,
+    onVariant && `<button class="pico ${dirty ? "" : "off"}" data-save title="save text">${icon("save")}</button>`,
+    onVariant && `<button class="pico ${state.notesRail ? "on" : ""}" data-notes-toggle title="notes">${icon("notebook-pen")}</button>`,
+  ].filter(Boolean).join("");
+  const bar = `<div class="ptabs"><div class="tabs">${tabs}${edited}</div><div class="controls">${controls}</div></div>`;
+  // the notes rail belongs to the base or add-on in view, so it is not offered on full
+  const shell = (main) => workShellHTML({ main, rail: notesRailHTML(tool), open: state.notesRail && onVariant });
   if (part === "full") return shell(`<div class="pwrap">${bar}<pre class="ptext full">${esc(composedText(tool))}</pre></div>`);
   let body;
   if (part === "base") {
     const options = variantsOf(tool, "base").map((v) => [v.name, v.name]);
-    body = `${pills(`${tool}.base`, "text", options, state.settings[tool].base)}`
-      + variantBlock(tool, "base", state.settings[tool].base);
+    body = pills(`${tool}.base`, "text", options, state.settings[tool].base) + variantText(tool, "base", state.settings[tool].base);
   } else {
     const addon = state.settings[tool].addon || "";
-    body = `${pills(`${tool}.addon`, "text", addonOptions(tool), addon)}`
-      + (addon ? variantBlock(tool, "addon", addon) : "");
+    body = pills(`${tool}.addon`, "text", addonOptions(tool), addon) + (addon ? variantText(tool, "addon", addon) : "");
   }
-  return shell(`<div class="pwrap">${bar}${body}${newVariantBar(part)}</div>`);
+  return shell(`<div class="pwrap">${bar}${body}</div>`);
 }
 
 function editorHTML(tool) {
@@ -237,24 +231,6 @@ function revertPart() {
   for (const name of promptKeys(tool, part)) delete state.drafts[draftKey(tool, part, name)];
   saveDrafts();
   $("pane")._html = null; // typed text is not in the cache, so redraw the pane
-  renderAll();
-}
-
-// a new variant, with the typed name and empty text. It is then the base in use, or a switched-on add-on
-async function newVariant(part) {
-  const tool = state.editing || state.tool;
-  const name = state.newName.trim();
-  if (!name) return;
-  const res = await fetch(`/api/prompts/${tool}/${part}`, {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, text: "" }),
-  });
-  if (!res.ok) return alert((await res.json()).error);
-  state.newName = "";
-  if (part === "base") state.settings[tool].base = name;
-  else state.settings[tool].addon = name;
-  saveSettings();
-  await Promise.all([loadStatus(), loadPromptTexts()]);
-  $("pane")._html = null;
   renderAll();
 }
 
