@@ -134,6 +134,19 @@ async function deleteArchivedSample(name) {
   renderAll();
 }
 
+async function restoreArchived(name) {
+  await fetch(`/api/archive/${encodeURIComponent(name)}/restore`, { method: "POST" });
+  await Promise.all([loadRuns(), loadArchive(), loadStatus()]);
+  await syncMain();
+  renderAll();
+}
+
+async function restoreSample(name) {
+  await fetch(`/api/archived-samples/${encodeURIComponent(name)}/restore`, { method: "POST" });
+  await Promise.all([loadStatus(), loadArchive()]);
+  renderAll();
+}
+
 async function deleteArchived(name) {
   await fetch(`/api/archive/${encodeURIComponent(name)}`, { method: "DELETE" });
   await loadArchive();

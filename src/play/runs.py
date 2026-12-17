@@ -379,6 +379,15 @@ def archive(folder: Path) -> None:
     shutil.move(str(folder), str(ARCHIVE / folder.name))
 
 
+def restore(folder: Path) -> None:
+    """Move an archived run back into the runs list. A run with the same name is never overwritten."""
+    target = RUNS / folder.name
+    if target.exists():
+        raise FileExistsError(f"a run called {folder.name!r} is already in the runs list")
+    RUNS.mkdir(parents=True, exist_ok=True)
+    shutil.move(str(folder), str(target))
+
+
 def archived_runs() -> list[Summary]:
     """Archived runs, newest first."""
     return all_runs(ARCHIVE)

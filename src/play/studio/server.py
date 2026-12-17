@@ -357,6 +357,19 @@ class Handler(BaseHTTPRequestHandler):
                     HIDDEN.parent.mkdir(parents=True, exist_ok=True)
                     HIDDEN.write_text(json.dumps(sorted(hidden_samples() | {name})))
                 self.send_json({"archived": name})
+            elif self.path.startswith("/api/archive/") and self.path.endswith("/restore"):
+                name = unquote(self.path.removeprefix("/api/archive/").removesuffix("/restore"))
+                runs.restore(runs.find(name, runs.ARCHIVE))
+                self.send_json({"restored": name})
+            elif self.path.startswith("/api/archived-samples/") and self.path.endswith("/restore"):
+                name = Path(unquote(self.path.removeprefix("/api/archived-samples/").removesuffix("/restore"))).name
+                if name not in archived_sample_names():
+                    raise FileNotFoundError(f"no archived file called {name!r}")
+                if (SAMPLES / name).exists():
+                    raise FileExistsError(f"a file called {name!r} is already on the list")
+                SAMPLES.mkdir(parents=True, exist_ok=True)
+                os.replace(ARCHIVED_SAMPLES / name, SAMPLES / name)
+                self.send_json({"restored": name})
             elif self.path.startswith("/api/runs/") and self.path.endswith("/archive"):
                 name = unquote(self.path.removeprefix("/api/runs/").removesuffix("/archive"))
                 runs.archive(runs.find(name))
