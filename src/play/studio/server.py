@@ -23,6 +23,9 @@ from play.settings import Settings
 from play.steps.read import IMAGE_FILES, TEXT_FILES
 
 PAGE = Path(__file__).with_name("page.html")
+UI_DIR = Path(__file__).with_name("ui")
+STATIC_DIRS = {"ui": UI_DIR, "views": Path(__file__).with_name("views")}
+UI_TYPES = {".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8"}
 SAMPLES = Path("work/samples")
 ARCHIVED_SAMPLES = Path("work/archived-samples")  # a file taken off the list waits here
 HIDDEN = Path("work/hidden-samples.json")  # examples taken off the list (they stay in examples/)
@@ -236,6 +239,16 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def send_static(self) -> None:
+        """/ui/<file> and /views/<file>: the shared look and the studio's view scripts. Only .css and .js files, one folder deep."""
+        folder, _, name = unquote(self.path.lstrip("/")).partition("/")
+        if folder not in STATIC_DIRS:
+            raise FileNotFoundError(name)
+        path = STATIC_DIRS[folder] / name
+        if "/" in name or path.suffix not in UI_TYPES or not path.is_file():
+            raise FileNotFoundError(name)
+        self.send(200, path.read_bytes(), UI_TYPES[path.suffix])
+
     def send_json(self, data: object, status: int = 200) -> None:
         self.send(status, json.dumps(data).encode())
 
@@ -265,6 +278,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if self.path == "/":
                 self.send(200, PAGE.read_bytes(), "text/html; charset=utf-8")
+            elif self.path.startswith(("/ui/", "/views/")):
+                self.send_static()
             elif self.path == "/api/status":
                 self.send_json(
                     {"keys": keys_status(), "samples": sample_names(), "prompts": prompt_options()}

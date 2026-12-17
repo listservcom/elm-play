@@ -5,27 +5,9 @@
 <title>play studio</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script src="https://cdn.jsdelivr.net/npm/cytoscape@3.30.2/dist/cytoscape.min.js"></script>
+<link rel="stylesheet" href="/ui/tokens.css">
+<link rel="stylesheet" href="/ui/shell.css">
 <style>
-  :root {
-    --paper: #f7f5f0; --card: #ffffff; --ink: #24221f; --soft: #77716a; --line: #e4dfd6;
-    --accent: #2f6f62; --accent-soft: #e3efeb; --red: #c2413a; --red-soft: #fbeceb;
-    --orange: #d9822b; --green: #3f9a5a;
-    --side: #fbfaf7; --hover: #f1eee7; --warn: #9a6a2c; --edge: #b8b2a8; --on-ink: #ffffff;
-    --tile: #ebe7de; --tile-hover: #ddd7ca; --tile-press: #cfc8ba; --glyph: #4d4942; --warn-soft: #f6ecd8;
-    --tipbg: rgba(255, 255, 255, .6);
-    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-    --in: 24px;
-    color-scheme: light;
-  }
-  :root[data-theme="dark"] {
-    --paper: #1b1a18; --card: #22201d; --ink: #ece8e1; --soft: #9a948b; --line: #35322d;
-    --accent: #6fb3a3; --accent-soft: #23352f; --red: #e57068; --red-soft: #3a2422;
-    --orange: #e8973f; --green: #5fb878;
-    --side: #1f1e1b; --hover: #2a2824; --warn: #d6a564; --edge: #5c5750; --on-ink: #1b1a18;
-    --tile: #302d28; --tile-hover: #3c3931; --tile-press: #48443c; --glyph: #d9d4cb; --warn-soft: #3a3024;
-    --tipbg: rgba(34, 32, 29, .6);
-    color-scheme: dark;
-  }
   * { box-sizing: border-box; scrollbar-width: none; }
   *::-webkit-scrollbar { display: none; }
   body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -445,55 +427,12 @@
 </main>
 <div id="viewer" class="viewer" hidden><div class="vframe" id="vframe"></div></div>
 
+<script src="/ui/icons.js"></script>
+<script src="/ui/shell.js"></script>
+<script src="/views/graph.js"></script>
+<script src="/views/prompts.js"></script>
+<script src="/views/runs.js"></script>
 <script>
-const ICONS = {
-  plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
-  play: '<polygon points="6 3 20 12 6 21 6 3"/>',
-  loader: '<path d="M21 12a9 9 0 1 1-6.219-8.56"/>',
-  gear: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
-  braces: '<path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1"/><path d="M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1"/>',
-  type: '<path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/>',
-  columns: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M12 3v18"/>',
-  network: '<rect x="16" y="16" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="9" y="2" width="6" height="6" rx="1"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"/><path d="M12 12V8"/>',
-  minimize: '<path d="M4 14h6v6"/><path d="M20 10h-6V4"/><path d="m14 10 7-7"/><path d="m3 21 7-7"/>',
-  maximize: '<path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/>',
-  columns2: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M12 3v18"/>',
-  file: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/>',
-  list: '<path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M3 6h.01"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M8 6h13"/>',
-  archive: '<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>',
-  trash2: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/>',
-  x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
-  hash: '<line x1="4" x2="20" y1="9" y2="9"/><line x1="4" x2="20" y1="15" y2="15"/><line x1="10" x2="8" y1="3" y2="21"/><line x1="16" x2="14" y1="3" y2="21"/>',
-  target: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
-  camera: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>',
-  copy: '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
-  'rotate-ccw': '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
-  'scroll-text': '<path d="M15 12h-5"/><path d="M15 8h-5"/><path d="M19 17V5a2 2 0 0 0-2-2H4"/><path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"/>',
-  'up-from-line': '<path d="m18 9-6-6-6 6"/><path d="M12 3v14"/><path d="M5 21h14"/>',
-  check: '<path d="M20 6 9 17l-5-5"/>',
-  minus: '<path d="M5 12h14"/>',
-  "brush-cleaning": '<path d="m16 22-1-4"/><path d="M19 13.99a1 1 0 0 0 1-1V12a2 2 0 0 0-2-2h-3a1 1 0 0 1-1-1V4a2 2 0 0 0-4 0v5a1 1 0 0 1-1 1H6a2 2 0 0 0-2 2v.99a1 1 0 0 0 1 1"/><path d="M5 14h14l1.973 6.767A1 1 0 0 1 20 22H4a1 1 0 0 1-.973-1.233z"/><path d="m8 22 1-4"/>',
-  "circle-alert": '<circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/>',
-  "triangle-alert": '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
-  "scroll-text": '<path d="M15 12h-5"/><path d="M15 8h-5"/><path d="M19 17V5a2 2 0 0 0-2-2H4"/><path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"/>',
-  layers: '<path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.84l8.57 3.9a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.84Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>',
-  "up-from-line": '<path d="m5 9 7-7 7 7"/><path d="M12 16V2"/><path d="M5 22h14"/>',
-  "rotate-ccw": '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
-  save: '<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/>',
-  info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
-  pencil: '<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/>',
-  clock: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
-  eye: '<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
-  panel: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/>',
-  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
-  moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
-};
-const icon = (name) => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
-// the icon button sizes: s for cards and pane headers, m for toolbars, l for the round action button.
-// The CSS classes ico-s, ico-m and ico-l carry the same sizes.
-const ICON_SIZES = { s: 22, m: 28, l: 40 };
-// an icon button: a tile with the glyph; attrs is the raw attributes string (data-… etc.)
-const iconButton = (name, size, attrs = "", extra = "") => `<button class="ico ico-${size} ${extra}" ${attrs}>${icon(name)}</button>`;
 document.querySelectorAll("[data-icon]").forEach((el) => { el.innerHTML = icon(el.dataset.icon); });
 
 const $ = (id) => document.getElementById(id);
@@ -586,6 +525,9 @@ const state = {
   view: remembered("view", "compact"), // json keys: compact or full
   showIds: remembered("showIds", "no") === "yes", // drawn: show each item's id (can be combined with labels)
   showLabels: remembered("showLabels", "yes") === "yes", // drawn: show each item's label
+  rotateLabels: remembered("rotateLabels", "yes") === "yes", // drawn: edge labels turn to follow their edge
+  rail: false, // drawn: the graph settings rail is open (the drawing then shows a sample)
+  set: { nodeSize: remembered("nodeSize", "medium"), nodeColor: remembered("nodeColor", "accent"), labelSize: remembered("labelSize", "medium"), labelFade: remembered("labelFade", "always") },
   focus: remembered("focus", "no") === "yes", // drawn: dim everything but the selection's neighbours
 };
 function keep(key, value) { state[key] = value; remember(key, value ?? ""); }
@@ -653,64 +595,6 @@ async function loadRun(name) {
 
 /* the rail: files, or runs filtered to the chosen file */
 
-// batch runs stay out of the list, unless one of them is the run picked for the file
-function runsOf(file) {
-  return state.runs.filter((s) => sampleName(s) === file && (!s.batch || state.selectedRuns[file] === s.run));
-}
-
-// the run shown for a file: the one picked for it, or else its newest run
-function runForFile(file) {
-  const picked = state.selectedRuns[file];
-  if (picked && (state.runs.some((s) => s.run === picked) || picked === state.run)) return picked;
-  const mine = runsOf(file);
-  return mine.length ? mine[0].run : null;
-}
-
-// load the run that the selected file should show
-async function syncMain() {
-  if (state.main === "archive") return;
-  const target = state.file ? runForFile(state.file) : null;
-  if (!target) { state.run = null; state.info = null; return; }
-  if (target !== state.run || !state.info) await loadRun(target);
-}
-
-function remember_selected() { remember("selectedRuns", JSON.stringify(state.selectedRuns)); }
-
-async function chooseRun(file, name) {
-  await loadRuns();
-  keep("main", "run"); keep("file", file);
-  state.selectedRuns[file] = name; remember_selected();
-  state.run = null; state.info = null;
-  await syncMain(); renderAll();
-}
-
-async function selectFile(file) {
-  keep("file", file); keep("main", "run");
-  await syncMain(); renderAll();
-}
-
-// run a file from the start, with the settings you have now
-async function runFile(name) {
-  const res = await fetch("/api/runs", { method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ sample: name, settings: state.settings }) });
-  const got = await res.json();
-  if (!res.ok) return alert(got.error);
-  await loadStatus();
-  await chooseRun(name, got.run);
-}
-
-function runRow(s) {
-  return `
-    <div class="swipe" ${s.running ? "" : `data-swipe="${esc(s.run)}" data-kind="run"`}>
-      <div class="behind">${icon("archive")}</div>
-      <div class="face run ${s.run === state.run ? "on" : ""}" data-run="${esc(s.run)}">
-        <div class="name">${esc(sampleName(s))}<span class="when">${esc(when(s))}</span></div>
-        <div class="how">${esc(how(s.settings))}</div>
-        <div class="found">${found(s)}</div>
-        <button class="x" data-archive="${esc(s.run)}" ${s.running ? "disabled" : ""}>${icon("x")}</button>
-      </div>
-    </div>`;
-}
 
 // the viewer shows the original file as it is: images, pdf, or text
 const TEXT_TYPES = [".txt", ".md"];
@@ -778,44 +662,6 @@ function drawPdfs() {
 $("viewer").addEventListener("click", (e) => { if (e.target === $("viewer")) closeViewer(); });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("viewer").hidden) closeViewer(); });
 
-function drawRuns() {
-  $("rail").classList.toggle("sets", state.appMode === "sets");
-  $("runs").className = state.appMode === "sets" ? "sets" : "";
-  setHTML($("appmode"), icon("layers"));
-  $("appmode").classList.toggle("on", state.appMode === "sets");
-  if (state.appMode === "sets") return drawSets();
-  const filesMode = state.railMode === "files";
-  setHTML($("mode"), icon(filesMode ? "file" : "list"));
-  const word = $("filter").value.toLowerCase();
-  let html;
-  if (filesMode) {
-    const names = state.samples.filter((n) => !word || n.toLowerCase().includes(word));
-    html = names.length ? names.map((name) => {
-      const mine = runsOf(name);
-      const last = mine.length ? `last ${when(mine[0])}` : "no runs yet";
-      return `<div class="swipe" data-swipe="${esc(name)}" data-kind="file">
-        <div class="behind">${icon("archive")}</div>
-        <div class="face file ${state.file === name ? "on" : ""}" data-file="${esc(name)}">
-          <div class="ftext">
-            <div class="name">${esc(name)}</div>
-            <div class="when">${mine.length} run${mine.length === 1 ? "" : "s"} · ${last}</div>
-          </div>
-          <div class="frail">
-            ${iconButton("eye", "s", `data-eye="${esc(name)}"`, "file-eye")}
-            ${iconButton("play", "s", `data-fplay="${esc(name)}"`, "file-play")}
-          </div></div>
-      </div>`;
-    }).join("") : `<div class="empty">${state.samples.length ? "No files match." : "No files yet. Drop one here, or press +."}</div>`;
-  } else if (!state.file) {
-    html = `<div class="empty">Pick a file to see its runs.</div>`;
-  } else {
-    const all = runsOf(state.file);
-    const shown = all.filter((s) => !word || JSON.stringify(s).toLowerCase().includes(word));
-    html = `<div class="sub">${esc(state.file)}</div>` + (shown.length ? shown.map(runRow).join("")
-      : `<div class="empty">${all.length ? "No runs match." : "No runs for this file yet."}</div>`);
-  }
-  setHTML($("runs"), html);
-}
 
 $("runs").addEventListener("click", async (e) => {
   if (justSwiped) return;
@@ -832,33 +678,7 @@ $("runs").addEventListener("click", async (e) => {
 });
 $("filter").addEventListener("input", drawRuns);
 
-// swipe left on a file: its runs are archived, and the file leaves the list (kept under work/archived-samples/).
-// A file with a run still going stays put, so that run can finish.
-async function archiveFile(name) {
-  await loadRuns();
-  const busy = runsOf(name).some((s) => s.running);
-  for (const s of runsOf(name)) {
-    if (s.running) continue;
-    await fetch(`/api/runs/${encodeURIComponent(s.run)}/archive`, { method: "POST" });
-  }
-  if (!busy) await fetch(`/api/samples/${encodeURIComponent(name)}/archive`, { method: "POST" });
-  delete state.selectedRuns[name]; remember_selected();
-  if (!busy && state.file === name) keep("file", null);
-  await Promise.all([loadRuns(), loadArchive(), loadStatus()]);
-  await syncMain();
-  renderAll();
-}
 
-async function archiveRun(name) {
-  const mine = state.runs.find((s) => s.run === name);
-  if (mine && state.selectedRuns[sampleName(mine)] === name) {
-    delete state.selectedRuns[sampleName(mine)]; remember_selected();
-  }
-  await fetch(`/api/runs/${encodeURIComponent(name)}/archive`, { method: "POST" });
-  await Promise.all([loadRuns(), loadArchive()]);
-  await syncMain();
-  renderAll();
-}
 
 /* swipe left on a row: a run is archived, an archived run is deleted for good */
 
@@ -899,11 +719,6 @@ async function endSwipe() {
 document.addEventListener("pointerup", endSwipe);
 document.addEventListener("pointercancel", endSwipe);
 
-async function deleteArchived(name) {
-  await fetch(`/api/archive/${encodeURIComponent(name)}`, { method: "DELETE" });
-  await loadArchive();
-  renderAll();
-}
 
 /* panes can be widened or narrowed; each view keeps its own width */
 
@@ -1104,73 +919,6 @@ function renderAll() {
   applySplits();
 }
 
-const draftKey = (step, part, name) => `${step}|${part}|${name}`;
-const promptKeys = (step, part) => (part === "base" ? [state.settings[step].base] : state.settings[step].addons);
-const savedText = (step, part, name) => (state.texts[step][part] || {})[name] ?? "";
-const shownText = (step, part, name) => {
-  const k = draftKey(step, part, name);
-  return k in state.drafts ? state.drafts[k] : savedText(step, part, name);
-};
-const isDirty = (step, part, name) => {
-  const k = draftKey(step, part, name);
-  return k in state.drafts && state.drafts[k].trim() !== savedText(step, part, name).trim();
-};
-const partDirty = (step, part) => promptKeys(step, part).some((n) => isDirty(step, part, n));
-function saveDrafts() { remember("drafts", JSON.stringify(state.drafts)); }
-async function loadPromptTexts() { state.texts = await (await fetch("/api/prompts")).json(); }
-
-// the whole prompt as the model will get it, drafts included
-function composedText(step) {
-  const c = state.settings[step];
-  return [shownText(step, "base", c.base), ...c.addons.map((a) => shownText(step, "addons", a))]
-    .map((s) => s.trim()).join("\n\n") + "\n";
-}
-
-// the popups under a version button: a list to choose from, or a box to name a new version
-function versionPop(part, v) {
-  if (state.vpop.mode === "save") return `<div class="vpop">
-      <div class="vrow"><input class="vname" data-vname maxlength="40" placeholder="version name" value="${esc(state.vname)}"><button class="pico" data-vsubmit>${icon("check")}</button></div>
-      ${state.verror ? `<div class="warn">${esc(state.verror)}</div>` : ""}</div>`;
-  return `<div class="vpop">${v.names.map((n) => `<button class="vitem ${n === v.current ? "on" : ""}" data-vuse="${esc(n)}">${esc(n)}</button>`).join("")}</div>`;
-}
-
-// the prompt. In a run it is the record of what that run sent: read-only, with the versions it used.
-// In a step's settings it is the editor: saving changes the selected version, which every later run uses.
-function promptPanel(step, detail = false) {
-  const part = state.promptPart;
-  if (detail) {
-    const ran = state.info && state.info.steps[step] ? state.info.steps[step].prompt : null;
-    const used = state.info && state.info.summary && state.info.summary.prompt_versions
-      ? state.info.summary.prompt_versions[step] || {} : {};
-    const usedText = Object.entries(used).map(([p, n]) => `${p === "base" ? "base" : "add-ons"} ${n || "none"}`).join(" · ");
-    return `<div class="pwrap detail"><div class="ptabs"><div class="tabs"><span class="plab">prompt</span><span class="vused">${esc(usedText)}</span></div></div>
-      <pre class="ptext full">${esc(ran ?? "")}</pre></div>`;
-  }
-  const dirty = part !== "full" && partDirty(step, part);
-  const tabs = [["base", "base"], ["addons", "add"], ["full", "full"]]
-    .map(([v, name]) => `<button class="tab ${part === v ? "on" : ""}" data-part="${v}">${name}</button>`).join("");
-  const vinfo = part !== "full" ? ((state.prompts[step].versions || {})[part] || null) : null;
-  const edited = dirty ? ` <span class="vedit">· edited</span>` : "";
-  const vbtn = vinfo ? `<button class="vbtn" data-vpop="${part}" title="the version the next run uses" ${vinfo.names.length > 1 ? "" : "disabled"}><span class="vdot"></span>${esc(vinfo.current || "no version")}${edited}</button>` : "";
-  const vsaveBtn = part !== "full" ? `<button class="pico" data-vsave="${part}" title="save as a new version">${icon("up-from-line")}</button>` : "";
-  const pop = vinfo && state.vpop && state.vpop.part === part ? versionPop(part, vinfo) : "";
-  const bar = `<div class="ptabs"><div class="tabs">${vbtn}${tabs}</div><div class="controls">
-      <button class="pico ${dirty ? "" : "off"}" data-revert title="undo unsaved edits">${icon("rotate-ccw")}</button>
-      <button class="pico ${dirty ? "" : "off"}" data-save title="save to the selected version">${icon("save")}</button>${vsaveBtn}</div>${pop}</div>`;
-  const editable = (k) => `<div class="ptext" contenteditable="true" spellcheck="false" data-edit="${esc(k)}">`;
-  let text;
-  if (part === "full") {
-    text = `<pre class="ptext full">${esc(composedText(step))}</pre>`;
-  } else if (part === "base") {
-    const n = state.settings[step].base;
-    text = `${editable(draftKey(step, "base", n))}${esc(shownText(step, "base", n))}</div>`;
-  } else {
-    text = state.settings[step].addons.map((n) => `<div class="plabel">${esc(n)}</div>
-      ${editable(draftKey(step, "addons", n))}${esc(shownText(step, "addons", n))}</div>`).join("");
-  }
-  return `<div class="pwrap">${bar}${text}</div>`;
-}
-
 // the pane is replaced only when its html changes, so the PDF is loaded once
 function paneHTML() {
   if (state.editing) return editorHTML(state.editing);
@@ -1185,23 +933,6 @@ function tabbar(step) {
   const tabsHtml = tabs.map((t) => `<button class="tab ${tab === t ? "on" : ""}" data-tab="${t}">${t}</button>`).join("");
   return `<div class="tabbar"><div class="tabs">${tabsHtml}</div><div class="controls">${graphControls(graphOn)}</div></div>`;
 }
-// the three ways to see a graph, one button each, and compact/full for json
-function graphControls(on) {
-  const ghost = `<span class="slot ghost"></span>`;
-  const modes = [["json", "braces"], ["drawn", "network"], ["panes", "columns"]];
-  const a = on ? modes.map(([m, ic]) => `<button class="slot ${state.show === m ? "on" : ""}" data-show="${m}">${icon(ic)}</button>`).join("") : ghost.repeat(3);
-  const b = on ? `<button class="slot" data-toggleview>${icon(state.view === "compact" ? "minimize" : "maximize")}</button>` : ghost;
-  // the drawing's own switches; the slots stay in place in the other views
-  const c = on && state.show === "drawn"
-    ? `<button class="slot ${state.showIds ? "on" : ""}" data-ids title="show ids">${icon("hash")}</button>`
-      + `<button class="slot ${state.showLabels ? "on" : ""}" data-labels title="show labels">${icon("type")}</button>`
-      + `<button class="slot ${state.focus ? "on" : ""}" data-focus title="highlight neighbours">${icon("target")}</button>`
-      + `<button class="slot" data-reset title="reset arrangement">${icon("rotate-ccw")}</button>`
-      + `<button class="slot" data-shot title="save picture of the graph">${icon("camera")}</button>`
-    : ghost.repeat(5);
-  return a + b + c;
-}
-
 // one pane: a header with a title, a value on the right, and optionally a text/json button
 const COPIED = {};
 // one pane: a header with a title, a value, copy and text/json slots, then the body
@@ -1305,7 +1036,7 @@ function stepHTML() {
     body = !d.graph ? one(`<div class="nothing">No graph: the extract step did not finish. The call tab shows what came back.</div>`)
       : state.show === "json" ? one(pane("Graph", "", pre(rows(d.graph[state.view]))))
       : state.show === "panes" ? graphPanes(d.graph.full)
-      : one(pane("Graph", "", `<div id="graph" data-for="${esc(state.run)}" data-mode-ids="${state.showIds}" data-mode-labels="${state.showLabels}" data-mode-focus="${state.focus}"></div>`));
+      : one(pane("Graph", "", `${drawnHTML(`data-for="${esc(state.run)}" data-mode-ids="${state.showIds}" data-mode-labels="${state.showLabels}" data-mode-focus="${state.focus}"`)}`));
   } else {
     body = one(`<div class="nothing">Nothing to show here.</div>`);
   }
@@ -1346,43 +1077,6 @@ function postPane() {
 }
 
 /* the settings view for one step: a title with tabs, then the chips */
-
-function editorHTML(step) {
-  const c = state.settings[step];
-  const title = STEPS.find((p) => p.key === step).t;
-  const canRun = !!state.info && !state.info.summary.running;
-  let stabs = "", body;
-  if (step === "compress") {
-    body = row("longest side", pills("compress.longest_side", "num",
-        [[1200, "1200 px"], [1600, "1600 px"], [2400, "2400 px"], [0, "original"]], c.longest_side))
-      + row("compression", `<span class="slider"><input type="range" class="range" min="0" max="90" step="5" value="${c.compression}" data-range><span class="pct">${c.compression}%</span></span>`);
-  } else {
-    stabs = ["prompt", "config"].map((t) => `<button class="tab ${state.settingsTab === t ? "on" : ""}" data-stab="${t}">${t}</button>`).join("");
-    if (state.settingsTab === "prompt") {
-      body = promptPanel(step);
-    } else {
-      const models = MODELS.includes(c.model) ? MODELS : [...MODELS, c.model];
-      body = row("model", pills(`${step}.model`, "text", models.map((m) => [m, m]), c.model)
-          + (keysMissing(c.model) ? ` <span class="warn">key not set</span>` : ""))
-        + row("reasoning", pills(`${step}.reasoning`, "text", LEVELS.map((l) => [l, l]), c.reasoning))
-        + row("temperature", pills(`${step}.temperature`, "temp", [["off", "off"], [0, "0"], [0.3, "0.3"], [0.7, "0.7"], [1, "1"]], c.temperature === null ? "off" : (c.temperature ?? 0))
-          + (c.temperature !== null && (c.model.startsWith("claude") || c.reasoning !== "none") ? ` <span class="note">not sent</span>` : ""))
-        + row("base prompt", pills(`${step}.base`, "text", state.prompts[step].base.map((b) => [b, b]), c.base))
-        + row("add-ons", addonPills(`${step}.addons`, state.prompts[step].addons, c.addons));
-      if (step === "transcribe") {
-        body += row("re-read", pills("transcribe.retry_unclear", "num", [[0, "off"], [1, "1+ unclear"], [3, "3+"], [5, "5+"]], c.retry_unclear ?? 0));
-      }
-      if (step === "extract") {
-        body += row("pages", pills("extract.images", "text", [["always", "always"], ["unclear", "when unclear"], ["never", "text only"]], c.images ?? "always"));
-      }
-    }
-  }
-  return `<div class="editor">
-      <div class="etitle"><span>${esc(title)}</span>${stabs}
-        <button class="play" data-run-here="${step}" ${canRun ? "" : "disabled"}>${icon("play")}</button></div>
-      ${body}
-    </div>`;
-}
 
 /* clicks, changes and slides: one listener for the whole main area */
 
@@ -1476,6 +1170,29 @@ $("main").addEventListener("click", async (e) => {
   }
   if ((el = hit("[data-toggleview]"))) { keep("view", state.view === "compact" ? "full" : "compact"); return renderAll(); }
   if ((el = hit("[data-ids]"))) { remember("showIds", state.showIds ? "no" : "yes"); state.showIds = !state.showIds; return renderAll(); }
+  if ((el = hit("[data-rail-toggle]"))) {
+    state.rail = !state.rail;
+    renderAll();
+    return;
+  }
+  if ((el = hit("[data-setting]"))) {
+    const key = el.dataset.setting;
+    state.set[key] = el.dataset.value;
+    remember(key, el.dataset.value);
+    if ($("graph") && $("graph")._cy) $("graph")._cy.style(graphStyle());
+    el.closest(".set-row").querySelectorAll("[data-setting]").forEach((b) => b.classList.toggle("on", b === el));
+    $("pane")._html = paneHTML();
+    return;
+  }
+  if ((el = hit("[data-rotate]"))) {
+    // a style change only: the drawing keeps its layout
+    remember("rotateLabels", state.rotateLabels ? "no" : "yes");
+    state.rotateLabels = !state.rotateLabels;
+    if ($("graph") && $("graph")._cy) $("graph")._cy.style(graphStyle());
+    el.classList.toggle("on", state.rotateLabels);
+    $("pane")._html = paneHTML();
+    return;
+  }
   if ((el = hit("[data-labels]"))) { remember("showLabels", state.showLabels ? "no" : "yes"); state.showLabels = !state.showLabels; return renderAll(); }
   if ((el = hit("[data-shot]"))) {
     // a PNG of the drawing as it is now, on the page's background colour (light or dark)
@@ -1547,82 +1264,6 @@ $("main").addEventListener("change", (e) => {
   if (e.target.matches("[data-range]")) setSetting("compress.compression", Number(e.target.value));
 });
 
-// save the edits: they go into the selected version (what the next run uses). A new version passes
-// toVersion false, so the version it was made from keeps its text.
-async function savePart(toVersion = true) {
-  const step = state.editing || state.step, part = state.promptPart;
-  for (const name of promptKeys(step, part)) {
-    if (!isDirty(step, part, name)) continue;
-    const res = await fetch(`/api/prompts/${step}/${part}/${encodeURIComponent(name)}`, {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text: state.drafts[draftKey(step, part, name)] }),
-    });
-    if (!res.ok) return alert((await res.json()).error);
-  }
-  if (toVersion && part !== "full") {
-    const res = await fetch(`/api/prompt-versions/${step}/${part}/current`, {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
-    if (!res.ok) return alert((await res.json()).error);
-  }
-  for (const name of promptKeys(step, part)) delete state.drafts[draftKey(step, part, name)];
-  saveDrafts();
-  await loadPromptTexts();
-  $("pane")._html = null;
-  renderAll();
-}
-
-function revertPart() {
-  const step = state.editing || state.step, part = state.promptPart;
-  for (const name of promptKeys(step, part)) delete state.drafts[draftKey(step, part, name)];
-  saveDrafts();
-  $("pane")._html = null; // typed text is not in the cache, so redraw the pane
-  renderAll();
-}
-
-// a new version: unsaved edits are saved first, so the version holds what is on the page
-async function saveVersion() {
-  const { part } = state.vpop, step = state.step;
-  if (partDirty(step, part)) await savePart(false);
-  const res = await fetch(`/api/prompt-versions/${step}/${part}`, {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: state.vname }) });
-  const got = await res.json();
-  if (!res.ok) {
-    state.verror = got.error; renderAll();
-    requestAnimationFrame(() => { const box = document.querySelector("[data-vname]"); if (box) box.focus(); });
-    return;
-  }
-  state.vpop = null; state.verror = null; state.vname = "";
-  await loadStatus();
-  renderAll();
-}
-
-// the chosen version becomes the live prompt, so the next run uses it
-async function useVersion(name) {
-  const { part } = state.vpop, step = state.step;
-  const res = await fetch(`/api/prompt-versions/${step}/${part}/use`, {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) });
-  if (!res.ok) return alert((await res.json()).error);
-  for (const k of Object.keys(state.drafts)) if (k.startsWith(`${step}|${part}|`)) delete state.drafts[k];
-  saveDrafts();
-  state.vpop = null;
-  await Promise.all([loadStatus(), loadPromptTexts()]);
-  $("pane")._html = null;
-  renderAll();
-}
-
-function saveSettings() { remember("settings", JSON.stringify(state.settings)); }
-function setSetting(path, value) {
-  const [step, field] = path.split(".");
-  state.settings[step][field] = value;
-  saveSettings(); renderAll();
-}
-function toggleAddon(path, name) {
-  const [step] = path.split(".");
-  const list = state.settings[step].addons;
-  state.settings[step].addons = list.includes(name) ? list.filter((a) => a !== name) : [...list, name];
-  saveSettings(); renderAll();
-}
-
 async function emptyArchive() {
   await fetch("/api/archive", { method: "DELETE" });
   await loadArchive();
@@ -1656,263 +1297,6 @@ function supportOf(x) {
   const m = /^(\d+)\/(\d+)$/.exec(x.seen || "");
   return m && Number(m[2]) ? Number(m[1]) / Number(m[2]) : 1;
 }
-
-// labels on the drawing are cut to LABEL_MAX characters; the full caption shows on hover
-const LABEL_MAX = 24;
-// what an item shows as its text: its id, its label, or both
-const labelOf = (ele) => [state.showIds ? ele.data("idText") : null, state.showLabels ? ele.data("label") : null].filter(Boolean).join("  ·  ");
-const shortLabel = (s) => (s && s.length > LABEL_MAX ? s.slice(0, LABEL_MAX - 1) + "…" : s || "");
-// the drawing's layout and view are kept per graph, so redrawing (for a switch) keeps them where they were
-const layoutKey = () => "layout:" + ($("graph").dataset.for || "graph");
-const savedLayout = () => { try { return JSON.parse(localStorage.getItem(layoutKey()) || "null"); } catch { return null; } };
-let layoutSaveTimer = null;
-function saveLayout(cy) {
-  clearTimeout(layoutSaveTimer);
-  layoutSaveTimer = setTimeout(() => {
-    const nodes = {};
-    cy.nodes().forEach((n) => { nodes[n.id().slice(5)] = n.position(); });
-    remember(layoutKey(), JSON.stringify({ nodes, zoom: cy.zoom(), pan: cy.pan() }));
-  }, 250);
-}
-
-// spread the nodes so they use the pane at normal zoom (1), with the same spacing in both directions.
-// Only positions change: the zoom stays at 1. If the graph is too big for the pane it is packed to fit instead.
-function spreadToFit(cy) {
-  const nodes = cy.nodes();
-  if (!nodes.length) return;
-  const w = cy.width(), h = cy.height(), pad = 40;
-  const bb = nodes.boundingBox({ includeLabels: false });
-  const bw = Math.max(bb.w, 1), bh = Math.max(bb.h, 1);
-  const s = Math.min((w - 2 * pad) / bw, (h - 2 * pad) / bh, 3);
-  const cx = (bb.x1 + bb.x2) / 2, cy0 = (bb.y1 + bb.y2) / 2;
-  cy.zoom(1); cy.pan({ x: 0, y: 0 });
-  nodes.positions((n) => {
-    const p = n.position();
-    return { x: (p.x - cx) * s + w / 2, y: (p.y - cy0) * s + h / 2 };
-  });
-}
-
-// move nodes apart until their dots and labels no longer overlap (boxes estimated from the label text)
-function untangle(cy) {
-  const z = cy.zoom() || 1, nodes = cy.nodes().toArray();
-  const box = (n) => {
-    const p = n.position(), text = labelOf(n), w = Math.min(text.length * 7, 180);
-    const lines = Math.max(1, Math.ceil((text.length * 7) / 180));
-    const half = Math.max(8, w / 2) / z;
-    return { x1: p.x - half, x2: p.x + half, y1: p.y - 8 / z, y2: p.y + (13 + lines * 16) / z };
-  };
-  for (let pass = 0; pass < 200; pass++) {
-    let moved = false;
-    for (let i = 0; i < nodes.length; i++) {
-      for (let j = i + 1; j < nodes.length; j++) {
-        const a = nodes[i], b = nodes[j], A = box(a), B = box(b);
-        const ox = Math.min(A.x2, B.x2) - Math.max(A.x1, B.x1), oy = Math.min(A.y2, B.y2) - Math.max(A.y1, B.y1);
-        if (ox <= 0 || oy <= 0) continue;
-        const pa = a.position(), pb = b.position(), gap = 4 / z;
-        if (ox < oy) {
-          const s = pa.x <= pb.x ? 1 : -1, d = ox / 2 + gap;
-          a.position({ x: pa.x - s * d, y: pa.y }); b.position({ x: pb.x + s * d, y: pb.y });
-        } else {
-          const s = pa.y <= pb.y ? 1 : -1, d = oy / 2 + gap;
-          a.position({ x: pa.x, y: pa.y - s * d }); b.position({ x: pb.x, y: pb.y + s * d });
-        }
-        moved = true;
-      }
-    }
-    if (!moved) break;
-  }
-}
-
-// the focus button and the drawing's attribute follow the state, and the pane's cached HTML is brought up to date,
-// so changing focus does not redraw the drawing (its layout stays where it is)
-function focusButtonInPlace() {
-  const btn = document.querySelector("[data-focus]");
-  if (btn) btn.classList.toggle("on", state.focus);
-  const g = $("graph");
-  if (g) g.dataset.modeFocus = String(state.focus);
-  $("pane")._html = paneHTML();
-}
-
-// the drawing's colours come from the page's theme variables; a theme switch re-applies them
-const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-function graphStyle() {
-  return [
-    // no grey disc where the pointer is pressed on the empty canvas
-    { selector: "core", style: { "active-bg-opacity": 0, "selection-box-opacity": 0 } },
-    { selector: "node", style: {
-      "label": labelOf, "text-wrap": "wrap", "text-max-width": 150, "font-size": 10,
-      "text-valign": "bottom", "text-margin-y": 5, "color": cssVar("--soft"), "text-opacity": 0.8,
-      "background-color": cssVar("--accent"), "width": 16, "height": 16, "opacity": "mapData(support, 0, 1, 0.3, 1)",
-      "overlay-opacity": 0, "active-bg-opacity": 0 } },
-    { selector: ".dim", style: { "opacity": 0.12 } },
-    { selector: ".picked", style: { "background-color": cssVar("--orange"), "line-color": cssVar("--orange"), "target-arrow-color": cssVar("--orange") } },
-    { selector: "edge", style: {
-      "label": labelOf, "text-wrap": "wrap", "font-size": 9, "color": cssVar("--soft"), "text-opacity": 0.8,
-      "text-rotation": "autorotate",
-      "text-background-color": cssVar("--card"), "text-background-opacity": 1, "text-background-padding": 2,
-      "width": 1.5, "line-color": cssVar("--edge"), "target-arrow-color": cssVar("--edge"),
-      "target-arrow-shape": "triangle", "curve-style": "bezier", "opacity": "mapData(support, 0, 1, 0.3, 1)",
-      "overlay-opacity": 0, "active-bg-opacity": 0 } },
-  ];
-}
-
-// the item in the header pane: a single tap selects it (orange), a double tap zooms to it and its neighbours
-function drawGraph(g) {
-  if (!window.cytoscape) { $("graph").innerHTML = `<div class="nothing">The drawing library didn't load (no internet?). Switch to json to see the graph.</div>`; return; }
-  const ids = new Set(g.nodes.map((n) => n.id));
-  const elements = [
-    ...g.nodes.map((n) => ({ data: { id: "node:" + n.id, label: shortLabel(n.label ?? n.id), idText: n.id, full: caption(n, []), support: supportOf(n) } })),
-    ...g.edges.filter((e) => ids.has(e.source) && ids.has(e.target)).map((e) => ({
-      data: { id: "edge:" + e.id, source: "node:" + e.source, target: "node:" + e.target, label: shortLabel(e.label), idText: e.id, full: e.label || "(no predicate)", support: supportOf(e) },
-    })),
-  ];
-  // where the nodes were last left; a new or changed graph is laid out fresh
-  const saved = savedLayout();
-  const placed = saved && g.nodes.every((n) => saved.nodes && saved.nodes[n.id]);
-  const layout = placed
-    ? { name: "preset", positions: (n) => saved.nodes[n.id().slice(5)], fit: false }
-    : { name: "cose", animate: false, fit: false, padding: 40, randomize: true, gravity: 0.2,
-        nodeRepulsion: () => 250000, idealEdgeLength: () => 80, nodeOverlap: 40 };
-
-  const tip = document.createElement("div");
-  tip.className = "gtip"; tip.hidden = true;
-  $("graph").appendChild(tip);
-  const cy = cytoscape({
-    container: $("graph"), elements, wheelSensitivity: 0.3, maxZoom: 1.3, layout,
-    style: graphStyle(),
-  });
-  $("graph")._cy = cy; // for the browser checks: the drawing's instance
-  if (placed && saved.zoom) { cy.zoom(saved.zoom); cy.pan(saved.pan); }
-  else if (!placed) { spreadToFit(cy); untangle(cy); saveLayout(cy); } // a fresh layout is done by now (no animation), so keep it
-  else cy.fit(undefined, 40);
-
-  // the item last tapped is orange; the focus dimming follows the item chosen when focus was switched on
-  const itemOf = (sel) => (sel ? (sel.kind === "node" ? cy.getElementById("node:" + sel.id) : cy.getElementById("edge:" + sel.id)) : null);
-  const markPicked = () => {
-    cy.elements().removeClass("picked");
-    const el = itemOf(state.sel);
-    if (el && el.length) el.addClass("picked");
-  };
-  const focusOn = () => {
-    cy.elements().removeClass("dim");
-    const el = itemOf(state.focus ? state.focusAnchor : null);
-    if (!el || !el.length) return;
-    const near = el.isNode() ? el.closedNeighborhood() : el.union(el.connectedNodes());
-    cy.elements().not(near).addClass("dim");
-  };
-  markPicked();
-  focusOn();
-  $("graph")._applyFocus = () => { focusOn(); };
-  const near = (el) => (el.isNode() ? el.closedNeighborhood() : el.union(el.connectedNodes()));
-
-  // a single tap is information only: the header shows the item and it turns orange.
-  // The drawing's shape, position and focus stay as they are.
-  cy.on("tap", (e) => {
-    const t = e.target;
-    closeMenu();
-    if (t === cy || Date.now() - movedAt < 400) return; // a drag is not a tap
-    // while neighbours are highlighted, a faded node (not a neighbour of the anchor) takes the focus
-    if (t.isNode() && state.focus) {
-      const anchor = state.focusAnchor ? cy.getElementById("node:" + state.focusAnchor.id) : null;
-      if (!anchor || !anchor.length || !anchor.closedNeighborhood("node").contains(t)) state.focusAnchor = { kind: "node", id: t.id().slice(5) };
-      focusOn();
-    }
-    state.sel = { kind: t.isNode() ? "node" : "edge", id: t.id().slice(5) };
-    markPicked();
-    renderAll();
-  });
-
-  // right-click on a node: a small menu with Show neighbours (the same gathering, or highlighting if none is on)
-  let menuEl = null, menuOff = null;
-  function closeMenu() {
-    if (menuEl) menuEl.remove();
-    if (menuOff) document.removeEventListener("pointerdown", menuOff, true);
-    menuEl = null; menuOff = null;
-  }
-  cy.on("cxttap", "node", (e) => {
-    closeMenu();
-    const node = e.target;
-    menuEl = document.createElement("div");
-    menuEl.className = "gmenu";
-    menuEl.innerHTML = `<button data-show-neighbours>Show neighbours</button>` + (state.focus ? `<button data-unfocus>Unfocus</button>` : "");
-    menuEl.style.left = e.renderedPosition.x + 8 + "px";
-    menuEl.style.top = e.renderedPosition.y + 8 + "px";
-    // the drawing must not see presses on the menu (its tap would close the menu before the click lands)
-    ["pointerdown", "mousedown", "mouseup", "touchstart", "touchend"].forEach((k) => menuEl.addEventListener(k, (ev) => ev.stopPropagation()));
-    menuEl.addEventListener("click", (ev) => {
-      ev.stopPropagation();
-      const unfocus = ev.target.closest("[data-unfocus]");
-      closeMenu();
-      if (unfocus) { // back to the normal view: nothing faded, nothing moved
-        remember("focus", "no"); state.focus = false; state.focusAnchor = null;
-        focusOn(); focusButtonInPlace(); renderAll();
-        return;
-      }
-      // the node turns orange and the others fade; the drawing itself is not redrawn
-      if (!state.focus) { remember("focus", "yes"); state.focus = true; }
-      state.focusAnchor = { kind: "node", id: node.id().slice(5) };
-      state.sel = { kind: "node", id: node.id().slice(5) };
-      markPicked();
-      focusOn();
-      focusButtonInPlace();
-      renderAll();
-    });
-    menuOff = (ev) => { if (menuEl && !menuEl.contains(ev.target)) closeMenu(); };
-    document.addEventListener("pointerdown", menuOff, true);
-    $("graph").appendChild(menuEl);
-  });
-  cy.on("cxttap", (e) => { if (e.target === cy) closeMenu(); });
-  // a double tap zooms to the item and what it touches
-  cy.on("dbltap", "node, edge", (e) => { cy.animate({ fit: { eles: near(e.target), padding: 60 }, duration: 200 }); saveLayout(cy); });
-
-  // ctrl (or cmd) + drag on a node moves its neighbours with it
-  // cytoscape uses ctrl to select many, so a ctrl-press on a node is followed here: the node and its
-  // neighbours move by the pointer's movement
-  let anchor = null, movedAt = 0;
-  cy.on("grab", "node", (e) => {
-    const oe = e.originalEvent || {};
-    anchor = null;
-    if (!(oe.ctrlKey || oe.metaKey)) return;
-    const n = e.target;
-    anchor = { node: n, start: null, pos: { ...n.position() },
-      // direct targets only, and not those that also point to another node (a link back to the selected node is fine)
-      others: n.outgoers("node").toArray()
-        .filter((m) => m.outgoers("node").toArray().every((x) => x.id() === n.id()))
-        .map((m) => [m, { ...m.position() }]) };
-  });
-  cy.on("mousemove", (e) => {
-    if (!anchor) return;
-    if (!anchor.start) { anchor.start = { ...e.renderedPosition }; return; } // where the pointer was when the drag began
-    movedAt = Date.now();
-    const z = cy.zoom(), dx = (e.renderedPosition.x - anchor.start.x) / z, dy = (e.renderedPosition.y - anchor.start.y) / z;
-    anchor.node.position({ x: anchor.pos.x + dx, y: anchor.pos.y + dy });
-    anchor.others.forEach(([m, p]) => m.position({ x: p.x + dx, y: p.y + dy }));
-  });
-  cy.on("mouseup", () => { pressing = false; if (anchor) { anchor = null; saveLayout(cy); } });
-  cy.on("dragfree", "node", () => saveLayout(cy));
-  cy.on("zoom pan", () => saveLayout(cy));
-
-  // a small, see-through note above the item under the pointer. It waits a moment before it shows.
-  // tooltips are for hovering only: while the pointer is pressed (click or drag) none shows
-  let tipTimer = null, pressing = false;
-  cy.on("tapstart", () => { pressing = true; clearTimeout(tipTimer); tip.hidden = true; });
-  cy.on("tapend", () => { pressing = false; });
-  cy.on("mouseover", "node, edge", (e) => {
-    if (pressing) return;
-    const p = e.renderedPosition;
-    const text = e.target.data("full");
-    clearTimeout(tipTimer);
-    tipTimer = setTimeout(() => {
-      if (pressing) return;
-      tip.textContent = text;
-      tip.style.left = p.x + "px"; tip.style.top = (p.y - 12) + "px";
-      tip.hidden = false;
-    }, 700);
-  });
-  cy.on("mouseout", "node, edge", () => { clearTimeout(tipTimer); tip.hidden = true; });
-}
-
-/* sets mode: a set of files, run several times, with progress per file */
 
 const currentSet = () => state.sets.find((s) => s.name === state.setName) || null;
 const latestBatch = (file) => state.batches.find((b) => b.files.includes(file));
@@ -2137,7 +1521,7 @@ function stableHTML(file) {
   const bar = `<div class="tabbar"><div class="tabs"></div><div class="controls">${graphControls(true)}</div></div>`;
   if (state.show === "json") return bar + one(pane("Graph", `${d.runs} runs`, pre(rows(d[state.view]))));
   if (state.show === "panes") return bar + graphPanes(g);
-  return bar + one(pane("Graph", `${d.runs} runs`, `<div id="graph" data-for="stable|${esc(file)}|${esc(got.key)}" data-mode-ids="${state.showIds}" data-mode-labels="${state.showLabels}" data-mode-focus="${state.focus}"></div>`));
+  return bar + one(pane("Graph", `${d.runs} runs`, `${drawnHTML(`data-for="stable|${esc(file)}|${esc(got.key)}" data-mode-ids="${state.showIds}" data-mode-labels="${state.showLabels}" data-mode-focus="${state.focus}"`)}`));
 }
 function postSets() {
   const got = state.setFile && state.stable[state.setFile];
