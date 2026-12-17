@@ -11,7 +11,27 @@
   * { box-sizing: border-box; scrollbar-width: none; }
   *::-webkit-scrollbar { display: none; }
   body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
-         color: var(--ink); background: var(--card); display: flex; height: 100vh; overflow: hidden; }
+         color: var(--ink); background: var(--card); display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+  /* the top bar: design or run, and the theme. Its fab hides it; the content slides up when it closes */
+  #topbar { position: relative; flex: none; height: var(--bar-h); background: var(--card); border-bottom: 1px solid var(--line);
+            transition: height .22s cubic-bezier(.2,.8,.2,1), border-color .22s; }
+  #topbar .topbar-row { height: 100%; display: flex; align-items: center; justify-content: space-between;
+            padding: 0 var(--indent-r) 0 var(--indent-l); transition: transform .22s cubic-bezier(.2,.8,.2,1); }
+  #topbar .tabs { display: flex; align-items: center; gap: 4px; }
+  #topbar .controls { display: flex; align-items: center; gap: 2px; }
+  #topfab { position: absolute; right: var(--indent-r); bottom: -13px; width: 44px; height: 26px; padding: 0; z-index: 6;
+            display: flex; align-items: center; justify-content: center; border-radius: 999px;
+            background: var(--card); border: 1px solid var(--line); color: var(--soft); }
+  #topfab:hover { background: var(--hover); color: var(--ink); }
+  #topfab svg { width: 16px; height: 16px; }
+  body[data-top="closed"] #topbar { height: 0; border-bottom-color: transparent; }
+  body[data-top="closed"] #topbar .topbar-row { transform: translateY(-100%); }
+  body[data-top="closed"] #topfab { bottom: auto; top: 6px; }
+  #shell { display: flex; flex: 1; min-height: 0; min-width: 0; }
+  /* design has its own workspace; the run rails and views are hidden while it is shown */
+  #designpane { display: none; }
+  body[data-view="design"] #designpane { display: flex; flex: 1; min-height: 0; align-items: center; justify-content: center; color: var(--soft); }
+  body[data-view="design"] #rail, body[data-view="design"] #main > :not(#designpane) { display: none !important; }
   button { font: inherit; color: inherit; cursor: pointer; }
   button:disabled { cursor: default; opacity: .4; }
   code { font-family: var(--mono); }
@@ -322,6 +342,8 @@
   /* the settings view for a tool */
   .editor { flex: 1; overflow: auto; padding: 18px var(--in) 40px; display: flex; flex-direction: column; gap: 16px; }
   .pwrap { display: flex; flex-direction: column; gap: 6px; }
+  .pwrap > .wshell { flex: 1; min-height: 0; }
+  .pwrap .wmain { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
   .pwrap.detail { flex: 1; min-height: 0; overflow: auto; gap: 6px; padding: 0 var(--in) 30px; }
   .pwrap.detail .ptabs { top: 0; }
   .plab { font-weight: 600; color: var(--ink); }
@@ -433,6 +455,14 @@
 </style>
 </head>
 <body>
+<header id="topbar">
+  <div class="topbar-row">
+    <div class="tabs"><button class="tab" data-view-switch="design">design</button><button class="tab" data-view-switch="run">run</button></div>
+    <div class="controls" data-theme-slot></div>
+  </div>
+  <button id="topfab" title="hide the top bar"></button>
+</header>
+<div id="shell">
 <aside id="rail">
   <div class="bar">
     <span class="ends">
@@ -448,12 +478,14 @@
   <input type="file" id="picker" multiple hidden accept=".txt,.md,.jpg,.jpeg,.png,.webp,.pdf">
 </aside>
 <main id="main">
+  <div id="designpane" class="nothing">Design is next.</div>
   <div id="head"></div>
   <div id="cards"></div>
   <div id="pane" style="flex:1;min-height:0;display:flex;flex-direction:column"></div>
   <div id="log" hidden><div class="lbar" id="lbar"></div><div class="llist" id="llist" data-scroll="log"></div></div>
   <button class="fab" id="fab" hidden data-empty-archive></button>
 </main>
+</div>
 <div id="viewer" class="viewer" hidden><div class="vframe" id="vframe"></div></div>
 
 <script src="/ui/icons.js"></script>
@@ -522,6 +554,8 @@ function loadSettings() {
 // everything the page shows is remembered, so a reload comes back to the same place
 const state = {
   runs: [], archived: [], archivedFiles: [], railArchive: false, run: null, info: null,
+  workview: remembered("workview", "run"),              // design or run
+  topOpen: remembered("topbar", "open") !== "closed",   // the top bar, shown or hidden by its fab
   notesRail: remembered("notesRail", "") === "open",  // the notes rail beside a prompt; kept between visits
   railMode: remembered("railMode", "files"),  // files or runs
   appMode: remembered("appMode", "work"),     // work (one file at a time) or sets (batches)
@@ -577,6 +611,22 @@ function toggleTheme() {
   renderAll();
 }
 const themeButton = () => `<button class="ibtn" data-theme-toggle><span class="th-moon">${icon("moon")}</span><span class="th-sun">${icon("sun")}</span></button>`;
+// the top bar: which view is shown, the theme, and the fab that shows or hides the bar
+function drawTop() {
+  document.body.dataset.top = state.topOpen ? "open" : "closed";
+  document.body.dataset.view = state.workview;
+  $("topbar").querySelectorAll("[data-view-switch]").forEach((b) => b.classList.toggle("on", b.dataset.viewSwitch === state.workview));
+  const slot = $("topbar").querySelector("[data-theme-slot]");
+  if (!slot.firstChild) slot.innerHTML = themeButton();
+  $("topfab").innerHTML = icon(state.topOpen ? "chevron-up" : "chevron-down");
+}
+$("topbar").addEventListener("click", (e) => {
+  const hit = (sel) => e.target.closest(sel);
+  let el;
+  if ((el = hit("#topfab"))) { state.topOpen = !state.topOpen; remember("topbar", state.topOpen ? "open" : "closed"); return drawTop(); }
+  if ((el = hit("[data-view-switch]"))) { state.workview = el.dataset.viewSwitch; remember("workview", state.workview); return drawTop(); }
+  if ((el = hit("[data-theme-toggle]"))) return toggleTheme();
+});
 
 /* the rail can be hidden to give the run more room */
 function setRail(open) {
@@ -837,6 +887,7 @@ document.addEventListener("pointercancel", endSwipe);
 /* panes can be widened or narrowed; each view keeps its own width */
 
 let sashing = null;
+document.addEventListener("pointerdown", (e) => editorLeaving(e.target));
 document.addEventListener("pointerdown", (e) => {
   const sash = e.target.closest("[data-sash]");
   if (!sash) return;
@@ -910,7 +961,7 @@ function headBar(title, mode, infoHTML = "", failed = false) {
   const info = infoHTML ? `<button class="ibtn ${state.showInfo ? "on" : ""}" data-info>${icon("info")}${failed ? `<span class="dot"></span>` : ""}</button>` : "";
   const pop = infoHTML && state.showInfo ? `<div class="infopop">${infoHTML}</div>` : "";
   const copy = mode === "run" && state.run ? `<button class="ibtn" data-digest="run">${icon("copy")}</button>` : "";
-  return `<header><div class="head">${title}<div class="hbtns">${info}${copy}${sweepButton()}${archiveButton(mode)}${themeButton()}</div></div>${pop}</header>`;
+  return `<header><div class="head">${title}<div class="hbtns">${info}${copy}${sweepButton()}${archiveButton(mode)}</div></div>${pop}</header>`;
 }
 
 function runHead() {
@@ -1011,6 +1062,7 @@ function archiveList() {
 }
 
 function renderAll() {
+  drawTop();
   const head = $("head"), cards = $("cards"), paneEl = $("pane"), fab = $("fab");
   drawRuns();
   renderLog();
@@ -1357,11 +1409,11 @@ $("main").addEventListener("input", (e) => {
     saveDrafts();
     const dirty = partDirty(tool, part);
     document.querySelectorAll("[data-save], [data-revert]").forEach((b) => b.classList.toggle("off", !dirty));
-    // the version chip says "edited" while the text differs from the saved version
-    const chip = document.querySelector(".vbtn");
-    const mark = chip && chip.querySelector(".vedit");
-    if (chip && dirty && !mark) chip.insertAdjacentHTML("beforeend", ' <span class="vedit">· edited</span>');
-    if (chip && !dirty && mark) mark.remove();
+    // the header says "draft" while the text differs from the saved version
+    const tabsEl = document.querySelector(".pwrap .ptabs .tabs");
+    const mark = tabsEl && tabsEl.querySelector(".vedit");
+    if (tabsEl && dirty && !mark) tabsEl.insertAdjacentHTML("beforeend", ' <span class="vedit">· draft</span>');
+    if (tabsEl && !dirty && mark) mark.remove();
   }
 });
 $("main").addEventListener("keydown", (e) => {
@@ -1590,7 +1642,7 @@ function setsHead() {
       <button class="ibtn" data-digest="set" ${set ? "" : "disabled"}>${icon("copy")}</button>${sweepButton()}
       <button class="ibtn ${state.logOpen ? "on" : ""}" data-blog>${icon("scroll-text")}${state.logs.some((e) => e.level === "error") ? `<span class="edot"></span>` : ""}</button>
       <button class="ibtn" data-bview>${icon(state.setView === "compact" ? "minimize" : "maximize")}</button>
-      <button class="ibtn ${state.spop === "gear" ? "on" : ""}" data-bgear>${icon("gear")}</button>${themeButton()}</div></div>${pop}</header>`;
+      <button class="ibtn ${state.spop === "gear" ? "on" : ""}" data-bgear>${icon("gear")}</button></div></div>${pop}</header>`;
 }
 
 function dotFor(r) {

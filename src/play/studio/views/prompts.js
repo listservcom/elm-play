@@ -68,7 +68,7 @@ function promptPanel(tool, detail = false) {
   const current = onVariant ? variantNamed(tool, part, state.settings[tool][part] || "") : null;
   const key = current ? `${esc(tool)}|${esc(part)}|${esc(current.id)}` : "";
   const dirty = onVariant && partDirty(tool, part);
-  const edited = dirty ? ` <span class="vedit">· edited</span>` : "";
+  const edited = dirty ? ` <span class="vedit">· draft</span>` : "";
   // the controls depend on the tab: a variant's clone and delete, its edits, and its notes (base and add-on only)
   const controls = [
     current && `<button class="pico" data-clone="${key}" title="clone to a new variant">${icon("copy")}</button>`,
@@ -197,8 +197,7 @@ async function deleteVariant(key) {
 }
 
 // save the text that was edited, variant by variant: each one that changed is written in place
-async function savePart() {
-  const tool = state.editing || state.tool, part = state.promptPart;
+async function savePart(tool = state.editing || state.tool, part = state.promptPart) {
   for (const name of promptKeys(tool, part)) {
     if (!isDirty(tool, part, name)) continue;
     const res = await fetch(`/api/prompts/${tool}/${part}/${encodeURIComponent(name)}`, {
@@ -213,6 +212,26 @@ async function savePart() {
   $("pane")._html = null;
   renderAll();
 }
+
+// leaving the editor saves its unsaved text: a press outside it, or the page closing
+function editorLeaving(target) {
+  const tool = state.editing;
+  if (!tool || (target && target.closest && target.closest(".editor"))) return;
+  for (const part of ["base", "addon"]) {
+    if (partDirty(tool, part)) savePart(tool, part);
+  }
+}
+window.addEventListener("pagehide", () => {
+  const tool = state.editing;
+  if (!tool) return;
+  for (const part of ["base", "addon"]) for (const name of promptKeys(tool, part)) {
+    if (!isDirty(tool, part, name)) continue;
+    fetch(`/api/prompts/${tool}/${part}/${encodeURIComponent(name)}`, {
+      method: "POST", keepalive: true, headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: state.drafts[draftKey(tool, part, name)] }),
+    });
+  }
+});
 
 // the notes of one variant: saved when the box loses focus
 async function saveNotes(el) {
