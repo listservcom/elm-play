@@ -8,7 +8,7 @@
     --tipbg: rgba(253, 252, 249, .6);
     --shadow: rgba(47, 44, 40, .12); --shadow-strong: rgba(47, 44, 40, .18); --scrim: rgba(20, 19, 17, .42);
     --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-    --in: 24px;
+    --in: 18px;
     color-scheme: light;
   }
   :root[data-theme="dark"] {
@@ -24,8 +24,8 @@
 
   /* layout: the indents and fixed heights every view uses */
   :root {
-    --indent-l: 18px;   /* left indent of a bar or header */
-    --indent-r: 10px;   /* right indent of a bar or header */
+    --indent-l: 14px;   /* left indent of a bar or header */
+    --indent-r: 8px;   /* right indent of a bar or header */
     --bar-h: 42px;      /* top bars */
     --hdr-h: 36px;      /* top headers: the rails' and the workspace's, which line up */
     --hdr-ctl: calc(var(--hdr-h) - 8px);  /* a button in a top header: 4px clear above and below */
