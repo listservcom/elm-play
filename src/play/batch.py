@@ -168,10 +168,7 @@ def start(
         "repeats": repeats,
         "repeat_from": repeat_from,
         "concurrency": concurrency,
-        "prompt_versions": {
-            step: {part: prompts.current(step, part) for part in ("base", "addons")}
-            for step in ("transcribe", "extract")
-        },
+        "prompts_used": prompts.record(settings),
         "running": True,
         "files": {f: {"runs": [], "skipped": 0} for f in files},
     }

@@ -23,6 +23,8 @@ from play.settings import Settings
 from play.steps.read import IMAGE_FILES, TEXT_FILES
 
 PAGE = Path(__file__).with_name("page.html")
+PROMPT_STEPS = ("transcribe", "extract")
+PROMPT_SECTIONS = ("base", "addons")
 UI_DIR = Path(__file__).with_name("ui")
 STATIC_DIRS = {"ui": UI_DIR, "views": Path(__file__).with_name("views")}
 UI_TYPES = {".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8"}
@@ -90,32 +92,30 @@ def run_info(folder: Path) -> dict:
 
 
 def prompt_texts() -> dict:
-    """The text of every base and add-on, for the steps that ask a model."""
+    """The text of every variant in the base and add-on sections, by name, for the steps that ask a model."""
     return {
         step: {
-            part: {name: prompts.read(step, part, name) for name in prompts.names(step, part)}
-            for part in ("base", "addons")
+            section: {
+                v["name"]: prompts.read(step, section, v["id"])
+                for v in prompts.variants(step, section)
+            }
+            for section in PROMPT_SECTIONS
         }
-        for step in ("transcribe", "extract")
+        for step in PROMPT_STEPS
     }
 
 
 def prompt_options() -> dict:
-    """The base prompts and add-ons there are for the steps that ask a model."""
-    prompts.ensure_versions()
+    """The variants in each section, with their ids, notes and times, for the steps that ask a model."""
     return {
         step: {
-            "base": prompts.names(step, "base"),
-            "addons": prompts.names(step, "addons"),
-            "versions": {
-                part: {
-                    "names": prompts.versions(step, part),
-                    "current": prompts.current(step, part),
-                }
-                for part in ("base", "addons")
-            },
+            section: [
+                {k: v[k] for k in ("id", "name", "notes", "created_at", "updated_at")}
+                for v in prompts.variants(step, section)
+            ]
+            for section in PROMPT_SECTIONS
         }
-        for step in ("transcribe", "extract")
+        for step in PROMPT_STEPS
     }
 
 
@@ -353,31 +353,26 @@ class Handler(BaseHTTPRequestHandler):
                 runs.archive(runs.find(name))
                 self.send_json({"archived": name})
             elif self.path.startswith("/api/prompts/"):
-                step, part, name = (
-                    unquote(x) for x in self.path.removeprefix("/api/prompts/").split("/", 2)
-                )
-                if step not in ("transcribe", "extract") or part not in ("base", "addons"):
+                # /api/prompts/<step>/<section> makes a variant; /api/prompts/<step>/<section>/<ref> changes one
+                rest = [unquote(x) for x in self.path.removeprefix("/api/prompts/").split("/")]
+                if len(rest) < 2 or rest[0] not in PROMPT_STEPS or rest[1] not in PROMPT_SECTIONS:
                     raise ValueError("no such prompt")
-                prompts.write(step, part, name, json.loads(data or b"{}")["text"])
-                self.send_json({"saved": name})
-            elif self.path.startswith("/api/prompt-versions/"):
-                rest = unquote(self.path.removeprefix("/api/prompt-versions/")).split("/")
-                if (
-                    len(rest) < 2
-                    or rest[0] not in ("transcribe", "extract")
-                    or rest[1] not in ("base", "addons")
-                ):
-                    raise ValueError("no such prompt")
-                step, part, body = rest[0], rest[1], json.loads(data or b"{}")
-                if rest[2:] == ["use"]:
-                    prompts.use_version(step, part, body["name"])
-                    self.send_json({"used": body["name"]})
-                elif rest[2:] == ["current"]:
-                    prompts.save_current(step, part)
-                    self.send_json({"saved": "current"})
-                elif len(rest) == 2:
-                    prompts.save_version(step, part, body["name"])
-                    self.send_json({"saved": body["name"].strip()})
+                step, section, body = rest[0], rest[1], json.loads(data or b"{}")
+                if len(rest) == 2:
+                    vid = prompts.create(
+                        step, section, body["name"], body.get("text", ""), body.get("notes", "")
+                    )
+                    self.send_json({"created": vid})
+                elif len(rest) == 3:
+                    prompts.update(
+                        step,
+                        section,
+                        rest[2],
+                        text=body.get("text"),
+                        notes=body.get("notes"),
+                        name=body.get("name"),
+                    )
+                    self.send_json({"saved": rest[2]})
                 else:
                     raise ValueError("no such prompt")
             elif self.path == "/api/sweep":

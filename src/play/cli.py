@@ -137,7 +137,8 @@ def prompt(args: argparse.Namespace) -> int:
     step = getattr(settings_from(args), args.step)
     text = prompts.compose(args.step, step.base, step.addons)
     if args.save_as_base:
-        print(f"saved {prompts.save_base(args.step, args.save_as_base, text)}")
+        vid = prompts.create(args.step, "base", args.save_as_base, text)
+        print(f"saved base {args.save_as_base} as {vid}")
     else:
         print(text, end="")
     return 0

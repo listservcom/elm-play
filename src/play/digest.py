@@ -32,15 +32,16 @@ def counted(items: list[str], of: int) -> str:
     return " · ".join(f"{text} ({n} of {of})" for text, n in Counter(items).most_common())
 
 
-def prompt_line(settings: dict, versions: dict | None, steps: set[str]) -> str:
+def prompt_line(settings: dict, used: dict | None, steps: set[str]) -> str:
     out = []
     for step in ("transcribe", "extract"):
         if step not in steps:  # a text file has no transcribe step, so its prompt is not news
             continue
         s = settings[step]
-        v = (versions or {}).get(step, {})
-        base = s["base"] + (f" [{v['base']}]" if v.get("base") else "")
-        adds = [a + (f" [{v['addons']}]" if v.get("addons") else "") for a in s["addons"]]
+        rec = (used or {}).get(step) or {}
+        base_ref = rec.get("base") or {}
+        base = s["base"] + (f" [{base_ref['id']}]" if base_ref.get("id") else "")
+        adds = [f"{r['name']} [{r['id']}]" for r in rec.get("addons") or []] or list(s["addons"])
         out.append(f"{step}: {' + '.join([base, *adds])}")
     return " · ".join(out)
 
@@ -97,7 +98,7 @@ def file_digest(
         lines.append(
             f"transcribe {t['model']} · {t['reasoning']} · compress {s['compress']['longest_side']} px, {s['compress']['compression']}%"
         )
-    lines.append("prompts: " + prompt_line(s, data.get("prompt_versions"), steps | {"extract"}))
+    lines.append("prompts: " + prompt_line(s, data.get("prompts_used"), steps | {"extract"}))
     tin = sum(r["input_tokens"] for r in made)
     tout = sum(r["output_tokens"] for r in made)
     seconds = round(sum(r["seconds"] for r in made))

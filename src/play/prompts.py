@@ -1,126 +1,243 @@
-"""Prompts: a base you keep stable, plus add-ons you try on top of it.
+"""Prompts: named sections for each step, each holding variants (one prompt text each).
 
-    prompts/<step>/base/<name>.md      the stable part
-    prompts/<step>/addons/<name>.md    small pieces to try, added after the base in the order chosen
+    prompts/<step>/<section>/index.json    id -> {name, file, notes, created_at, updated_at}
+    prompts/<step>/<section>/<name>.md     the text the model reads
 
-The prompt sent to the model is the base, then each add-on, separated by a blank line.
-When a combination works, save it as a new base and start trying add-ons on that.
+A variant has a stable id, which references use, and a name, unique within its section, which people and
+file names use. Renaming changes the name and the file, never the id. Old versions from before this layout
+live under prompts/<step>/_archive/ and are not read. See notes/55-prompt-layout.md.
 """
 
+import json
 import re
+import secrets
+from datetime import UTC, datetime
 from pathlib import Path
 
 PROMPTS = Path("prompts")
+NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9 _.-]{0,59}")
+STEPS = ("transcribe", "extract")
 
 
-def names(step: str, part: str, root: Path = PROMPTS) -> list[str]:
-    """The bases or add-ons there are for a step. part is 'base' or 'addons'."""
-    return sorted(p.stem for p in (root / step / part).glob("*.md"))
+def _now() -> str:
+    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def read(step: str, part: str, name: str, root: Path = PROMPTS) -> str:
-    path = root / step / part / f"{name}.md"
-    if not path.exists():
-        have = ", ".join(names(step, part, root)) or "none"
-        raise FileNotFoundError(f"no {part} called {name!r} for {step} (there is: {have})")
-    return path.read_text().strip()
+def _dir(step: str, section: str, root: Path) -> Path:
+    return root / step / section
+
+
+def sections(step: str, root: Path = PROMPTS) -> list[str]:
+    """The sections a step has: folders with an index. Folders starting with _ are not sections."""
+    d = root / step
+    if not d.is_dir():
+        return []
+    return sorted(
+        p.name
+        for p in d.iterdir()
+        if p.is_dir() and not p.name.startswith("_") and (p / "index.json").exists()
+    )
+
+
+def index(step: str, section: str, root: Path = PROMPTS) -> dict[str, dict]:
+    path = _dir(step, section, root) / "index.json"
+    return json.loads(path.read_text()) if path.exists() else {}
+
+
+def _save_index(step: str, section: str, data: dict, root: Path) -> None:
+    d = _dir(step, section, root)
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "index.json").write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+
+
+def variants(step: str, section: str, root: Path = PROMPTS) -> list[dict]:
+    """Every variant in a section, by name, each with its id."""
+    return [
+        {"id": vid, **entry}
+        for vid, entry in sorted(
+            index(step, section, root).items(), key=lambda kv: kv[1]["name"].casefold()
+        )
+    ]
+
+
+def find(step: str, section: str, ref: str, root: Path = PROMPTS) -> tuple[str, dict]:
+    """A variant by its id, or by its name."""
+    idx = index(step, section, root)
+    if ref in idx:
+        return ref, idx[ref]
+    for vid, entry in idx.items():
+        if entry["name"] == ref:
+            return vid, entry
+    have = ", ".join(sorted(e["name"] for e in idx.values())) or "none"
+    raise FileNotFoundError(f"no variant {ref!r} in {step} {section} (there is: {have})")
+
+
+def read(step: str, section: str, ref: str, root: Path = PROMPTS) -> str:
+    _, entry = find(step, section, ref, root)
+    return (_dir(step, section, root) / entry["file"]).read_text().strip()
+
+
+def _check_name(name: str) -> str:
+    name = name.strip()
+    if not NAME.fullmatch(name):
+        raise ValueError("a name is 1 to 60 letters, numbers, spaces, dots, dashes or underscores")
+    return name
+
+
+def _new_id(taken: dict) -> str:
+    while True:
+        vid = "v_" + secrets.token_hex(3)
+        if vid not in taken:
+            return vid
+
+
+def create(
+    step: str, section: str, name: str, text: str, notes: str = "", root: Path = PROMPTS
+) -> str:
+    """A new variant in a section. Returns its id. Names are unique within the section."""
+    name = _check_name(name)
+    idx = index(step, section, root)
+    if any(e["name"].casefold() == name.casefold() for e in idx.values()):
+        raise FileExistsError(f"there is already a variant called {name!r} in {section}")
+    d = _dir(step, section, root)
+    d.mkdir(parents=True, exist_ok=True)
+    file = f"{name}.md"
+    if (d / file).exists():
+        raise FileExistsError(f"there is already a file {file} in {section}")
+    (d / file).write_text(text.strip() + "\n")
+    vid = _new_id(idx)
+    now = _now()
+    idx[vid] = {
+        "name": name,
+        "file": file,
+        "notes": notes.strip(),
+        "created_at": now,
+        "updated_at": now,
+    }
+    _save_index(step, section, idx, root)
+    return vid
+
+
+def update(
+    step: str,
+    section: str,
+    ref: str,
+    text: str | None = None,
+    notes: str | None = None,
+    name: str | None = None,
+    root: Path = PROMPTS,
+) -> None:
+    """Change a variant's text, notes or name. Only what is given changes; updated_at moves when anything does."""
+    vid, entry = find(step, section, ref, root)
+    d = _dir(step, section, root)
+    idx = index(step, section, root)
+    changed = False
+    if text is not None:
+        new = text.strip() + "\n"
+        if (d / entry["file"]).read_text() != new:
+            (d / entry["file"]).write_text(new)
+            changed = True
+    if notes is not None and notes.strip() != entry["notes"]:
+        entry["notes"] = notes.strip()
+        changed = True
+    if name is not None and name.strip() != entry["name"]:
+        new_name = _check_name(name)
+        clash = [
+            e for v, e in idx.items() if v != vid and e["name"].casefold() == new_name.casefold()
+        ]
+        if clash:
+            raise FileExistsError(f"there is already a variant called {new_name!r} in {section}")
+        new_file = f"{new_name}.md"
+        if (d / new_file).exists() and new_file != entry["file"]:
+            raise FileExistsError(f"there is already a file {new_file} in {section}")
+        (d / entry["file"]).rename(d / new_file)
+        entry["name"], entry["file"] = new_name, new_file
+        changed = True
+    if changed:
+        entry["updated_at"] = _now()
+        idx[vid] = entry
+        _save_index(step, section, idx, root)
 
 
 def compose(step: str, base: str, addons: list[str], root: Path = PROMPTS) -> str:
-    """The whole prompt: the base, then each add-on."""
+    """The whole prompt for the steps that ask a model: the base, then each add-on, by name."""
     parts = [read(step, "base", base, root)] + [read(step, "addons", a, root) for a in addons]
     return "\n\n".join(parts) + "\n"
 
 
-def write(step: str, part: str, name: str, text: str, root: Path = PROMPTS) -> Path:
-    """Save new text for a base or add-on that already exists. Names are never made up here."""
-    if name not in names(step, part, root):
-        raise FileNotFoundError(f"no {part} called {name!r} for {step}")
-    path = root / step / part / f"{name}.md"
-    path.write_text(text.strip() + "\n")
-    return path
+def used(step: str, base: str, addons: list[str], root: Path = PROMPTS) -> dict:
+    """What a run records: the id and name of the base and of each add-on it used."""
+
+    def ref(section: str, name: str) -> dict:
+        vid, entry = find(step, section, name, root)
+        return {"id": vid, "name": entry["name"]}
+
+    return {"base": ref("base", base), "addons": [ref("addons", a) for a in addons]}
 
 
-def save_base(step: str, name: str, text: str, root: Path = PROMPTS) -> Path:
-    """Save text as a new base. Refuses to overwrite one that exists."""
-    path = root / step / "base" / f"{name}.md"
-    if path.exists():
-        raise FileExistsError(f"there is already a base called {name!r}")
-    path.write_text(text)
-    return path
+def record(settings, root: Path = PROMPTS) -> dict:
+    """What a run or batch records as prompts_used: the prompt for each step that asks a model.
+
+    A name that is no longer there records as None, so an old settings file still runs its history.
+    """
+    out = {}
+    for step in STEPS:
+        s = getattr(settings, step)
+        try:
+            out[step] = used(step, s.base, s.addons, root)
+        except FileNotFoundError:
+            out[step] = None
+    return out
 
 
-# Versions: a named copy of every base (or every add-on) for a step. Runs always read the live files,
-# so choosing a version copies its files over the live ones. Saving copies the live files into a new version.
-#
-#     prompts/<step>/versions/<part>/<name>/<prompt>.md
-#     prompts/<step>/versions/<part>/_current      the name of the version in use
-
-VERSION_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9 _.-]{0,39}")
-
-
-def _vdir(step: str, part: str, root: Path) -> Path:
-    return root / step / "versions" / part
-
-
-def versions(step: str, part: str, root: Path = PROMPTS) -> list[str]:
-    d = _vdir(step, part, root)
-    return sorted(p.name for p in d.iterdir() if p.is_dir()) if d.exists() else []
-
-
-def current(step: str, part: str, root: Path = PROMPTS) -> str | None:
-    path = _vdir(step, part, root) / "_current"
-    if not path.exists():
-        return None
-    name = path.read_text().strip()
-    return name if name in versions(step, part, root) else None
+def check(step: str, root: Path = PROMPTS) -> list[str]:
+    """Problems in a step's sections: index entries with no file, and files with no index entry."""
+    problems = []
+    for section in sections(step, root):
+        d = _dir(step, section, root)
+        idx = index(step, section, root)
+        listed = {e["file"] for e in idx.values()}
+        for vid, e in idx.items():
+            if not (d / e["file"]).exists():
+                problems.append(
+                    f"{step}/{section}: {e['name']} ({vid}) is in the index but {e['file']} is missing"
+                )
+        for path in sorted(d.glob("*.md")):
+            if path.name not in listed:
+                problems.append(f"{step}/{section}: {path.name} has no index entry")
+    return problems
 
 
-def _set_current(step: str, part: str, name: str, root: Path) -> None:
-    (_vdir(step, part, root) / "_current").write_text(name + "\n")
+def migrate(root: Path = PROMPTS) -> list[str]:
+    """Move the old layout to sections: index each existing section folder, and archive old versions.
 
-
-def save_version(step: str, part: str, name: str, root: Path = PROMPTS) -> None:
-    """Copy the live files of a part into a new version, and make it the current one."""
-    name = name.strip()
-    if not VERSION_NAME.fullmatch(name):
-        raise ValueError(
-            "a version name is 1 to 40 letters, numbers, spaces, dots, dashes or underscores"
-        )
-    if name.casefold() in {v.casefold() for v in versions(step, part, root)}:
-        raise FileExistsError(f"there is already a version called {name!r}")
-    stems = names(step, part, root)
-    if not stems:
-        raise FileNotFoundError(f"there are no {part} prompts to save for {step}")
-    target = _vdir(step, part, root) / name
-    target.mkdir(parents=True)
-    for stem in stems:
-        (target / f"{stem}.md").write_text((root / step / part / f"{stem}.md").read_text())
-    _set_current(step, part, name, root)
-
-
-def save_current(step: str, part: str, root: Path = PROMPTS) -> None:
-    """Copy the live files over the selected version, so that version holds what is on the page."""
-    name = current(step, part, root)
-    if name is None:
-        raise FileNotFoundError(f"no version is selected for {step} {part}: save as a new version")
-    target = _vdir(step, part, root) / name
-    for stem in names(step, part, root):
-        (target / f"{stem}.md").write_text((root / step / part / f"{stem}.md").read_text())
-
-
-def ensure_versions(root: Path = PROMPTS) -> None:
-    """Every base and add-on set has a version. The live files become v1 the first time."""
-    for step in ("transcribe", "extract"):
-        for part in ("base", "addons"):
-            if names(step, part, root) and not versions(step, part, root):
-                save_version(step, part, "v1", root)
-
-
-def use_version(step: str, part: str, name: str, root: Path = PROMPTS) -> None:
-    """Copy a version over the live files, so the next run uses it."""
-    if name not in versions(step, part, root):
-        raise FileNotFoundError(f"no version called {name!r} for {step} {part}")
-    for path in (_vdir(step, part, root) / name).glob("*.md"):
-        (root / step / part / path.name).write_text(path.read_text())
-    _set_current(step, part, name, root)
+    The live files stay where they are. Only the index is new. Safe to run twice.
+    """
+    done = []
+    now = _now()
+    for step in STEPS:
+        step_dir = root / step
+        if not step_dir.is_dir():
+            continue
+        for section in ("base", "addons"):
+            d = step_dir / section
+            if not d.is_dir() or (d / "index.json").exists():
+                continue
+            idx = {}
+            for path in sorted(d.glob("*.md")):
+                idx[_new_id(idx)] = {
+                    "name": path.stem,
+                    "file": path.name,
+                    "notes": "",
+                    "created_at": now,
+                    "updated_at": now,
+                }
+            _save_index(step, section, idx, root)
+            done.append(f"{step}/{section}: {len(idx)} variant(s) indexed")
+        old = step_dir / "versions"
+        if old.is_dir():
+            archive = step_dir / "_archive"
+            archive.mkdir(exist_ok=True)
+            old.rename(archive / "versions")
+            done.append(f"{step}: versions moved to _archive/versions")
+    return done

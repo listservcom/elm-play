@@ -313,6 +313,7 @@
   .vbtn:disabled { cursor: default; }
   .vdot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
   .vused, .vedit { color: var(--soft); font-size: 12px; }
+  .vnotes { display: block; width: 100%; border: 0; background: none; color: var(--soft); font: inherit; font-size: 12px; padding: 2px var(--in) 8px; outline: none; }
   .vpop { position: absolute; left: var(--in); top: 100%; z-index: 6; margin-top: 4px; min-width: 220px;
           display: flex; flex-direction: column; gap: 2px; padding: 6px; background: var(--card);
           border: 1px solid var(--line); border-radius: 8px; }
@@ -514,7 +515,7 @@ const state = {
   editing: remembered("editing", "") || null,
   settingsTab: remembered("settingsTab", "config"),
   promptPart: remembered("promptPart", "base"),           // base, add, or full
-  vpop: null, vname: "", verror: null,                    // version popups: {mode: use|save, part}
+  newName: "",                                             // the name typed for a new variant
   drafts: JSON.parse(remembered("drafts", "{}")),         // unsaved prompt text, by draft key
   texts: { transcribe: { base: {}, addons: {} }, extract: { base: {}, addons: {} } }, // saved prompt text
   showError: false,
@@ -1084,8 +1085,6 @@ $("main").addEventListener("click", async (e) => {
   const hit = (sel) => e.target.closest(sel);
   let el;
   if ((el = hit("[data-view]"))) { e.preventDefault(); return openViewer(el.dataset.view, el.dataset.name); }
-  // a version popup closes when you click anywhere else
-  if (state.vpop && !hit(".vpop, [data-vpop], [data-vsave]")) { state.vpop = null; renderAll(); }
   if ((el = hit("[data-theme-toggle]"))) return toggleTheme();
   if ((el = hit("[data-sweep]"))) return sweepClick();
   if ((el = hit("[data-digest]"))) return copyDigest(el, el.dataset.digest);
@@ -1132,19 +1131,7 @@ $("main").addEventListener("click", async (e) => {
   }
   if ((el = hit("[data-step]"))) { keep("step", el.dataset.step); keep("editing", null); return renderAll(); }
   if ((el = hit("[data-stab]"))) { keep("settingsTab", el.dataset.stab); return renderAll(); }
-  if ((el = hit("[data-vpop]"))) {
-    const part = el.dataset.vpop;
-    state.vpop = state.vpop && state.vpop.mode === "use" && state.vpop.part === part ? null : { mode: "use", part };
-    return renderAll();
-  }
-  if ((el = hit("[data-vsave]"))) {
-    state.vpop = { mode: "save", part: el.dataset.vsave }; state.vname = ""; state.verror = null;
-    renderAll();
-    requestAnimationFrame(() => { const box = document.querySelector("[data-vname]"); if (box) box.focus(); });
-    return;
-  }
-  if ((el = hit("[data-vsubmit]"))) return saveVersion();
-  if ((el = hit("[data-vuse]"))) return useVersion(el.dataset.vuse);
+  if ((el = hit("[data-newvariant]"))) return newVariant(el.dataset.newvariant);
   if ((el = hit("[data-part]"))) { keep("promptPart", el.dataset.part); return renderAll(); }
   if ((el = hit("[data-save]"))) return savePart();
   if ((el = hit("[data-revert]"))) { revertPart(); return; }
@@ -1235,7 +1222,7 @@ $("main").addEventListener("click", async (e) => {
   if ((el = hit("#error"))) { state.showError = !state.showError; return renderAll(); }
 });
 $("main").addEventListener("input", (e) => {
-  if (e.target.matches("[data-vname]")) { state.vname = e.target.value; return; }
+  if (e.target.matches("[data-newname]")) { state.newName = e.target.value; return; }
   if (e.target.matches("[data-range]")) e.target.parentElement.querySelector(".pct").textContent = e.target.value + "%";
   const edit = e.target.closest && e.target.closest("[data-edit]");
   if (edit) {
@@ -1255,13 +1242,11 @@ $("main").addEventListener("input", (e) => {
   }
 });
 $("main").addEventListener("keydown", (e) => {
-  if (e.target.matches && e.target.matches("[data-vname]") && e.key === "Enter") { e.preventDefault(); saveVersion(); }
-});
-document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && state.vpop) { state.vpop = null; renderAll(); }
+  if (e.target.matches && e.target.matches("[data-newname]") && e.key === "Enter") { e.preventDefault(); newVariant(state.promptPart); }
 });
 $("main").addEventListener("change", (e) => {
   if (e.target.matches("[data-range]")) setSetting("compress.compression", Number(e.target.value));
+  if (e.target.matches("[data-vnotes]")) saveNotes(e.target);
 });
 
 async function emptyArchive() {
@@ -1603,7 +1588,7 @@ setInterval(async () => {
   await syncMain();
   if (state.info && state.info.summary.running) await loadRun(state.run);
   // a prompt being typed in is not redrawn under the cursor
-  const typing = document.activeElement && document.activeElement.closest && document.activeElement.closest("[data-edit], [data-vname], [data-setname], .lfilter");
+  const typing = document.activeElement && document.activeElement.closest && document.activeElement.closest("[data-edit], [data-newname], [data-vnotes], [data-setname], .lfilter");
   if (!typing) renderAll();
 }, 1500);
 </script>

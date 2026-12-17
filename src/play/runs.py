@@ -66,7 +66,7 @@ class Summary(BaseModel):
     reused_from: str = ""
     batch: str = ""
     """The batch that made this run, if any. Batch runs stay out of the normal runs list."""
-    prompt_versions: dict = {}
+    prompts_used: dict = {}
     """The version of each prompt part this run sent: {"extract": {"base": "v2", "addons": "v1"}, ...}."""
     pages: int = 0
     nodes: int | None = None
@@ -214,10 +214,7 @@ def run_sample(
         reused=copied,
         reused_from=origin.name if origin else "",
         batch=batch,
-        prompt_versions={
-            step: {part: prompts.current(step, part) for part in ("base", "addons")}
-            for step in ("transcribe", "extract")
-        },
+        prompts_used=prompts.record(settings),
         pages=earlier_pages,
         running=True,
     )
