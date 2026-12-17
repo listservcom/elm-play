@@ -236,6 +236,12 @@
   .blist { flex: none; max-height: 30%; overflow-y: auto; border-bottom: 1px solid var(--line); }
   .brow { display: flex; align-items: baseline; gap: 10px; width: 100%; border: 0; background: none; color: var(--ink); font: inherit; font-size: 13px; text-align: left; padding: 8px var(--in); }
   .brow:hover { background: var(--hover); }
+  .srow .sname { flex: 1 1 0; min-width: 96px; }
+  .srow .snum { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .srow .dots, .srow .st { flex: none; }
+  .srow .st { color: var(--soft); font-size: 12px; white-space: nowrap; min-width: 52px; }
+  .srow .st.failed { color: var(--red); }
+  .srow .st.running { color: var(--accent); }
   .brow.on { background: var(--accent-soft); }
   .brow .snum { margin-left: auto; color: var(--soft); font-size: 12px; white-space: nowrap; }
   .scol { display: flex; flex-direction: column; min-height: 0; min-width: 0; border-right: 1px solid var(--line); }
@@ -1743,8 +1749,11 @@ function fileRow(file) {
   const held = e && e.stable != null ? `stable ${e.stable}% · one-offs ${e.oneoffs} · ` : "";
   const nums = runs.length ? `${held}nodes ${span(done.map((r) => r.nodes))} · edges ${span(done.map((r) => r.edges))} · ${tok(sum("input_tokens") + sum("output_tokens"))} tok · ${Math.round(sum("seconds"))} s` : "";
   const dots = runs.map(dotFor).join("") + `<span class="rd q"></span>`.repeat(queued);
+  // where this sample stands in the batch in view: queued, running, failed or done
+  const status = !runs.length ? "queued" : runs.some((r) => r.running) ? "running" : runs.some((r) => r.error) ? "failed" : queued ? "running" : "done";
+  const last = runs[runs.length - 1];
   let html = `<div class="srow ${state.setFile === file ? "sel" : ""}" data-selfile="${esc(file)}"><span class="sname">${esc(file)}</span><span class="dots">${dots}</span>
-    <span class="snum">${nums}</span><button class="ibtn" data-digest="file:${esc(file)}" ${e ? "" : "disabled"}>${icon("copy")}</button><button class="ibtn" data-frun="${esc(file)}">${icon("play")}</button></div>`;
+    <span class="st ${status}">${status}</span><span class="snum">${nums}</span><button class="ibtn" data-digest="file:${esc(file)}" ${e ? "" : "disabled"}>${icon("copy")}</button>${last ? `<button class="ibtn" data-openrun="${esc(last.run)}" data-openfile="${esc(file)}" title="open its last run">${icon("file")}</button>` : ""}<button class="ibtn" data-frun="${esc(file)}">${icon("play")}</button></div>`;
   if (state.setView === "detailed") {
     html += runs.map((r, i) => `<div class="sline" data-openrun="${esc(r.run)}" data-openfile="${esc(file)}">${dotFor(r)}
       <span>r${i + 1}</span><span>${esc(r.steps.length ? r.steps[r.steps.length - 1] : "")}</span>
