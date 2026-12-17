@@ -1232,7 +1232,7 @@ function stepHTML() {
   if (tool === "read") {
     const name = d.original ? d.original.split("/").pop() : "";
     const out = d.text != null ? pre(d.text) : d.pages && d.pages.length ? images("read", d.pages) : pre("(nothing)");
-    const outTitle = d.text != null ? "Text" : "Pages";
+    const outTitle = d.text != null ? "Text" : "File";
     if (d.original && name.endsWith(".pdf")) {
       const paper = `<div class="col"><div class="paper" data-pdf="${esc(file("read", name))}"></div></div>`;
       return split("read:original", paper, pane(outTitle, "", out));
@@ -1240,7 +1240,7 @@ function stepHTML() {
     const original = !d.original ? pre("(not saved)")
       : d.original_text != null ? pre(d.original_text)
       : images("read", [name]);
-    return split("read:original", pane("Original file", "", original), pane(outTitle, "", out));
+    return split("read:original", pane("File", "", original), pane(outTitle, "", out));
   }
   if (tool === "compress") {
     const before = d.sizes.map((x) => x.before), after = d.sizes.map((x) => x.after);
