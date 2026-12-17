@@ -18,6 +18,8 @@
   #topbar .topbar-row { height: 100%; display: grid; grid-template-columns: 1fr auto 1fr; align-items: stretch;
             padding: 0 calc(var(--indent-r) + 44px + 14px); transition: transform .22s cubic-bezier(.2,.8,.2,1); }
   /* the view tabs sit in the middle; the selected one has a thin line on the bar's lower edge */
+  /* the sample's name: absolute, so it takes no room from the tabs and the controls */
+  #topbar .toptitle { position: absolute; left: var(--indent-l); top: 0; bottom: 0; display: flex; align-items: center; max-width: calc(50% - 100px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 600; }
   #topbar .tabs { grid-column: 2; justify-self: center; display: flex; align-items: stretch; gap: 28px; }
   #topbar .tab { position: relative; display: flex; align-items: center; padding: 0 2px; text-decoration: none; color: var(--soft); }
   #topbar .tab:hover { color: var(--ink); }
@@ -177,7 +179,10 @@
   /* a hidden icon keeps its slot, so the icons beside it do not move */
   #archtoggle[hidden], #restoreall[hidden], #deleteall[hidden] { display: flex !important; visibility: hidden; }
   .head { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 100%; width: 100%; }
-  .head h2 { margin: 0; font-size: 14px; font-weight: 600; }
+  .head h2 { margin: 0; font-size: 14px; font-weight: 600; width: var(--hdr-title); flex: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .htitle { display: flex; align-items: center; gap: 22px; min-width: 0; height: 100%; }
+  .hslot { width: var(--hdr-title); flex: none; }
+  .htitle .tabs { gap: 16px; flex: none; }
   .hbtns { display: flex; gap: 2px; margin-right: -6px; }
   #head header .when { color: var(--soft); font-size: 12px; }
   .th-sun { display: none; }
@@ -283,7 +288,7 @@
 
   /* the bar above what a tool shows: text tabs on the left, two icon slots on the right */
   .tabbar { display: flex; align-items: stretch; justify-content: space-between;
-            border-bottom: 1px solid var(--line); padding: 0 var(--in); height: var(--sub-h); box-sizing: border-box; }
+            border-bottom: 1px solid var(--line); padding: 0 var(--indent-r) 0 var(--indent-l); height: var(--sub-h); box-sizing: border-box; }
   .tabs { display: flex; gap: 22px; align-items: center; }
   .tab { border: 0; background: none; padding: 0; color: var(--soft); box-shadow: inset 0 -2px 0 transparent; }
   .tab:hover { color: var(--ink); }
@@ -391,8 +396,9 @@
   .vname { flex: 1; min-width: 0; border: 0; background: var(--hover); color: var(--ink); font: inherit;
            padding: 7px 10px; border-radius: 6px; outline: none; }
   .vpop .pico { width: 30px; height: 30px; }
-  .ptabs { position: sticky; top: -18px; z-index: 3; margin: 0; padding: 0 var(--in);
+  .ptabs { position: sticky; top: -18px; z-index: 3; margin: 0;
            height: var(--sub-h); box-sizing: border-box; display: flex; align-items: center; justify-content: space-between;
+           padding: 0 var(--indent-r) 0 var(--indent-l);
            background: var(--card); border-bottom: 1px solid var(--line); }
   .ptabs .controls { display: flex; gap: 4px; }
   .ptabs .controls .pico { background: transparent; color: var(--glyph); box-shadow: none; }
@@ -451,7 +457,7 @@
 </head>
 <body>
 <header id="topbar">
-  <div class="topbar-row">
+  <div class="topbar-row"><div class="toptitle" id="toptitle"></div>
     <div class="tabs"><button class="tab" data-view-switch="design">design</button><button class="tab" data-view-switch="run">run</button></div>
     <div class="controls" data-theme-slot></div>
   </div>
@@ -617,6 +623,7 @@ function toggleTheme() {
 const themeButton = () => `<button class="ibtn" data-theme-toggle><span class="th-moon">${icon("moon")}</span><span class="th-sun">${icon("sun")}</span></button>`;
 // the top bar: which view is shown, the theme, and the fab that shows or hides the bar
 function drawTop() {
+  $("toptitle").textContent = state.info ? sampleName(state.info.summary) : "";
   document.body.dataset.top = state.topOpen ? "open" : "closed";
   document.body.dataset.view = state.workview;
   $("topbar").querySelectorAll("[data-view-switch]").forEach((b) => b.classList.toggle("on", b.dataset.viewSwitch === state.workview));
@@ -997,7 +1004,9 @@ function runHead() {
         <span class="label">${state.showError ? "Hide" : "Show"}</span>
         ${state.showError ? `<pre>${esc(s.error)}</pre>` : ""}</div>` : ""}
       ${s.reused_from ? `<div class="reused">Steps ${s.reused.map(esc).join(", ")} reused from run ${esc(s.reused_from)}, with the settings they ran with.</div>` : ""}`;
-  return headBar(`<h2>${esc(sampleName(s))}</h2>`, "run", info, !!s.error);
+  // the extract tool's tabs sit in this header, after the title; the other tools keep their tab bar
+  const tabsHere = state.tool === "extract" ? `<div class="tabs">${TABS.extract.map((t) => `<button class="tab ${state.tabs.extract === t ? "on" : ""}" data-tab="${t}">${t}</button>`).join("")}</div>` : "";
+  return headBar(`<div class="htitle"><span class="hslot"></span>${tabsHere}</div>`, "run", info, !!s.error);
 }
 
 // a step card: its name, the settings it used, and its play and gear buttons
@@ -1220,7 +1229,7 @@ function stepHTML() {
   }
   // the graph has its own header under the tab bar; the other tabs carry their own
   const header = tool === "extract" && tab === "graph" ? graphHeader(!!d.graph) : "";
-  return tabbar(tool) + notes + header + body;
+  return (tool === "extract" ? "" : tabbar(tool)) + notes + header + body;
 }
 
 // the panes view: nodes and edges side by side. Clicking an id marks it in both panes (click again to clear)

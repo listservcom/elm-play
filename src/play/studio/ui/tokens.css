@@ -28,6 +28,7 @@
     --hdr-h: 36px;      /* top headers: the rails' and the workspace's, which line up */
     --hdr-ctl: calc(var(--hdr-h) - 8px);  /* a button in a top header: 4px clear above and below */
     --hdr-glyph: 16px;  /* the glyph in a top header's button */
+    --hdr-title: 170px; /* the title slot in a top header: a longer name is cut short, so what follows keeps its place */
     --sub-h: 34px;      /* detail and pane headers, and the notes rail's header */
     --sub-ctl: calc(var(--sub-h) - 8px);  /* a button in those headers: 4px clear above and below */
     --rail-w: 300px;    /* a right rail's width, unless a view sets its own */
