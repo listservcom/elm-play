@@ -128,6 +128,12 @@ async function archiveRun(name) {
   renderAll();
 }
 
+async function deleteArchivedSample(name) {
+  await fetch(`/api/archived-samples/${encodeURIComponent(name)}`, { method: "DELETE" });
+  await loadArchive();
+  renderAll();
+}
+
 async function deleteArchived(name) {
   await fetch(`/api/archive/${encodeURIComponent(name)}`, { method: "DELETE" });
   await loadArchive();

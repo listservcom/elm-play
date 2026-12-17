@@ -493,7 +493,7 @@ function loadSettings() {
 
 // everything the page shows is remembered, so a reload comes back to the same place
 const state = {
-  runs: [], archived: [], run: null, info: null,
+  runs: [], archived: [], archivedFiles: [], run: null, info: null,
   railMode: remembered("railMode", "files"),  // files or runs
   appMode: remembered("appMode", "work"),     // work (one file at a time) or sets (batches)
   setName: remembered("setName", ""),         // the set that is open
@@ -583,7 +583,10 @@ async function loadRuns() {
 }
 async function loadArchive() {
   state.archived = await (await fetch("/api/archive")).json();
+  state.archivedFiles = await (await fetch("/api/archived-samples")).json();
 }
+// the archive has runs and files taken off the list; either one keeps the archive button shown
+const hasArchived = () => state.archived.length > 0 || state.archivedFiles.length > 0;
 async function loadStatus() {
   const s = await (await fetch("/api/status")).json();
   state.keys = s.keys; state.samples = s.samples; state.prompts = s.prompts;
@@ -713,6 +716,7 @@ async function endSwipe() {
     await new Promise((r) => setTimeout(r, 160));
     if (row.dataset.kind === "run") await archiveRun(row.dataset.swipe);
     else if (row.dataset.kind === "file") await archiveFile(row.dataset.swipe);
+    else if (row.dataset.kind === "sample") await deleteArchivedSample(row.dataset.swipe);
     else await deleteArchived(row.dataset.swipe);
   } else {
     face.style.transform = "";
@@ -789,7 +793,7 @@ rail.addEventListener("drop", (e) => {
 const file = (tool, name) => `/files/${encodeURIComponent(state.run)}/${FOLDERS[tool]}/${encodeURIComponent(name)}`;
 
 function archiveButton(mode) {
-  if (!state.archived.length) return "";
+  if (!hasArchived()) return "";
   return mode === "archive"
     ? `<button class="ibtn on" data-main="run">${icon("archive")}</button>`
     : `<button class="ibtn" data-main="archive">${icon("archive")}</button>`;
@@ -877,8 +881,15 @@ function archiveHead() {
 }
 
 function archiveList() {
-  if (!state.archived.length) return `<div class="nothing">Nothing archived.</div>`;
-  return `<div class="archlist">${state.archived.map((s) => `
+  if (!hasArchived()) return `<div class="nothing">Nothing archived.</div>`;
+  const files = state.archivedFiles.map((name) => `
+    <div class="swipe" data-swipe="${esc(name)}" data-kind="sample">
+      <div class="behind">${icon("trash2")}</div>
+      <div class="face run static">
+        <div class="name">${esc(name)}</div>
+      </div>
+    </div>`).join("");
+  return `<div class="archlist">${files}${state.archived.map((s) => `
     <div class="swipe" data-swipe="${esc(s.run)}" data-kind="archived">
       <div class="behind">${icon("trash2")}</div>
       <div class="face run static">
@@ -900,7 +911,7 @@ function renderAll() {
     applySplits();
     return;
   }
-  if (state.main === "archive" && !state.archived.length) keep("main", "run");
+  if (state.main === "archive" && !hasArchived()) keep("main", "run");
   if (state.main === "archive") {
     fab.hidden = false;
     if (!fab.firstChild) fab.innerHTML = icon("trash2");
@@ -1248,7 +1259,7 @@ $("main").addEventListener("change", (e) => {
 async function emptyArchive() {
   await fetch("/api/archive", { method: "DELETE" });
   await loadArchive();
-  if (!state.archived.length) keep("main", "run");
+  if (!hasArchived()) keep("main", "run");
   renderAll();
 }
 

@@ -29,6 +29,14 @@ STATIC_DIRS = {"ui": UI_DIR, "views": Path(__file__).with_name("views")}
 UI_TYPES = {".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8"}
 SAMPLES = Path("work/samples")
 ARCHIVED_SAMPLES = Path("work/archived-samples")  # a file taken off the list waits here
+def archived_sample_names() -> list[str]:
+    """Names of the files taken off the list, newest first."""
+    if not ARCHIVED_SAMPLES.is_dir():
+        return []
+    files = [p for p in ARCHIVED_SAMPLES.iterdir() if p.is_file()]
+    return [p.name for p in sorted(files, key=lambda p: p.stat().st_mtime, reverse=True)]
+
+
 HIDDEN = Path("work/hidden-samples.json")  # examples taken off the list (they stay in examples/)
 EXAMPLES = Path("examples")
 SAMPLE_SUFFIXES = TEXT_FILES | set(IMAGE_FILES) | {".pdf"}
@@ -289,6 +297,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(prompt_texts())
             elif self.path == "/api/archive":
                 self.send_json([s.model_dump(mode="json") for s in runs.archived_runs()])
+            elif self.path == "/api/archived-samples":  # files taken off the list, with no run to show
+                self.send_json(archived_sample_names())
             elif self.path == "/api/sets":
                 self.send_json([{"name": n, "files": batch.read_set(n)} for n in batch.set_names()])
             elif self.path == "/api/batches":
@@ -402,10 +412,18 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_DELETE(self) -> None:
         try:
-            if self.path == "/api/archive":  # delete every archived run for good
+            if self.path == "/api/archive":  # delete every archived run and file for good
                 for s in runs.archived_runs():
                     runs.delete(runs.find(s.run, runs.ARCHIVE))
+                for name in archived_sample_names():
+                    (ARCHIVED_SAMPLES / name).unlink()
                 self.send_json({"deleted": "all archived"})
+            elif self.path.startswith("/api/archived-samples/"):
+                name = Path(unquote(self.path.removeprefix("/api/archived-samples/"))).name
+                if name not in archived_sample_names():
+                    raise FileNotFoundError(f"no archived file called {name!r}")
+                (ARCHIVED_SAMPLES / name).unlink()
+                self.send_json({"deleted": name})
             elif self.path.startswith("/api/archive/"):
                 name = unquote(self.path.removeprefix("/api/archive/"))
                 runs.delete(runs.find(name, runs.ARCHIVE))
