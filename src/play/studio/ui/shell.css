@@ -8,7 +8,7 @@
 .wshell[data-rail="open"] > .wrail { width: var(--rail-w); }
 .wrail-inner { width: var(--rail-w); height: 100%; display: flex; flex-direction: column; min-height: 0; }
 /* the rail's own title row: the same height and indents as a pane header */
-.rail-head { display: flex; align-items: center; justify-content: space-between; flex: none; height: var(--head-h);
+.rail-head { display: flex; align-items: center; justify-content: space-between; flex: none; height: var(--sub-h);
              padding: 0 var(--indent-r) 0 var(--indent-l); border-bottom: 1px solid var(--line); }
 .rail-head span { font-size: 13px; color: var(--soft); }
 .rail-body { flex: 1; min-height: 0; overflow: auto; }
