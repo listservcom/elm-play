@@ -113,11 +113,13 @@ function runRow(s) {
 }
 
 function drawRuns() {
-  $("rail").classList.toggle("sets", state.appMode === "sets");
-  $("runs").className = state.appMode === "sets" ? "sets" : "";
+  const sets = state.appMode === "sets";
+  $("rail").classList.toggle("sets", sets);
+  $("rail").classList.toggle("building", sets && state.setEditing);
+  $("runs").className = sets ? (state.setEditing ? "sets" : "sets list") : "";
   setHTML($("appmode"), icon("layers"));
-  $("appmode").classList.toggle("on", state.appMode === "sets");
-  if (state.appMode === "sets") return drawSets();
+  $("appmode").classList.toggle("on", sets);
+  if (sets) return state.setEditing ? drawSetBuilder() : drawSetList();
   const filesMode = state.railMode === "files";
   setHTML($("mode"), icon(filesMode ? "file" : "list"));
   const word = $("filter").value.toLowerCase();

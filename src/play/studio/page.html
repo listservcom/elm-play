@@ -194,6 +194,9 @@
   .htitle { display: flex; align-items: center; gap: 22px; min-width: 0; height: 100%; }
   .hslot { width: var(--hdr-title); flex: none; }
   .htitle .tabs { gap: 16px; flex: none; }
+  /* the header's controls stay on one line: a header is one row */
+  #head .ctrls, #head .ctrls .pills { flex-wrap: nowrap; white-space: nowrap; }
+  #head .ctrls { display: flex; align-items: center; gap: 8px; min-width: 0; }
   .hbtns { display: flex; gap: 2px; margin-right: -6px; }
   #head header .when { color: var(--soft); font-size: 12px; }
   .th-sun { display: none; }
@@ -221,8 +224,14 @@
   [data-blog] { position: relative; }
   [data-blog] .edot { position: absolute; top: 4px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: var(--red); }
   /* sets mode: the rail holds two panes, files and the set */
-  aside.sets:not(.collapsed) { width: 480px; }
+  aside.building:not(.collapsed) { width: 480px; }
   #runs.sets { overflow: hidden; display: grid; grid-template-columns: 1fr 1fr; }
+  /* the list of sets: one column, scrolling */
+  #runs.sets.list { display: block; overflow-y: auto; }
+  .setrow { display: flex; align-items: baseline; gap: 10px; width: 100%; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; padding: 10px 18px; }
+  .setrow:hover { background: var(--hover); }
+  .setrow.on { background: var(--accent-soft); }
+  .setrow .snum { margin-left: auto; color: var(--soft); font-size: 12px; white-space: nowrap; }
   .scol { display: flex; flex-direction: column; min-height: 0; min-width: 0; border-right: 1px solid var(--line); }
   .scol:last-child { border-right: 0; }
   .sh { position: relative; display: flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 6px 0 18px;
@@ -581,6 +590,7 @@ const state = {
   notesRail: remembered("notesRail", "") === "open",  // the notes rail beside a prompt; kept between visits
   railMode: remembered("railMode", "files"),  // files or runs
   appMode: remembered("appMode", "work"),     // work (one file at a time) or sets (batches)
+  setEditing: false,                          // in sets, the rail shows the builder (true) or the list of sets
   setName: remembered("setName", ""),         // the set that is open
   sets: [], batches: [], binfo: {},           // saved sets, batches, and each batch's runs by id
   bset: { temp: 0, ...(JSON.parse(remembered("bset", "null")) || { repeats: 5, reasoning: "low", model: "gpt-6-luna", from: "extract", parallel: 2 }) },
@@ -1007,7 +1017,7 @@ async function addFiles(files) {
   await Promise.all([loadRuns(), loadStatus()]);
   if (last) await chooseRun(last.file, last.run);
 }
-$("add").onclick = () => $("picker").click();
+$("add").onclick = () => (state.appMode === "sets" ? newSet() : $("picker").click());
 $("picker").onchange = () => { addFiles([...$("picker").files]); $("picker").value = ""; };
 const rail = document.querySelector("aside");
 rail.addEventListener("dragover", (e) => {
@@ -1354,6 +1364,7 @@ async function mainClick(e) {
   if ((el = hit("#fab"))) return emptyArchive();
   if ((el = hit("[data-play]"))) return runFrom(el.dataset.play);
   if ((el = hit("[data-run-here]"))) return runFrom(el.dataset.runHere);
+  if ((el = hit("[data-sedit]"))) { state.setEditing = !state.setEditing; return renderAll(); }
   if ((el = hit("[data-tool]"))) { keep("tool", el.dataset.tool); keep("editing", null); return renderAll(); }
   if ((el = hit("[data-stab]"))) { keep("settingsTab", el.dataset.stab); return renderAll(); }
   if ((el = hit("[data-part]"))) { keep("promptPart", el.dataset.part); return renderAll(); }
@@ -1582,7 +1593,7 @@ async function renameSet(to) {
 async function newSet() {
   const name = freeName();
   await saveSet(name, []);
-  keep("setName", name); state.spop = null;
+  keep("setName", name); state.spop = null; state.setEditing = true;
   await loadBatches(); renderAll();
 }
 async function openSet(name) {
@@ -1597,7 +1608,7 @@ async function dropSet(name) {
   await loadBatches(); renderAll();
 }
 
-function drawSets() {
+function drawSetBuilder() {
   const set = currentSet(), inSet = new Set(set ? set.files : []);
   const word = $("filter").value.toLowerCase();
   const files = state.samples.filter((n) => !inSet.has(n) && (!word || n.toLowerCase().includes(word)));
@@ -1611,9 +1622,16 @@ function drawSets() {
     <div class="scol"><div class="sh">
         <input class="setname" data-setname value="${esc(set ? set.name : "")}" maxlength="40" autocomplete="off" spellcheck="false">
         <button class="ibtn" data-slist ${state.sets.length > 1 ? "" : "disabled"}>${icon("list")}</button>
-        <button class="ibtn" data-newset>${icon("plus")}</button>${list}</div>
+        <button class="ibtn" data-sdone title="done">${icon("check")}</button><button class="ibtn" data-newset>${icon("plus")}</button>${list}</div>
       <div class="slist" data-scroll="sset">${(set ? set.files : []).map((n) => `<div class="swipe" data-swipe="${esc(n)}" data-kind="unpick">
         <div class="behind">${icon("x")}</div><div class="face scard" data-unmv="${esc(n)}">${esc(n)}</div></div>`).join("")}</div></div>`);
+}
+
+// the sets rail when not editing: the sets, one row each
+function drawSetList() {
+  const word = $("filter").value.toLowerCase();
+  setHTML($("runs"), state.sets.filter((s) => !word || s.name.toLowerCase().includes(word)).map((s) =>
+    `<button class="setrow ${s.name === state.setName ? "on" : ""}" data-openset="${esc(s.name)}"><span class="sname">${esc(s.name)}</span><span class="snum">${s.files.length}</span></button>`).join(""));
 }
 
 $("runs").addEventListener("click", (e) => {
@@ -1623,6 +1641,7 @@ $("runs").addEventListener("click", (e) => {
   if ((el = hit("[data-mv]"))) return moveFile(el.dataset.mv, true);
   if ((el = hit("[data-unmv]"))) return moveFile(el.dataset.unmv, false);
   if ((el = hit("[data-newset]"))) return newSet();
+  if ((el = hit("[data-sdone]"))) { state.setEditing = false; return renderAll(); }
   if ((el = hit("[data-openset]"))) return openSet(el.dataset.openset);
   if ((el = hit("[data-dropset]"))) return dropSet(el.dataset.dropset);
   if ((el = hit("[data-slist]"))) { state.spop = state.spop === "list" ? null : "list"; return renderAll(); }
@@ -1689,12 +1708,14 @@ function setsHead() {
   const chip = (key, options) => `<span class="pills">${options.map(([v, label]) => `<button class="pill ${String(b[key]) === String(v) ? "on" : ""}" data-bset="${key}" data-value="${esc(v)}">${esc(label)}</button>`).join("")}</span>`;
   const pop = state.spop === "gear" ? `<div class="infopop">
       ${row("model", chip("model", MODELS.map((m) => [m, m])))}
+      ${row("reasoning", chips)}
       ${row("repeat from", chip("from", [["extract", "extract"], ["read", "everything"]]))}
       ${row("temperature", chip("temp", [["off", "off"], [0, "0"], [0.3, "0.3"], [0.7, "0.7"], [1, "1"]]))}
       ${row("parallel", chip("parallel", [1, 2, 3, 4].map((n) => [n, String(n)])))}</div>` : "";
   const progress = stat.planned ? `<span class="progress">${stat.done} / ${stat.planned}</span>` : "";
-  return `<header><div class="head"><span class="ctrls">${play}${stepper}${chips}</span>
+  return `<header><div class="head"><span class="ctrls">${play}${stepper}</span>
     <div class="hbtns">${progress}
+      <button class="ibtn ${state.setEditing ? "on" : ""}" data-sedit title="edit set">${icon("pencil")}</button>
       <button class="ibtn" data-digest="set" ${set ? "" : "disabled"}>${icon("copy")}</button>${sweepButton()}
       <button class="ibtn ${state.logOpen ? "on" : ""}" data-blog>${icon("scroll-text")}${state.logs.some((e) => e.level === "error") ? `<span class="edot"></span>` : ""}</button>
       <button class="ibtn" data-bview>${icon(state.setView === "compact" ? "minimize" : "maximize")}</button>
