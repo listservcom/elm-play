@@ -16,7 +16,7 @@
   #topbar { position: relative; flex: none; height: var(--bar-h); background: var(--card); border-bottom: 1px solid var(--line);
             overflow: hidden; transition: height .22s cubic-bezier(.2,.8,.2,1), border-color .22s; }
   #topbar .topbar-row { height: 100%; display: grid; grid-template-columns: 1fr auto 1fr; align-items: stretch;
-            padding: 0 64px; transition: transform .22s cubic-bezier(.2,.8,.2,1); }
+            padding: 0 calc(var(--indent-r) + 44px + 14px); transition: transform .22s cubic-bezier(.2,.8,.2,1); }
   /* the view tabs sit in the middle; the selected one has a thin line on the bar's lower edge */
   #topbar .tabs { grid-column: 2; justify-self: center; display: flex; align-items: stretch; gap: 28px; }
   #topbar .tab { position: relative; display: flex; align-items: center; padding: 0 2px; text-decoration: none; color: var(--soft); }
