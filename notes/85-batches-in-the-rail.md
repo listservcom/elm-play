@@ -7,3 +7,7 @@ Smallest change: the rail's second toggle is Sets / Batches in sets mode, the wa
 What we saw: in the browser, the toggle lists the batch in the rail, picking it shows the two samples in the workspace, and the page has no errors.
 
 Keep. Open: the rail's filter does not narrow the batch list yet.
+
+## Filter (second part)
+
+The rail's filter narrows the batch list by start time or by a sample's name. Checked in the browser: "bike" keeps the batch, "zzz" hides it; no errors.

@@ -1661,8 +1661,10 @@ function drawSetBuilder() {
 // the sets rail when not editing: the sets, one row each
 // the open set's batches, newest first: picking one shows its samples in the workspace
 function drawBatchList() {
-  const cur = currentBatch();
-  setHTML($("runs"), setBatches().map((x) => {
+  const cur = currentBatch(), word = $("filter").value.toLowerCase();
+  // the filter matches a batch's start time or the name of one of its samples
+  const shown = setBatches().filter((x) => !word || x.started.toLowerCase().includes(word) || x.files.some((f) => f.toLowerCase().includes(word)));
+  setHTML($("runs"), shown.map((x) => {
     const running = state.binfo[x.id] && state.binfo[x.id].running;
     return `<button class="brow ${cur && cur.id === x.id ? "on" : ""}" data-openbatch="${esc(x.id)}">`
       + `<span class="sname">${esc(x.started.replace("T", " "))}</span><span class="snum">${running ? "running" : `${x.files.length} samples`}</span></button>`;
