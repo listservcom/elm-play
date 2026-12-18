@@ -112,3 +112,52 @@ def test_a_player_with_a_missing_prompt_is_refused_before_anything_starts(roots)
 def test_a_finished_round_is_not_running(roots):
     rid = play(roots)
     assert round.running(rid, roots / "rounds") is False
+
+
+def test_a_stopped_round_starts_no_more_turns(roots):
+    import threading
+
+    gate = threading.Event()
+    inner = fake()
+
+    def held(*a, **k):  # every model call waits until the round has been stopped
+        gate.wait(5)
+        return inner(*a, **k)
+
+    rid = round.start("trial", find_sample(roots), held, roots / "rounds", roots / "games")
+    time.sleep(0.2)
+    assert round.stop(rid, roots / "rounds") is True
+    gate.set()
+    for batch_id in round.read(rid, roots / "rounds")["batches"].values():
+        for _ in range(400):
+            if not batch.read_batch(batch_id)["running"]:
+                break
+            time.sleep(0.05)
+    assert round.running(rid, roots / "rounds") is False
+    turns = round.turns(rid, roots / "rounds")
+    assert len(turns) < 4  # the repeats never started
+    assert round.planned(rid, roots / "rounds") == len(turns)
+    assert round.stop(rid, roots / "rounds") is False  # nothing left to stop
+
+
+def test_a_player_that_has_played_cannot_change_but_gets_a_next_version(roots):
+    play(roots)
+    games = roots / "games"
+    assert "plain-0.0" in round.played(roots / "rounds")
+    p = parts.player("plain-0.0", games)
+    with pytest.raises(ValueError, match="make a new version"):
+        parts.save_player(p, played=True, root=games)
+    name = parts.next_version("plain-0.0", games)
+    assert name == "plain-0.1"
+    parts.save_player(p.model_copy(update={"name": name, "note": "next"}), played=False, root=games)
+    assert parts.player("plain-0.1", games).note == "next"
+    assert parts.next_version("plain-0.0", games) == "plain-0.2"
+
+
+def test_a_service_with_a_bad_level_or_twin_needs_is_refused(roots):
+    with pytest.raises(ValueError, match="level"):
+        parts.save_service(parts.Service(name="x", needs=[parts.Need(id="a", ask="?", level="huge")]), roots / "games")
+    with pytest.raises(ValueError, match="same id"):
+        parts.save_service(parts.Service(name="x", needs=[parts.Need(id="a", ask="?"), parts.Need(id="a", ask="!")]), roots / "games")
+    with pytest.raises(ValueError):
+        parts.save_game(parts.Game(name="../escape"), roots / "games")

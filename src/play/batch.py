@@ -28,6 +28,20 @@ SETS = Path("work/sets")
 BATCHES = Path("work/batches")
 SET_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9 _.-]{0,39}")
 MAX_REPEATS = 20
+_STOPPED: set[str] = set()  # batches asked to stop: their turns not yet started don't start
+
+
+def stop(batch_id: str, root: Path | None = None) -> bool:
+    """Stop a batch: runs not yet started don't start, and running ones stop before their next step.
+    Returns False if the batch is not running."""
+    data = read_batch(batch_id, root)
+    if not data.get("running"):
+        return False
+    _STOPPED.add(data["id"])
+    for entry in data["files"].values():
+        for name in entry["runs"]:
+            runs.request_cancel(name)
+    return True
 
 
 def set_names(root: Path | None = None) -> list[str]:
@@ -265,6 +279,8 @@ def work(folder: Path, data: dict, samples: dict[str, Path], settings: Settings,
 
     def task(fn, *args) -> None:
         try:
+            if data["id"] in _STOPPED:  # asked to stop: this run never starts
+                return
             fn(*args)
         except Exception as e:  # a failed run is in its own summary; keep the batch going
             with lock:
@@ -289,8 +305,11 @@ def work(folder: Path, data: dict, samples: dict[str, Path], settings: Settings,
     pool.shutdown()
     with lock:
         data["running"] = False
+        if data["id"] in _STOPPED:
+            data["stopped"] = True
+            _STOPPED.discard(data["id"])
         save()
-    note("info", "batch done")
+    note("info", "batch stopped" if data.get("stopped") else "batch done")
 
 
 def graphs_of(runs_made: list[str]) -> list:
@@ -343,6 +362,8 @@ def info(batch_id: str, batches: Path | None = None) -> dict:
                 }
             )
         planned = data["repeats"] - entry.get("skipped", 0)
+        if data.get("stopped"):  # a stopped batch plans only the runs it made
+            planned = len(found)
         numbers = stability.combine(graphs_of(entry["runs"]))
         out["files"][file] = {
             "runs": found,

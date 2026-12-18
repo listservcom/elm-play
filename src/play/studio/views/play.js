@@ -11,19 +11,26 @@ const P = {
   round: null,         // that round: {round, turns, tally}
   player: "",          // the player in view
   n: 1,                // which try of the turn in view
-  show: "read",        // read | json
+  show: "read",        // read | graph | json
+  lib: { services: [], players: [], samples: [], played: [] },  // what a game can use
+  service: "",         // the service open in the board's editor
+  adding: "",          // game | service | player: a new one being named in the rail
   loading: false,
 };
+
+const post = (url, body) => fetch(url, { method: "POST", body: JSON.stringify(body || {}) }).then((r) => r.json());
+const enc = encodeURIComponent;
 
 async function playLoad(name) {
   P.loading = true;
   P.games = await (await fetch("/api/play/games")).json();
+  P.lib = await (await fetch("/api/play/library")).json();
   if (!P.games.some((g) => g.name === name)) name = P.games[0] ? P.games[0].name : "";
   P.name = name; remember("play:game", name);
   P.data = name ? await (await fetch(`/api/play/games/${encodeURIComponent(name)}`)).json() : null;
   const g = P.data && P.data.game;
   if (g && !g.samples.includes(P.sample)) P.sample = g.samples[0] || "";
-  if (g && !g.players.includes(P.player)) P.player = g.players[0] || "";
+  if (g && !(P.player in P.data.players)) P.player = g.players[0] || "";
   P.roundId = P.data && P.data.rounds.includes(P.roundId) ? P.roundId : (P.data && P.data.rounds[0]) || "";
   await playLoadRound();
   P.loading = false;
@@ -42,7 +49,11 @@ function renderPlay() {
   if (!P.data && !P.loading) { playLoad(P.name).then(renderPlay); }
   setHTML($("head"), playHead());
   setHTML($("cards"), "");
-  setHTML($("pane"), playPane());
+  // the drawing is made once its box is on the page, and again only when the turn in view changes
+  if (setHTML($("pane"), playPane()) && P.tab === "rounds" && P.show === "graph" && $("graph")) {
+    const turn = playTurn();
+    if (turn && turn.full) drawGraph(turn.full);
+  }
   // the rails open and close like the other views' rails, and remember it
   $("prail").classList.toggle("collapsed", remembered("play:lrail", "open") !== "open");
   $("psheet").classList.toggle("collapsed", remembered("play:rrail", "open") !== "open");
@@ -62,7 +73,8 @@ function playHead() {
   const done = P.round ? P.round.turns.filter((t) => !t.running).length : 0;
   const busyText = busy ? `playing · ${done} of ${P.round.planned} turns done` : "play a round";
   return `<header><div class="head"><span class="htitle">${pname(g.name)} <span class="when">${sum}</span></span>`
-    + `<div class="hbtns"><button class="pbtn go" data-p="play" ${busy ? "disabled" : ""}>${busyText}</button></div></div></header>`;
+    + `<div class="hbtns">${busy ? `<button class="pbtn" data-p="stop" title="queued turns don't start; running ones stop before their next step">stop</button>` : ""}`
+    + `<button class="pbtn go" data-p="play" ${busy ? "disabled" : ""}>${busyText}</button></div></div></header>`;
 }
 
 function playPane() {
@@ -76,7 +88,9 @@ function playPane() {
 // board: the goal, and how each player did in the round in view
 function playBoard() {
   const g = P.data.game;
-  let html = `<div class="pgoal">${esc(g.goal)}</div>`;
+  let html = `<textarea class="pgoal pedit" data-p-goal placeholder="the goal of this game, in a sentence or two">${esc(g.goal)}</textarea>`;
+  html += playSetup();
+  if (P.service) html += playServiceEditor();
   if (!P.round) return html + `<div class="pnote">No rounds yet.</div>`;
   html += playProgress();
   const rows = Object.entries(P.round.tally).sort((a, b) => b[1].points - a[1].points);
@@ -91,6 +105,53 @@ function playBoard() {
     html += g.services.map((s) => `<div class="pneed"><span class="q">${esc(s)}</span><span class="a">${mine.services[s] || 0} points</span></div>`).join("");
   }
   return html;
+}
+
+// the game's setup: what it plays with, picked from what there is
+function playSetup() {
+  const g = P.data.game;
+  const pick = (kind, all, mine) => all.map((x) => `<button class="ppill ${mine.includes(x) ? "on" : ""}" data-p="pick" data-k="${kind}" data-v="${esc(x)}">${esc(x)}</button>`).join("");
+  const row = (label, pills) => `<div class="psetup"><span class="k">${label}</span><span class="pills">${pills}</span></div>`;
+  return `<div class="ph"><span class="pt">setup</span><span class="pv">click to add or take out</span></div>`
+    + row("services", pick("services", P.lib.services, g.services))
+    + row("samples", pick("samples", P.lib.samples, g.samples))
+    + row("players", pick("players", P.lib.players, g.players))
+    + row("tries", `<input class="pnum" type="number" min="1" max="20" data-p-tries value="${g.repeats}">`);
+}
+
+// a service's editor: what it is for, and its needs
+function playServiceEditor() {
+  const s = P.data.services[P.service];
+  if (!s) return "";
+  const levels = (on) => ["record", "kind", "type"].map((l) => `<option ${l === on ? "selected" : ""}>${l}</option>`).join("");
+  const needs = s.needs.map((n, i) => `<div class="pneed"><input class="a q-in" data-p-need="${i}" data-f="ask" value="${esc(n.ask)}" placeholder="a plain question">`
+    + `<span class="prow-ctl"><select data-p-need="${i}" data-f="level">${levels(n.level)}</select><button class="pmark" data-p="dropneed" data-v="${i}" title="take this need out">×</button></span></div>`).join("");
+  return `<div class="ph"><span class="pt">service · ${esc(P.service)}</span><span class="pv"><button class="ppill" data-p="closeservice">close</button></span></div>`
+    + `<div class="pneed"><input class="a q-in" data-p-about value="${esc(s.about)}" placeholder="what this service does for the person"></div>`
+    + needs + `<div class="prow-p padd" data-p="addneed"><span class="n">+ add a need</span></div>`;
+}
+
+async function playSaveGame(change) {
+  const g = { ...P.data.game };
+  change(g);
+  const r = await post(`/api/play/games/${enc(P.name)}`, { game: g });
+  if (r.error) return alert(r.error);
+  await playLoad(P.name);
+  renderPlay();
+}
+
+async function playSaveService(change) {
+  const s = structuredClone(P.data.services[P.service]);
+  change(s);
+  const r = await post(`/api/play/services/${enc(P.service)}`, { service: s });
+  if (r.error) return alert(r.error);
+  await playOpenService(P.service);
+  renderPlay();
+}
+
+async function playOpenService(name) {
+  P.service = name;
+  await playLoad(P.name);
 }
 
 // a turn's steps so far: done, the one going (pulsing), or the one that failed
@@ -128,6 +189,10 @@ function playAnswers() {
   }).join("");
 }
 
+function playTurn() {
+  return playTurns().find((t) => t.n === P.n) || playTurns()[0];
+}
+
 function playTurns() {
   return P.round ? P.round.turns.filter((t) => t.sample === P.sample && t.player === P.player) : [];
 }
@@ -138,18 +203,19 @@ function playTurnPicker() {
   const players = Object.keys(P.round.round.players);
   const who = players.length > 1 ? players.map((p) => `<button class="ppill ${p === P.player ? "on" : ""}" data-p="player" data-v="${esc(p)}">${pname(p)}</button>`).join("") : "";
   const tries = playTurns().map((t) => `<button class="ppill ${t.n === P.n ? "on" : ""}" data-p="try" data-v="${t.n}">try ${t.n}</button>`).join("");
-  const show = ["read", "json"].map((s) => `<button class="ppill ${P.show === s ? "on" : ""}" data-p="show" data-v="${s}">${s}</button>`).join("");
+  const show = ["read", "graph", "json"].map((s) => `<button class="ppill ${P.show === s ? "on" : ""}" data-p="show" data-v="${s}">${s}</button>`).join("");
   return `<div class="ppills">${who}${tries}${show}</div>`;
 }
 
 // rounds: one turn's graph as sentences, beside the answer key, with the marks a judge gives
 function playRound() {
   if (!P.round) return `<div class="pnote">No rounds yet: play one.</div>`;
-  const turn = playTurns().find((t) => t.n === P.n) || playTurns()[0];
+  const turn = playTurn();
   if (!turn) return `<div class="pnote">No turns for this sample yet.</div>`;
   let left;
   if (turn.running) left = `<div class="pnote">${playSteps(turn)}</div>`;
   else if (turn.error && !turn.graph) left = `<div class="pnote">Failed: ${esc(turn.error)}</div>`;
+  else if (P.show === "graph") left = `<div id="graph" class="pgraph" data-for="play:${esc(turn.run)}"></div>`;
   else if (P.show === "json") left = `<pre class="pjson">${esc(turn.graph ? rows(turn.graph) : "")}</pre>`;
   else left = turn.sentences.map((g) => `<div class="psubj">${esc(g.subject)}</div>`
     + g.lines.map(([p, o]) => `<div class="psent">${esc(g.subject)} <span class="p">${esc(p)}</span> ${esc(o)}</div>`).join("")).join("");
@@ -169,15 +235,19 @@ function playRound() {
 function playRail() {
   const rows = (items, on, act) => items.map(([v, n, val]) => `<div class="prow-p ${v === on ? "on" : ""}" data-p="${act}" data-v="${esc(v)}"><span class="n">${esc(n)}</span><span class="v">${esc(val || "")}</span></div>`).join("");
   // the toggle sits at the left of the header, like the run view's list
+  // a quiet "+ new" row, or, while naming one, an input in its place
+  const adder = (kind) => P.adding === kind
+    ? `<div class="prow-p"><input class="pnew" data-p-new="${kind}" placeholder="${kind === "player" ? "a name like events-0.0" : "a name"}" autofocus></div>`
+    : `<div class="prow-p padd" data-p="add" data-v="${kind}"><span class="n">+ new ${kind}</span></div>`;
   let html = `<div class="bar"><span class="ends"><button class="ibtn" data-p="lrail" title="hide or show the list">${icon("panel")}</button></span></div>`
-    + `<div class="plabel">games</div>` + rows(P.games.map((g) => [g.name, g.name, ""]), P.name, "game");
+    + `<div class="plabel">games</div>` + rows(P.games.map((g) => [g.name, g.name, ""]), P.name, "game") + adder("game");
   if (!P.data) return html;
   const g = P.data.game;
   if (P.tab === "rounds") {
     html += `<div class="plabel">rounds</div>` + rows(P.data.rounds.map((r) => [r, shortRound(r), ""]), P.roundId, "round");
   } else if (P.tab === "board") {
-    html += `<div class="plabel">services</div>` + rows(g.services.map((s) => [s, s, `${P.data.services[s].needs.length} needs`]), "", "service");
-    html += `<div class="plabel">players</div>` + rows(g.players.map((p) => [p, p, ""]), P.player, "player");
+    html += `<div class="plabel">services</div>` + rows(P.lib.services.map((s) => [s, s, g.services.includes(s) ? "in game" : ""]), P.service, "service") + adder("service");
+    html += `<div class="plabel">players</div>` + rows(P.lib.players.map((p) => [p, p, P.lib.played.includes(p) ? "played" : ""]), P.player, "player") + adder("player");
   }
   if (P.tab !== "board") {
     html += `<div class="plabel">samples</div>` + rows(g.samples.map((s) => {
@@ -197,17 +267,49 @@ function playSheet() {
   let html = `<div class="bar"><span class="pt">player</span><span class="ends"><button class="ibtn" data-p="rrail" title="hide or show the player">${icon("panel-right")}</button></span></div>`;
   if (!p) return html;
   const s = p.settings, t = P.round && P.round.tally[P.player];
+  const locked = P.lib.played.includes(P.player);
   const step = (x) => `${x.model} · ${x.reasoning} · ${x.base}${x.addon ? " + " + x.addon : ""}`;
-  html += `<div class="psheet-head"><div class="nm">${pname(P.player)}</div><div class="note">${esc(p.note || "")}</div></div>`;
-  html += `<div class="pkv"><span class="k">told</span><span class="v">${esc(p.told)}</span><span class="k">transcribe</span><span class="v">${esc(step(s.transcribe))}</span><span class="k">extract</span><span class="v">${esc(step(s.extract))}</span></div>`;
+  if (locked) {
+    html += `<div class="psheet-head"><div class="nm">${pname(P.player)}</div><div class="note">${esc(p.note || "")}</div></div>`;
+    html += `<div class="pkv"><span class="k">told</span><span class="v">${esc(p.told)}</span><span class="k">transcribe</span><span class="v">${esc(step(s.transcribe))}</span><span class="k">extract</span><span class="v">${esc(step(s.extract))}</span></div>`;
+    html += `<div class="pnote">This version has played, so it stays as it is. <button class="ppill" data-p="version">new version</button></div>`;
+  } else {
+    html += `<div class="psheet-head"><div class="nm">${pname(P.player)}</div><input class="pedit note" data-p-pl="note" value="${esc(p.note || "")}" placeholder="what this version tries"></div>`;
+    html += `<div class="pkv">${playPlayerFields(p)}</div>`;
+  }
   if (t) html += `<div class="plabel">this round</div><div class="pkv"><span class="k">points</span><span class="v">${t.points}</span><span class="k">marks</span><span class="v">${t.met} met · ${t.half} half · ${t.missed} missed</span>`
     + `<span class="k">judged</span><span class="v">${t.judged} of ${t.turns} turns</span><span class="k">tokens</span><span class="v">${t.input_tokens} in · ${t.output_tokens} out</span><span class="k">time</span><span class="v">${t.seconds.toFixed(1)}s</span></div>`;
   return html;
 }
 
+// a player's settings as quiet selects: told, then model, reasoning, base and add-on for each tool
+function playPlayerFields(p) {
+  const opt = (list, on, none) => (none ? [`<option value="" ${!on ? "selected" : ""}>${none}</option>`] : []).concat(list.map((x) => `<option ${x === on ? "selected" : ""}>${esc(x)}</option>`)).join("");
+  const names = (tool, section) => ((state.prompts && state.prompts[tool] && state.prompts[tool][section]) || []).map((v) => v.name);
+  let out = `<span class="k">told</span><select data-p-pl="told">${opt(["nothing", "record", "kind", "type"], p.told)}</select>`;
+  for (const tool of ["transcribe", "extract"]) {
+    const x = p.settings[tool];
+    out += `<span class="k sect">${tool}</span><span></span>`
+      + `<span class="k">model</span><select data-p-pl="${tool}.model">${opt(MODELS, x.model)}</select>`
+      + `<span class="k">reasoning</span><select data-p-pl="${tool}.reasoning">${opt(LEVELS, x.reasoning)}</select>`
+      + `<span class="k">base</span><select data-p-pl="${tool}.base">${opt(names(tool, "base"), x.base)}</select>`
+      + `<span class="k">add-on</span><select data-p-pl="${tool}.addon">${opt(names(tool, "addon"), x.addon, "none")}</select>`;
+  }
+  return out;
+}
+
+async function playSavePlayer(change) {
+  const p = structuredClone(P.data.players[P.player]);
+  change(p);
+  const r = await post(`/api/play/players/${enc(P.player)}`, { player: p });
+  if (r.error) return alert(r.error);
+  await playLoad(P.name);
+  renderPlay();
+}
+
 // a verdict is saved whole: every mark of the turn in view, and its note
 async function playSaveVerdict(change) {
-  const turn = playTurns().find((t) => t.n === P.n) || playTurns()[0];
+  const turn = playTurn();
   if (!turn) return;
   const v = turn.verdict || { needs: {}, note: "" };
   const next = { needs: { ...v.needs }, note: v.note || "" };
@@ -234,10 +336,29 @@ async function playClick(e) {
     case "try": P.n = Number(v); break;
     case "open": P.sample = el.dataset.s; P.player = el.dataset.who; P.n = Number(v); P.tab = "rounds"; remember("play:tab", "rounds"); break;
     case "show": P.show = v; break;
-    case "service": break;
+    case "service": await playOpenService(v); P.tab = "board"; break;
+    case "closeservice": P.service = ""; break;
+    case "add": P.adding = v; renderPlay(); { const i = $("prail").querySelector("[data-p-new]"); if (i) i.focus(); } return;
+    case "pick": return playSaveGame((g) => { const k = el.dataset.k; g[k] = g[k].includes(v) ? g[k].filter((x) => x !== v) : [...g[k], v]; });
+    case "addneed": return playSaveService((s) => {
+      const taken = new Set(s.needs.map((n) => n.id));
+      let i = s.needs.length + 1; while (taken.has(`n${i}`)) i++;
+      s.needs.push({ id: `n${i}`, ask: "", level: "record" });
+    });
+    case "dropneed": return playSaveService((s) => { s.needs.splice(Number(v), 1); });
+    case "version": {
+      const r = await post(`/api/play/players/${enc(P.player)}/version`);
+      if (r.error) return alert(r.error);
+      P.player = r.player; await playLoad(P.name);
+      break;
+    }
     case "lrail": remember("play:lrail", $("prail").classList.contains("collapsed") ? "open" : "closed"); break;
     case "rrail": remember("play:rrail", $("psheet").classList.contains("collapsed") ? "open" : "closed"); break;
     case "mark": return playSaveVerdict((x) => { x.needs[el.dataset.k] = x.needs[el.dataset.k] === v ? undefined : v; if (!x.needs[el.dataset.k]) delete x.needs[el.dataset.k]; });
+    case "stop":
+      await fetch(`/api/play/rounds/${encodeURIComponent(P.roundId)}/stop`, { method: "POST" });
+      await playLoadRound();
+      break;
     case "play": {
       const r = await (await fetch(`/api/play/games/${encodeURIComponent(P.name)}/round`, { method: "POST" })).json();
       if (r.error) { alert(r.error); return; }
@@ -260,7 +381,34 @@ async function playChange(e) {
     $("prail")._html = null; setHTML($("prail"), playRail());
     return;
   }
-  if (e.target.closest("[data-p-note]")) playSaveVerdict((x) => { x.note = e.target.value; });
+  if (e.target.closest("[data-p-note]")) return playSaveVerdict((x) => { x.note = e.target.value; });
+  const t = e.target, val = t.value;
+  if (t.matches("[data-p-goal]")) return playSaveGame((g) => { g.goal = val.trim(); });
+  if (t.matches("[data-p-tries]")) return playSaveGame((g) => { g.repeats = Math.max(1, Math.min(20, Number(val) || 1)); });
+  if (t.matches("[data-p-about]")) return playSaveService((s) => { s.about = val.trim(); });
+  if (t.matches("[data-p-need]")) return playSaveService((s) => { s.needs[Number(t.dataset.pNeed)][t.dataset.f] = t.dataset.f === "ask" ? val.trim() : val; });
+  if (t.matches("[data-p-pl]")) return playSavePlayer((p) => {
+    const [a, b] = t.dataset.pPl.split(".");
+    if (b) p.settings[a][b] = val || null; else p[a] = val;
+  });
+  if (t.matches("[data-p-new]")) return playCreate(t.dataset.pNew, val.trim());
+}
+
+// a new game, service or player: games start empty, services with no needs, players from the run view's settings
+async function playCreate(kind, name) {
+  P.adding = "";
+  if (!name) return renderPlay();
+  const taken = kind === "game" ? P.games.map((g) => g.name) : P.lib[kind + "s"];
+  if (taken.includes(name)) { alert(`there is already a ${kind} called ${name}`); return renderPlay(); }
+  const body = kind === "game" ? { game: { goal: "", services: [], samples: [], players: [], repeats: 3 } }
+    : kind === "service" ? { service: { about: "", needs: [] } }
+    : { player: { note: "", told: "nothing", settings: structuredClone(state.settings) } };
+  const r = await post(`/api/play/${kind}s/${enc(name)}`, body);
+  if (r.error) { alert(r.error); return renderPlay(); }
+  if (kind === "game") await playLoad(name);
+  else if (kind === "service") { await playOpenService(name); }
+  else { P.player = name; await playLoad(P.name); }
+  renderPlay();
 }
 
 ["main", "prail", "psheet"].forEach((id) => {

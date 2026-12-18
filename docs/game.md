@@ -36,13 +36,17 @@ players, and each sample's answer key. What a round makes is kept in `work/round
 ignores: delete it to start the results fresh. See [play.md](play.md) for every file.
 
 1. **Set up.** A game names its goal, services, samples and players. A player is a named,
-   versioned setup, like `plain-0.0`. To try a change, make the next version, like `plain-0.1`,
-   and say why in its note.
+   versioned setup, like `plain-0.0`. All of it can be made and edited in the play view's board
+   (or as files). A new player starts from the run view's settings. A player can be edited until
+   it has played; then "new version" copies it to the next version, like `plain-0.1`, to change.
+   Say why in its note.
 2. **Play a round.** Every player plays every sample a few times (3 by default), in the studio's
    play view or with `play round <game>`. What shows up every time is what the model sees; what
-   changes is noise, or a sign the prompt is unclear.
+   changes is noise, or a sign the prompt is unclear. The board shows each turn's steps as it
+   goes. Stop ends a round: turns not yet started don't start, and running ones stop before
+   their next step.
 3. **Judge.** For each turn, mark each need met, half met or missed, and add a note. In the
-   studio that's the rounds tab. A need counts for a sample only where its answer key has an
+   studio that's the rounds tab, where each turn reads as sentences, a drawing, or json. A need counts for a sample only where its answer key has an
    answer, so a passport isn't scored on money.
 4. **Read the report.** `play report` writes `work/rounds/<id>/report.md`: the tally, then each
    turn's graph as sentences beside the answer key and the verdict. It's written for you or an

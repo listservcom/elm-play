@@ -39,7 +39,7 @@ any earlier run's output: the steps before it are copied, and only the rest runs
 | `sweep.py` | Clears runs, the archive, batches and logs. It keeps samples, sets and prompts. |
 | `ask/` | Sends a question to a model and returns the answer. `ask/__init__.py` picks the company from the model's name, and `anthropic.py` and `openai.py` each do the sending. |
 | `game/parts.py` | The parts of a game, as files in `games/`: games, services, players, answer keys. |
-| `game/round.py` | A round: one batch per player, the turns, and the verdicts. |
+| `game/round.py` | A round: one batch per player, the turns, the verdicts, stopping, and which players have played. |
 | `game/report.py` | A round in readable form: graphs as sentences, a tally, `report.md`. |
 | `studio/server.py` | The local web server for the studio, with its JSON routes. |
 | `studio/play_api.py` | The play view's routes, under `/api/play/`. |

@@ -1,10 +1,16 @@
 """The play view's routes, under /api/play/. The server hands these paths here.
 
     GET  /api/play/games                    the games: name and goal
+    GET  /api/play/library                  what a game can use: services, players, samples; who has played
+    POST /api/play/games/<game>             save a game (a new one if the name is free): {game}
+    POST /api/play/services/<service>       save a service: {service}
+    POST /api/play/players/<player>         save a player that has not played yet: {player}
+    POST /api/play/players/<player>/version copy a player to its next version: {"player": new name}
     GET  /api/play/games/<game>             a game with its services, players, answer keys and rounds
     POST /api/play/games/<game>/round       play a round: {"round": id}
     GET  /api/play/rounds/<id>              a round: its turns (with sentences), verdicts and tally
     POST /api/play/rounds/<id>/verdict      save a verdict: {player, run, needs, note}
+    POST /api/play/rounds/<id>/stop         stop a round: queued turns don't start, running ones stop
     GET  /api/play/rounds/<id>/report       the round's report.md, written fresh
     POST /api/play/answers/<sample>         save a sample's answer key
 """
@@ -23,6 +29,11 @@ def get(path: str) -> object:
     p = _split(path)
     if p == ["games"]:
         return [{"name": n, "goal": parts.game(n).goal} for n in parts.game_names()]
+    if p == ["library"]:
+        from play.studio import server  # here, not at the top: the server imports this file
+
+        return {"services": parts.service_names(), "players": parts.player_names(),
+                "samples": server.sample_names(), "played": sorted(round.played())}
     if len(p) == 2 and p[0] == "games":
         return game(p[1])
     if len(p) == 2 and p[0] == "rounds":
@@ -41,6 +52,22 @@ def post(path: str, body: dict) -> object:
     if len(p) == 3 and p[0] == "rounds" and p[2] == "verdict":
         round.save_verdict(p[1], body["player"], body["run"], body.get("needs", {}), body.get("note", ""))
         return {"saved": True}
+    if len(p) == 2 and p[0] == "games":
+        parts.save_game(parts.Game(**(body.get("game") or {}) | {"name": p[1]}))
+        return {"saved": p[1]}
+    if len(p) == 2 and p[0] == "services":
+        parts.save_service(parts.Service(**(body.get("service") or {}) | {"name": p[1]}))
+        return {"saved": p[1]}
+    if len(p) == 2 and p[0] == "players":
+        parts.save_player(parts.Player(**(body.get("player") or {}) | {"name": p[1]}), p[1] in round.played())
+        return {"saved": p[1]}
+    if len(p) == 3 and p[0] == "players" and p[2] == "version":
+        old = parts.player(p[1])
+        name = parts.next_version(p[1])
+        parts.save_player(old.model_copy(update={"name": name}), False)
+        return {"player": name}
+    if len(p) == 3 and p[0] == "rounds" and p[2] == "stop":
+        return {"stopped": round.stop(p[1])}
     if len(p) == 2 and p[0] == "answers":
         parts.save_answers(p[1], body.get("answers", {}))
         return {"saved": True}
@@ -49,8 +76,9 @@ def post(path: str, body: dict) -> object:
 
 def game(name: str) -> dict:
     g = parts.game(name)
-    services = {s: parts.service(s).model_dump() for s in g.services}
-    players = {p: parts.player(p).model_dump(mode="json") for p in g.players}
+    # every service and player there is, not only the game's, so the page can show and edit any of them
+    services = {s: parts.service(s).model_dump() for s in parts.service_names()}
+    players = {p: parts.player(p).model_dump(mode="json") for p in parts.player_names()}
     mine = [r for r in round.round_ids() if round.read(r).get("game") == name]
     return {
         "game": g.model_dump(),
@@ -58,6 +86,7 @@ def game(name: str) -> dict:
         "players": players,
         "answers": {s: parts.answers(s) for s in g.samples},
         "rounds": mine,
+        "played": sorted(round.played()),
     }
 
 
@@ -74,7 +103,8 @@ def round_view(round_id: str) -> dict:
                 pass
         turns.append(t | {
             "sentences": report.sentences(graph) if graph else [],
-            "graph": graph.model_dump(mode="json", by_alias=True) if graph else None,
+            "graph": graph.model_dump(mode="json", by_alias=True) if graph else None,  # short keys, for json
+            "full": graph.model_dump(mode="json") if graph else None,  # clear keys, for the drawing
             "verdict": marks.get((t["player"], t["run"])),
         })
     return {"round": data, "running": round.running(round_id), "planned": round.planned(round_id),

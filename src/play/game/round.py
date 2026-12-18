@@ -65,6 +65,11 @@ def start(
     return folder.name
 
 
+def played(root: Path = ROUNDS) -> set[str]:
+    """The players that have played in any round: they don't change any more."""
+    return {name for rid in round_ids(root) for name in read(rid, root).get("players", {})}
+
+
 def round_ids(root: Path = ROUNDS) -> list[str]:
     return sorted((p.parent.name for p in root.glob("*/round.json")), reverse=True)
 
@@ -85,6 +90,17 @@ def running(round_id: str, root: Path = ROUNDS, batches: Path | None = None) -> 
         except FileNotFoundError:
             continue
     return False
+
+
+def stop(round_id: str, root: Path = ROUNDS, batches: Path | None = None) -> bool:
+    """Stop every player's batch. Returns True if anything was still going."""
+    stopped = False
+    for batch_id in read(round_id, root)["batches"].values():
+        try:
+            stopped = batch.stop(batch_id, batches) or stopped
+        except FileNotFoundError:
+            continue
+    return stopped
 
 
 def planned(round_id: str, root: Path = ROUNDS, batches: Path | None = None) -> int:

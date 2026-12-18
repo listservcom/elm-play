@@ -11,6 +11,7 @@ answer key has an answer for it, so a passport is not scored on money.
 """
 
 import json
+import re
 from pathlib import Path
 
 from pydantic import BaseModel
@@ -18,6 +19,7 @@ from pydantic import BaseModel
 from play.settings import Settings
 
 GAMES = Path("games")
+NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,39}")
 LEVELS = ("record", "kind", "type")
 
 
@@ -71,6 +73,14 @@ def _clean(name: str) -> str:
     return name
 
 
+def new_name(name: str) -> str:
+    """A name for something new: letters, digits, dots, dashes, underscores; up to 40."""
+    name = name.strip()
+    if not NAME.fullmatch(name):
+        raise ValueError(f"{name!r}: use letters, digits, '.', '-' or '_' (up to 40)")
+    return name
+
+
 def game_names(root: Path = GAMES) -> list[str]:
     return sorted(p.stem for p in root.glob("*.json"))
 
@@ -93,6 +103,50 @@ def player(name: str, root: Path = GAMES) -> Player:
 def answers(sample: str, root: Path = GAMES) -> Answers:
     path = root / "answers" / f"{_clean(sample)}.json"
     return _read(path) if path.exists() else {}
+
+
+def service_names(root: Path = GAMES) -> list[str]:
+    return sorted(p.stem for p in (root / "services").glob("*.json"))
+
+
+def player_names(root: Path = GAMES) -> list[str]:
+    return sorted(p.stem for p in (root / "players").glob("*.json"))
+
+
+def save_game(g: Game, root: Path = GAMES) -> None:
+    _write(root / f"{new_name(g.name)}.json", g.model_dump(exclude={"name"}))
+
+
+def save_service(s: Service, root: Path = GAMES) -> None:
+    ids = [n.id for n in s.needs]
+    if len(ids) != len(set(ids)):
+        raise ValueError("two needs have the same id")
+    for n in s.needs:
+        if n.level not in LEVELS:
+            raise ValueError(f"{n.id}: the level is one of {', '.join(LEVELS)}")
+    _write(root / "services" / f"{new_name(s.name)}.json", s.model_dump(exclude={"name"}))
+
+
+def save_player(p: Player, played: bool, root: Path = GAMES) -> None:
+    """Save a player. One that has played in a round is never changed: make the next version instead."""
+    if played:
+        raise ValueError(f"{p.name} has played, so it can't change: make a new version")
+    _write(root / "players" / f"{new_name(p.name)}.json", p.model_dump(mode="json", exclude={"name"}))
+
+
+def next_version(name: str, root: Path = GAMES) -> str:
+    """The next free version of a player's name: plain-0.0 -> plain-0.1, events -> events-0.1."""
+    m = re.fullmatch(r"(.*?)([-_]?)(\d+)\.(\d+)", name)
+    if m:  # keep the separator the name already has
+        stem, sep, major, minor = m.group(1), m.group(2), int(m.group(3)), int(m.group(4))
+    else:
+        stem, sep, major, minor = name, "-", 0, 0
+    taken = set(player_names(root))
+    while True:
+        minor += 1
+        candidate = f"{stem}{sep}{major}.{minor}"
+        if candidate not in taken:
+            return candidate
 
 
 def save_answers(sample: str, data: Answers, root: Path = GAMES) -> None:
