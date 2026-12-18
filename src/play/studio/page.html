@@ -44,12 +44,13 @@
   body[data-view="design"] #drail.collapsed #toolslist { display: none; }
   body[data-view="design"] #rail { display: none !important; }
   body[data-view="design"] #sgear { display: none; }
-  /* the design view: the right rail is open only while a prompt's notes are shown; it holds the notes and nothing else */
-  body[data-view="design"] #steps { display: none; width: 290px; }
-  body[data-view="design"][data-notes="open"] #steps { display: flex; }
-  body[data-view="design"] #steps.collapsed { width: 290px; }
-  body[data-view="design"] #steps .bar .ends, body[data-view="design"] #steps .rsec:not(#secDNotes) { display: none; }
-  body[data-view="design"] #steps.collapsed .rsec#secDNotes { display: flex; }
+  /* the design view keeps the right rail as part of the shell: it holds the prompt's notes, or an empty note.
+     Only its collapse toggle shows in its header; the run's workflow, settings and log buttons do not */
+  body[data-view="design"] #steps #wflow, body[data-view="design"] #steps #blog, body[data-view="design"] #steps .rsec:not(#secDNotes) { display: none; }
+  /* in design the rail header keeps its buttons at the right: the notes, then the rail's toggle */
+  body[data-view="design"] #steps .bar { justify-content: flex-end; }
+  #dnotesBtn { display: none; }
+  body[data-view="design"] #dnotesBtn { display: flex; }
   body[data-view="design"] #secDNotes { flex: 1 1 auto; max-height: none; }
   #toolslist { flex: 1; min-height: 0; overflow-y: auto; padding: 6px 0; }
   button { font: inherit; color: inherit; cursor: pointer; }
@@ -576,7 +577,7 @@
 </main>
 <aside id="steps">
   <div class="bar">
-    <span class="ends"><button class="ibtn" id="wflow" data-icon="workflow" title="workflow" hidden></button><button class="ibtn" id="sgear" data-icon="gear" title="settings"></button><button class="ibtn" id="blog" hidden title="log"></button></span>
+    <span class="ends"><button class="ibtn" id="wflow" data-icon="workflow" title="workflow" hidden></button><button class="ibtn" id="sgear" data-icon="gear" title="settings"></button><button class="ibtn" id="blog" hidden title="log"></button><button class="ibtn" id="dnotesBtn" data-icon="notebook-pen" title="notes"></button></span>
     <span class="ends"><button class="ibtn" id="stoggle" data-icon="panel-right" title="hide or show steps"></button></span>
   </div>
   <section class="col rsec" id="secDNotes" hidden><div class="pbody" id="dnotes"></div></section>
@@ -665,7 +666,6 @@ const state = {
   workview: remembered("workview", "run"),              // design or run
   designTool: remembered("designTool", "transcribe"),   // the tool the design view edits
   topOpen: remembered("topbar", "open") !== "closed",   // the top bar, shown or hidden by its fab
-  notesRail: remembered("notesRail", "") === "open",  // the notes rail beside a prompt; kept between visits
   railMode: remembered("railMode", "files"),  // files or runs
   appMode: remembered("appMode", "work"),     // work (one file at a time) or sets (batches)
   setEditing: false,                          // in sets, the rail shows the builder (true) or the list of sets
@@ -682,6 +682,7 @@ const state = {
   setFile: remembered("setFile", ""),         // sets: the file whose combined graph is open
   stable: {},                                 // sets: the combined graph per file, with the key it was loaded for
   railConfig: remembered("railConfig", "no") === "yes",  // the right rail shows its settings under the workflow
+  designNotes: remembered("designNotes", "open") === "open",  // the design view's right rail: the prompt's notes, open or closed
   wflowOpen: remembered("wflow", "yes") === "yes",       // the right rail shows the tool cards at the top
   spop: null,                                 // an open sets popup: gear or list
   sweepArmed: false,                          // the sweep button was clicked once
@@ -775,11 +776,11 @@ function renderDesign() {
   if (hasPrompt && state.settingsTab === "prompt") body = `<div class="editor flush">${promptPanel(tool)}</div>`;
   else if (state.settings[tool]) body = `<div class="editor">${configBody(tool)}</div>`;
   setHTML($("pane"), body);
-  // the notes of the prompt in view, in the right rail, while the notes button is on
-  const notesOn = hasPrompt && state.settingsTab === "prompt" && state.notesRail && state.promptPart !== "full";
-  document.body.dataset.notes = notesOn ? "open" : "";
-  $("secDNotes").hidden = !notesOn;
-  setHTML($("dnotes"), notesOn ? notesRailHTML(tool) : "");
+  // the notes of the prompt in view, in the right rail, while the notes button is on; otherwise the rail says so
+  const notesOn = hasPrompt && state.settingsTab === "prompt" && state.promptPart !== "full";
+  $("dnotesBtn").classList.toggle("on", state.designNotes);
+  $("secDNotes").hidden = !state.designNotes;
+  setHTML($("dnotes"), notesOn ? notesRailHTML(tool) : `<div class="rail-head"><span>notes</span></div><div class="empty">No notes for this view.</div>`);
 }
 $("drail").addEventListener("click", (e) => {
   const b = e.target.closest("[data-design-tool]");
@@ -806,6 +807,7 @@ function setSteps(open) {
 setSteps(remembered("stepsRail", "open") === "open");
 $("stoggle").onclick = () => setSteps($("steps").classList.contains("collapsed"));
 // workflow, settings and log each toggle their own pane in the rail; a closed pane takes no room
+$("dnotesBtn").onclick = () => { state.designNotes = !state.designNotes; remember("designNotes", state.designNotes ? "open" : "closed"); renderAll(); };
 $("sgear").onclick = () => { state.railConfig = !state.railConfig; remember("railConfig", state.railConfig ? "yes" : "no"); renderAll(); };
 $("wflow").onclick = () => { state.wflowOpen = !state.wflowOpen; remember("wflow", state.wflowOpen ? "yes" : "no"); renderAll(); };
 $("mode").onclick = () => {
@@ -1516,11 +1518,6 @@ async function mainClick(e) {
     state.newNote = el.dataset.noteAdd; $("pane")._html = null; renderAll();
     setTimeout(() => { const n = document.querySelector("[data-newnote]"); if (n) n.focus(); }, 0);
     return;
-  }
-  if ((el = hit("[data-notes-toggle]"))) {
-    state.notesRail = !state.notesRail;
-    remember("notesRail", state.notesRail ? "open" : "");
-    $("pane")._html = null; renderAll(); return;
   }
   if ((el = hit("[data-clone]"))) return cloneVariant(el.dataset.clone);
   if ((el = hit("[data-delete]"))) return deleteVariant(el.dataset.delete);
