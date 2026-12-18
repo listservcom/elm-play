@@ -5,6 +5,7 @@
 <title>play studio</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script src="https://cdn.jsdelivr.net/npm/cytoscape@3.30.2/dist/cytoscape.min.js"></script>
+<script src="/ui/cytoscape-fcose.js"></script>
 <link rel="stylesheet" href="/ui/tokens.css">
 <link rel="stylesheet" href="/ui/shell.css">
 <style>
@@ -48,6 +49,9 @@
   #toolslist .tool-icons .ico.on { color: var(--accent); }
   /* the right rail closed: the run's tools as icons, the same as the design rail; the other panes are hidden */
   #rtoolIcons { display: none; }
+  /* the tool that is working pulses gently while its icon shows */
+  @keyframes tool-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+  #rtoolIcons .ico.running { animation: tool-pulse 1.6s ease-in-out infinite; color: var(--accent); }
   aside#steps.collapsed #rtoolIcons { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px 0; }
   aside#steps.collapsed #rtoolIcons .ico.on { color: var(--accent); }
   body[data-view="design"] #rail { display: none !important; }
@@ -716,7 +720,7 @@ const state = {
   showEdgeLabels: remembered("showEdgeLabels", "yes") === "yes", // drawn: show each edge's label
   rotateLabels: remembered("rotateLabels", "yes") === "yes", // drawn: edge labels turn to follow their edge
   rail: false, // drawn: the graph settings rail is open (the drawing then shows a sample)
-  set: { nodeSize: remembered("nodeSize", "medium"), nodeColor: remembered("nodeColor", "accent"), labelSize: remembered("labelSize", "medium"), labelFade: remembered("labelFade", "always") },
+  set: { nodeSize: remembered("nodeSize", "medium"), nodeColor: remembered("nodeColor", "accent"), labelSize: remembered("labelSize", "medium"), labelFade: remembered("labelFade", "always"), layout: remembered("layout", "spaced") },
   problem: null, // drawn: the missing id picked in the rail; its edges stay lit (not remembered)
   focus: remembered("focus", "no") === "yes", // drawn: dim everything but the selection's neighbours
 };
@@ -857,7 +861,9 @@ function stepRan(key) { return !!state.info && key in state.info.steps; }
 function renderRail() {
   const cards = !!state.info && state.appMode !== "sets" && state.main !== "archive";
   // the tools as icons, for when the rail is closed: each one selects its tool, as its card does
-  setHTML($("rtoolIcons"), TOOLS.map((t) => iconButton(TOOL_ICONS[t.key], "m", `data-tool="${t.key}" title="${esc(t.t)}"`, state.tool === t.key ? "on" : "")).join(""));
+  // the tool that is working pulses in this list
+  const working = state.info && state.info.summary.running ? state.info.summary.steps.at(-1) : null;
+  setHTML($("rtoolIcons"), TOOLS.map((t) => iconButton(TOOL_ICONS[t.key], "m", `data-tool="${t.key}" title="${esc(t.t)}"`, `${state.tool === t.key ? "on" : ""} ${working === t.key ? "running" : ""}`)).join(""));
   // the design view's notes section is not part of the run's rail
   $("secDNotes").hidden = true;
   const wflow = $("wflow");
@@ -1575,6 +1581,7 @@ async function mainClick(e) {
     const key = el.dataset.setting;
     state.set[key] = el.dataset.value;
     remember(key, el.dataset.value);
+    if (key === "layout") return renderAll(); // a new layout is drawn fresh, with its own saved positions
     if ($("graph") && $("graph")._cy) $("graph")._cy.style(graphStyle());
     el.closest(".set-row").querySelectorAll("[data-setting]").forEach((b) => b.classList.toggle("on", b === el));
     $("pane")._html = paneHTML();

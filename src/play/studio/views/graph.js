@@ -1,3 +1,5 @@
+// the fcose layout is loaded by the page before this file: register it with cytoscape once
+if (window.cytoscape && window.cytoscapeFcose) window.cytoscape.use(window.cytoscapeFcose);
 // the studio's graph view: the drawing, its header controls, the settings rail, and the sample.
 // Loaded before the page's main script; it uses the page's state and helpers as globals.
 
@@ -60,6 +62,17 @@ function settingsRailHTML() {
   return railHeadHTML("graph settings", "data-rail-toggle") + `<div class="rail-body set-rows">${rows}${follow}</div>`;
 }
 
+// a fresh layout, as the settings choose it. spaced and compact are fcose, which keeps linked nodes close and includes
+// each label's size; rings puts the most-connected nodes in the middle with the rest on one evenly spaced ring
+function freshLayout(kind, degree, maxDegree) {
+  const rings = { name: "concentric", animate: false, fit: false, padding: 40, minNodeSpacing: 36, avoidOverlap: true,
+    concentric: (n) => ((degree.get(n.id().slice(5)) || 0) === maxDegree ? 1 : 0), levelWidth: () => 1 };
+  if (kind === "rings" || !window.cytoscapeFcose) return rings;
+  const base = { animate: false, fit: false, padding: 40, randomize: true, nodeDimensionsIncludeLabels: true };
+  if (kind === "compact") return { name: "fcose", ...base, quality: "default", idealEdgeLength: 90, nodeSeparation: 60 };
+  return { name: "fcose", ...base, quality: "proof", idealEdgeLength: 120, nodeSeparation: 90, nodeRepulsion: 12000 };
+}
+
 // labels on the drawing are cut to LABEL_MAX characters; the full caption shows on hover
 const LABEL_MAX = 24;
 // what an item shows as its text: its id, its label, or both
@@ -70,7 +83,7 @@ const labelOf = (ele) => {
 };
 const shortLabel = (s) => (s && s.length > LABEL_MAX ? s.slice(0, LABEL_MAX - 1) + "…" : s || "");
 // the drawing's layout and view are kept per graph, so redrawing (for a switch) keeps them where they were
-const layoutKey = () => "layout:" + ($("graph").dataset.for || "graph");
+const layoutKey = () => "layout:" + ($("graph").dataset.for || "graph") + ":" + state.set.layout;
 const savedLayout = () => { try { return JSON.parse(localStorage.getItem(layoutKey()) || "null"); } catch { return null; } };
 let layoutSaveTimer = null;
 function saveLayout(cy) {
@@ -97,6 +110,7 @@ function focusButtonInPlace() {
 const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 // the graph settings: the value kept in state.set maps to a size, colour or fade here
 const SETTINGS = [
+  { key: "layout", label: "layout", options: [["spaced", "spaced"], ["compact", "compact"], ["rings", "rings"]] },
   { key: "nodeSize", label: "node size", options: [["small", "small"], ["medium", "medium"], ["large", "large"]] },
   { key: "nodeColor", label: "node colour", options: [["accent", "accent"], ["orange", "orange"], ["green", "green"], ["red", "red"]] },
   { key: "labelSize", label: "label size", options: [["small", "small"], ["medium", "medium"], ["large", "large"]] },
@@ -178,9 +192,7 @@ function drawGraph(g) {
   const maxDegree = Math.max(0, ...degree.values());
   const layout = placed
     ? { name: "preset", positions: (n) => saved.nodes[n.id().slice(5)], fit: false }
-    : { name: "concentric", animate: false, fit: false, padding: 40, minNodeSpacing: 36, avoidOverlap: true,
-        // the most-connected nodes go in the middle; every other node is on one outer ring, evenly spaced
-        concentric: (n) => ((degree.get(n.id().slice(5)) || 0) === maxDegree ? 1 : 0), levelWidth: () => 1 };
+    : freshLayout(state.set.layout, degree, maxDegree);
 
   const tip = document.createElement("div");
   tip.className = "gtip"; tip.hidden = true;
