@@ -44,9 +44,6 @@
   body[data-view="design"] #drail.collapsed #toolslist { display: none; }
   body[data-view="design"] #rail { display: none !important; }
   body[data-view="design"] #sgear { display: none; }
-  .dsec { padding: 12px 18px; border-bottom: 1px solid var(--line); }
-  .dsec h3 { margin: 0 0 6px; font-size: 12px; font-weight: 500; color: var(--soft); }
-  .usedrow { display: block; padding: 4px 0; font-size: 13px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #toolslist { flex: 1; min-height: 0; overflow-y: auto; padding: 6px 0; }
   .drow { display: flex; width: 100%; align-items: baseline; gap: 10px; border: 0; background: none; color: var(--soft);
           font: inherit; font-size: 13px; text-align: left; padding: 8px 18px; }
@@ -114,9 +111,9 @@
           border: 1px solid var(--line); border-radius: 99px; font-size: 12px; background: var(--card); }
   .chip button { border: 0; background: none; color: var(--soft); display: flex; padding: 0; }
   .chip button:hover { color: var(--ink); }
-  .file { padding: 10px 18px; border-bottom: 1px solid var(--line); cursor: pointer; border-left: 3px solid transparent; }
+  .file { padding: 10px 18px; border-bottom: 1px solid var(--line); cursor: pointer; border-right: 3px solid transparent; }
   .file:hover { background: var(--hover); }
-  .file.on { background: var(--accent-soft); border-left-color: var(--accent); }
+  .file.on { background: var(--accent-soft); border-right-color: var(--accent); }
   .file.archived .name { color: var(--soft); }
   #deleteall.armed { color: var(--red); }
   [hidden] { display: none !important; }
@@ -370,7 +367,7 @@
   .body { flex: 1; min-height: 0; display: grid; }
   .col { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
   .sash { position: relative; cursor: col-resize; }
-  .sash::after { content: ""; position: absolute; top: 0; bottom: 0; left: 4px; width: 1px; background: transparent;
+  .sash::after { content: ""; position: absolute; top: 0; bottom: 0; left: 4px; width: 1px; background: var(--line);
                  transition: background .15s; }
   .sash:hover::after, .sash.dragging::after { background: var(--line); }
   .ph { display: flex; align-items: center; gap: 10px; height: var(--sub-h); box-sizing: border-box; padding: 0 8px 0 var(--in);
@@ -446,7 +443,15 @@
   .nrow { padding: 8px 0; border-bottom: 1px solid var(--line); }
   .nname { padding: 0 var(--in); font-weight: 500; font-size: 13px; }
   .nlabel { color: var(--soft); font-weight: 400; font-size: 12px; margin-right: 8px; }
-  .vnotes { display: block; width: 100%; border: 0; background: none; color: var(--soft); font: inherit; font-size: 12px; padding: 2px var(--in) 8px; outline: none; }
+  .editor.flush { padding-top: 0; }
+  .editor.flush .ptabs { top: 0; }
+  .rail-head.nhead { height: var(--sub-h); padding: 0 var(--indent-r) 0 var(--indent-l); }
+  .rail-head .nname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--ink); outline: none; padding: 0 4px; margin-left: -4px; border-radius: 4px; }
+  .rail-head .nname:focus { background: var(--hover); }
+  .nlist { display: flex; flex-direction: column; }
+  .nnote { font-size: 12px; line-height: 1.4; color: var(--ink); white-space: pre-wrap; padding: 6px var(--indent-r) 6px var(--indent-l); border-bottom: 1px solid var(--line); outline: none; }
+  .nnote:focus { background: var(--hover); }
+  .nlist .empty { padding: 6px var(--indent-r) 6px var(--indent-l); font-size: 12px; color: var(--soft); }
   .vpop { position: absolute; left: var(--in); top: 100%; z-index: 6; margin-top: 4px; min-width: 220px;
           display: flex; flex-direction: column; gap: 2px; padding: 6px; background: var(--card);
           border: 1px solid var(--line); border-radius: 8px; }
@@ -477,11 +482,16 @@
   .etitle { display: flex; align-items: center; gap: 22px; font-weight: 500; }
   .row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
   /* the right rail's settings: each label above its choices, with the rail's own edges */
-  .rconfig { display: flex; flex-direction: column; gap: 14px; padding: 12px var(--indent-r) 14px var(--indent-l); border-bottom: 1px solid var(--line); }
-  .rconfig .row { flex-direction: column; align-items: flex-start; gap: 6px; }
-  .rconfig .lbl { color: var(--soft); font-size: 12px; }
   .lbl { width: 112px; color: var(--soft); font-size: 12.5px; }
   .pills { display: flex; gap: 6px; flex-wrap: wrap; }
+  .cfgs { display: flex; flex-direction: column; }
+  .cfg { border-bottom: 1px solid var(--line); }
+  .cfg-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: var(--sub-h); padding: 0 var(--indent-r) 0 var(--indent-l); }
+  .cfg-lbl { font-size: 12px; color: var(--soft); white-space: nowrap; }
+  .cfg-val { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12px; }
+  .cfg-chip { border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 99px; padding: 2px 12px; font: inherit; font-size: 12px; cursor: pointer; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cfg.open .cfg-chip { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-soft); }
+  .cfg-drawer { padding: 2px var(--indent-r) 12px var(--indent-l); }
   .pill { border: 1px solid var(--line); background: var(--card); border-radius: 99px; padding: 4px 12px;
           font-size: 12.5px; color: var(--ink); }
   .pill:hover { background: var(--hover); }
@@ -738,10 +748,9 @@ function renderDesign() {
   setHTML($("head"), hasSettings ? `<header><div class="head"><div class="htitle"><h2>${esc(p.t)}</h2>${tabs}</div></div></header>` : "");
   setHTML($("cards"), "");
   let body = "";
-  if (hasPrompt && state.settingsTab === "prompt") body = `<div class="editor">${promptPanel(tool)}</div>`;
+  if (hasPrompt && state.settingsTab === "prompt") body = `<div class="editor flush">${promptPanel(tool)}</div>`;
   else if (state.settings[tool]) body = `<div class="editor">${configBody(tool)}</div>`;
   setHTML($("pane"), body);
-  setHTML($("stepslist"), designRailHTML(tool));
 }
 $("drail").addEventListener("click", (e) => {
   const b = e.target.closest("[data-design-tool]");
@@ -1242,12 +1251,12 @@ function paneHTML() {
 // one pane: a header with a title, a value on the right, and optionally a text/json button
 const COPIED = {};
 // one pane: a header with a title, a value, copy and text/json slots, then the body
-function pane(title, value, body, key, copy, toggle = true) {
+function pane(title, value, body, key, copy, toggle = true, extra = "") {
   const json = key && toggle && remembered("json:" + key, "text") === "json";
   if (key && copy) COPIED[key] = typeof copy === "function" ? copy(json) : copy;
   const copyBtn = key && copy ? iconButton("copy", "s", `data-copy="${key}"`) : `<span class="pslot"></span>`;
   const togBtn = key && toggle ? iconButton(json ? "braces" : "type", "s", `data-json="${key}"`) : `<span class="pslot"></span>`;
-  return `<div class="col"><div class="ph"><span class="pt">${esc(title)}</span><span class="pv">${esc(value ?? "")}</span><span class="phbtns">${copyBtn}${togBtn}</span></div>
+  return `<div class="col"><div class="ph"><span class="pt">${esc(title)}</span><span class="pv">${esc(value ?? "")}</span><span class="phbtns">${extra}${copyBtn}${togBtn}</span></div>
     <div class="pbody">${typeof body === "function" ? body(json) : body}</div></div>`;
 }
 // two panes side by side, with a line between them that can be dragged
@@ -1274,7 +1283,6 @@ function pills(path, kind, options, current) {
   return `<span class="pills">${options.map(([v, label]) =>
     `<button class="pill ${String(current) === String(v) ? "on" : ""}" data-set="${path}" data-kind="${kind}" data-value="${esc(v)}">${esc(label)}</button>`).join("")}</span>`;
 }
-function row(label, body) { return `<div class="row"><span class="lbl">${label}</span>${body}</div>`; }
 
 function stepHTML() {
   const i = state.info, tool = state.tool, d = i.steps[tool];
@@ -1335,9 +1343,9 @@ function stepHTML() {
     ];
     notes = lines.length ? `<div class="notes">${lines.join("")}</div>` : "";
     body = !d.graph ? one(`<div class="nothing">No graph: the extract tool did not finish. The call tab shows what came back.</div>`)
-      : state.show === "json" ? one(pane("Graph", "", pre(rows(d.graph[state.view]))))
+      : state.show === "json" ? one(pane("Graph", "", pre(rows(d.graph[state.view])), null, null, false, graphSlots()))
       : state.show === "panes" ? graphPanes(d.graph.full)
-      : one(pane("Graph", "", `${drawnHTML(`data-for="${esc(state.run)}" data-mode-ids="${state.showIds}" data-mode-labels="${state.showLabels}" data-mode-focus="${state.focus}"`)}`));
+      : one(pane("Graph", "", `${drawnHTML(`data-for="${esc(state.run)}" data-mode-ids="${state.showIds}" data-mode-labels="${state.showLabels}" data-mode-focus="${state.focus}"`)}`, null, null, false, graphSlots()));
   } else {
     body = one(`<div class="nothing">Nothing to show here.</div>`);
   }
@@ -1367,8 +1375,8 @@ function graphPanes(g) {
   const shown = pick ? g.edges.filter((e) => e.source === pick || e.target === pick) : g.edges;
   const edges = shown.map((e) => `<div class="item${tight ? " tight" : ""}${sel.kind === "edge" && sel.id === e.id ? " sel" : ""}"><div class="eline"><button class="eid" data-edge="${esc(e.id)}">${esc(e.id)}</button>${ref(e.source)}<span class="arrow">→</span>${ref(e.target)}${tight ? inline(e, ["id", "source", "target", "seen"]) : ""}${seen(e)}</div>${tight ? "" : fields(e, ["id", "source", "target", "seen"])}</div>`).join("");
   return split("extract:panes",
-    pane("Nodes", String(g.nodes.length), `<div class="list" data-scroll="nodes">${nodes || `<div class="nothing">No nodes.</div>`}</div>`),
-    pane("Edges", pick ? `${shown.length} of ${g.edges.length}` : String(g.edges.length), `<div class="list" data-scroll="edges">${edges || `<div class="nothing">${pick ? "No edges for this node." : "No edges."}</div>`}</div>`));
+    pane("nodes", String(g.nodes.length), `<div class="list" data-scroll="nodes">${nodes || `<div class="nothing">No nodes.</div>`}</div>`),
+    pane("edges", pick ? `${shown.length} of ${g.edges.length}` : String(g.edges.length), `<div class="list" data-scroll="edges">${edges || `<div class="nothing">${pick ? "No edges for this node." : "No edges."}</div>`}</div>`));
 }
 
 // after the pane changes: the drawing, when that is what is shown
@@ -1431,6 +1439,11 @@ async function mainClick(e) {
   if ((el = hit("[data-part]"))) { keep("promptPart", el.dataset.part); return renderAll(); }
   if ((el = hit("[data-save]"))) return savePart();
   if ((el = hit("[data-revert]"))) { revertPart(); return; }
+  if ((el = hit("[data-note-add]"))) {
+    state.newNote = el.dataset.noteAdd; $("pane")._html = null; renderAll();
+    setTimeout(() => { const n = document.querySelector("[data-newnote]"); if (n) n.focus(); }, 0);
+    return;
+  }
   if ((el = hit("[data-notes-toggle]"))) {
     state.notesRail = !state.notesRail;
     remember("notesRail", state.notesRail ? "open" : "");
@@ -1494,25 +1507,21 @@ async function mainClick(e) {
     a.click();
     return;
   }
-  if ((el = hit("[data-reset]"))) {
-    // forget the saved arrangement and lay the graph out again (the pane is redrawn because its HTML is cleared)
+  if ((el = hit("[data-focus]"))) {
+    // refocus: the saved shape is forgotten, the graph is laid out again and fitted to the view
     clearTimeout(layoutSaveTimer);
     try { localStorage.removeItem(layoutKey()); } catch {}
     $("pane")._html = null;
-    return renderAll();
-  }
-  if ((el = hit("[data-focus]"))) {
-    remember("focus", state.focus ? "no" : "yes");
-    state.focus = !state.focus;
-    state.focusAnchor = state.focus ? state.sel : null; // the item the dimming is around
-    // the drawing dims in place: a redraw would re-lay it out
-    if ($("graph") && $("graph")._applyFocus) { $("graph")._applyFocus(); focusButtonInPlace(); return; }
     return renderAll();
   }
   if ((el = hit("[data-json]"))) {
     const key = "json:" + el.dataset.json;
     remember(key, remembered(key, "text") === "json" ? "text" : "json");
     return renderAll();
+  }
+  if ((el = hit("[data-cfg]"))) { // a setting's chip: its drawer opens or closes, and that is kept
+    const id = "cfg:" + el.dataset.cfg;
+    remember(id, remembered(id, "") === "open" ? "" : "open"); $("pane")._html = null; return renderAll();
   }
   if ((el = hit("[data-set]"))) {
     const v = el.dataset.kind === "temp" ? (el.dataset.value === "off" ? null : Number(el.dataset.value))
@@ -1547,7 +1556,6 @@ $("main").addEventListener("keydown", (e) => {
 });
 $("main").addEventListener("change", (e) => {
   if (e.target.matches("[data-range]")) setSetting("compress.compression", Number(e.target.value));
-  if (e.target.matches("[data-vnotes]")) saveNotes(e.target);
   if (e.target.matches("[data-rename]")) renameVariant(e.target);
 });
 
@@ -1724,6 +1732,14 @@ $("runs").addEventListener("click", (e) => {
   if (state.spop && !hit(".vpop")) { state.spop = null; renderAll(); }
 });
 $("runs").addEventListener("change", (e) => { if (e.target.matches("[data-setname]")) renameSet(e.target.value); });
+$("pane").addEventListener("focusout", (e) => {
+  if (e.target.matches("[data-note]")) editNoteDone(e.target);
+  else if (e.target.matches("[data-newnote]")) addNoteDone(e.target);
+  else if (e.target.matches("[data-nrename]")) nameDone(e.target);
+});
+$("pane").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && e.target.matches("[data-note], [data-newnote], [data-nrename]")) { e.preventDefault(); e.target.blur(); }
+});
 $("runs").addEventListener("keydown", (e) => { if (e.target.matches("[data-setname]") && e.key === "Enter") e.target.blur(); });
 $("appmode").onclick = async () => {
   keep("appMode", state.appMode === "sets" ? "work" : "sets");
@@ -1835,24 +1851,19 @@ $("log").addEventListener("input", (e) => {
   setHTML($("llist"), logLines());
 });
 
-// the batch's settings, shown at the top of the right rail when its gear is on
+// the batch's settings, under the sets' rail when its gear is on: the same rows as a tool's settings
 function batchRows() {
   const b = state.bset;
-  const chips = `<span class="pills">${LEVELS.map((l) => `<button class="pill ${b.reasoning === l ? "on" : ""}" data-bset="reasoning" data-value="${l}">${l}</button>`).join("")}</span>`;
-  const chip = (key, options) => `<span class="pills">${options.map(([v, label]) => `<button class="pill ${String(b[key]) === String(v) ? "on" : ""}" data-bset="${key}" data-value="${esc(v)}">${esc(label)}</button>`).join("")}</span>`;
-  const pop = state.spop === "gear" ? `<div class="infopop">
-      ${row("model", chip("model", MODELS.map((m) => [m, m])))}
-      ${row("reasoning", chips)}
-      ${row("repeat from", chip("from", [["extract", "extract"], ["read", "everything"]]))}
-      ${row("temperature", chip("temp", [["off", "off"], [0, "0"], [0.3, "0.3"], [0.7, "0.7"], [1, "1"]]))}
-      ${row("parallel", chip("parallel", [1, 2, 3, 4].map((n) => [n, String(n)])))}</div>` : "";
-  return `${row("model", chip("model", MODELS.map((m) => [m, m])))}
-      ${row("reasoning", chips)}
-      ${row("repeat from", chip("from", [["extract", "extract"], ["read", "everything"]]))}
-      ${row("temperature", chip("temp", [["off", "off"], [0, "0"], [0.3, "0.3"], [0.7, "0.7"], [1, "1"]]))}
-      ${row("parallel", chip("parallel", [1, 2, 3, 4].map((n) => [n, String(n)])))}`;
+  const rows = [
+    ["model", "model", MODELS.map((m) => [m, m]), b.model],
+    ["reasoning", "reasoning", LEVELS.map((l) => [l, l]), b.reasoning],
+    ["from", "repeat from", [["extract", "extract"], ["read", "everything"]], b.from],
+    ["temp", "temperature", [["off", "off"], [0, "0"], [0.3, "0.3"], [0.7, "0.7"], [1, "1"]], b.temp],
+    ["parallel", "parallel", [1, 2, 3, 4].map((n) => [n, String(n)]), b.parallel],
+  ];
+  return `<div class="cfgs">${rows.map(([key, label, opts, cur]) =>
+    settingRow(`batch.${key}`, label, optionLabel(opts, cur), optionPills(`data-bset="${key}"`, opts, cur))).join("")}</div>`;
 }
-// the right rail's settings: the batch's in sets, the open tool's in a run; the gear turns it on
 function railConfigHTML() {
   if (!state.railConfig) return "";
   const body = state.appMode === "sets" ? batchRows()
@@ -1911,9 +1922,9 @@ function stableHTML(file) {
   if (!d || !d.runs) return `<div class="nothing"></div>`;
   const g = d.full;
   const bar = graphHeader(true);
-  if (state.show === "json") return bar + one(pane("Graph", `${d.runs} runs`, pre(rows(d[state.view]))));
+  if (state.show === "json") return bar + one(pane("Graph", `${d.runs} runs`, pre(rows(d[state.view])), null, null, false, graphSlots()));
   if (state.show === "panes") return bar + graphPanes(g);
-  return bar + one(pane("Graph", `${d.runs} runs`, `${drawnHTML(`data-for="stable|${esc(file)}|${esc(got.key)}" data-mode-ids="${state.showIds}" data-mode-labels="${state.showLabels}" data-mode-focus="${state.focus}"`)}`));
+  return bar + one(pane("Graph", `${d.runs} runs`, `${drawnHTML(`data-for="stable|${esc(file)}|${esc(got.key)}" data-mode-ids="${state.showIds}" data-mode-labels="${state.showLabels}" data-mode-focus="${state.focus}"`)}`, null, null, false, graphSlots()));
 }
 function postSets() {
   const got = state.setFile && state.stable[state.setFile];
@@ -1996,7 +2007,7 @@ setInterval(async () => {
   await syncMain();
   if (state.info && state.info.summary.running) await loadRun(state.run);
   // a prompt being typed in is not redrawn under the cursor
-  const typing = document.activeElement && document.activeElement.closest && document.activeElement.closest("[data-edit], [data-newname], [data-vnotes], [data-rename], [data-setname], .lfilter");
+  const typing = document.activeElement && document.activeElement.closest && document.activeElement.closest("[data-edit], [data-newname], [data-note], [data-newnote], [data-nrename], [data-rename], [data-setname], .lfilter");
   if (!typing) renderAll();
 }, 1500);
 

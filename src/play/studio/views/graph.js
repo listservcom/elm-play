@@ -4,25 +4,34 @@
 // the graph's views: json, drawn, panes (one slot each, ghosts keep the places when the graph is not shown)
 function graphModes(on) {
   const ghost = `<span class="slot ghost"></span>`;
-  const modes = [["json", "braces"], ["drawn", "network"], ["panes", "columns"]];
-  return on ? modes.map(([m, ic]) => `<button class="slot ${state.show === m ? "on" : ""}" data-show="${m}">${icon(ic)}</button>`).join("") : ghost.repeat(3);
+  const modes = [["json", "braces", "json"], ["panes", "columns", "panes"], ["drawn", "network", "graph"]];
+  return on ? modes.map(([m, ic, tip]) => `<button class="slot ${state.show === m ? "on" : ""}" data-show="${m}" title="${tip}">${icon(ic)}</button>`).join("") : ghost.repeat(3);
 }
 
-// the graph's controls on the right of its header: compact/full, the drawing's switches, and the settings gear
+// the drawing's ids and labels switches: on the right of the Graph section header, above the drawing
+function drawnSwitches() {
+  return iconButton("hash", "s", `data-ids title="ids"`, state.showIds ? "on" : "")
+    + iconButton("type", "s", `data-labels title="labels"`, state.showLabels ? "on" : "");
+}
+// the Graph section header's right side: two slots that line up in every view; what they hold follows the view
+function graphSlots() {
+  if (state.show === "drawn") return drawnSwitches();
+  const empty = `<span class="pslot"></span>`;
+  if (state.show === "json") {
+    return empty + iconButton(state.view === "compact" ? "minimize" : "maximize", "s", `data-toggleview title="compact or full keys"`);
+  }
+  return empty + empty;
+}
+// the graph's controls on the right of its bar: refocus, picture and the settings gear
 function graphTools(on) {
   const ghost = `<span class="slot ghost"></span>`;
-  // compact or full only changes the json text, so the icon shows only there
-  const b = on && state.show === "json" ? `<button class="slot" data-toggleview title="compact or full keys">${icon(state.view === "compact" ? "minimize" : "maximize")}</button>` : ghost;
   // the drawing's own switches; the slots stay in place in the other views
   const c = on && state.show === "drawn"
-    ? `<button class="slot ${state.showIds ? "on" : ""}" data-ids title="show ids">${icon("hash")}</button>`
-      + `<button class="slot ${state.showLabels ? "on" : ""}" data-labels title="show labels">${icon("type")}</button>`
-      + `<button class="slot ${state.focus ? "on" : ""}" data-focus title="refocus">${icon("focus")}</button>`
-      + `<button class="slot" data-reset title="reset arrangement">${icon("rotate-ccw")}</button>`
+    ? `<button class="slot" data-focus title="refocus">${icon("focus")}</button>`
       + `<button class="slot" data-shot title="save picture of the graph">${icon("camera")}</button>`
       + `<button class="slot ${state.rail ? "on" : ""}" data-rail-toggle title="graph settings">${icon("gear")}</button>`
-    : ghost.repeat(6);
-  return b + c;
+    : ghost.repeat(3);
+  return c;
 }
 
 // the graph's own header, under the tab bar: its views on the left, its controls and gear on the right
@@ -114,7 +123,7 @@ function untangle(cy) {
 // so changing focus does not redraw the drawing (its layout stays where it is)
 function focusButtonInPlace() {
   const btn = document.querySelector("[data-focus]");
-  if (btn) btn.classList.toggle("on", state.focus);
+  if (btn) btn.classList.remove("on"); // refocus is a plain button now
   const g = $("graph");
   if (g) g.dataset.modeFocus = String(state.focus);
   $("pane")._html = paneHTML();
@@ -206,7 +215,7 @@ function drawGraph(g) {
   });
   $("graph")._cy = cy; // for the browser checks: the drawing's instance
   if (placed && saved.zoom) { cy.zoom(saved.zoom); cy.pan(saved.pan); }
-  else if (!placed) { spreadToFit(cy); untangle(cy); saveLayout(cy); } // a fresh layout is done by now (no animation), so keep it
+  else if (!placed) { spreadToFit(cy); untangle(cy); cy.fit(undefined, 24); saveLayout(cy); } // a fresh layout is done by now (no animation), so keep it, fitted to the view
   else cy.fit(undefined, 40);
 
   // the item last tapped is orange; the focus dimming follows the item chosen when focus was switched on
