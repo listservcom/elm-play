@@ -5,7 +5,7 @@ const P = {
   games: [],           // [{name, goal}]
   data: null,          // the game in view: {game, services, players, answers, rounds}
   name: remembered("play:game", ""),
-  tab: remembered("play:tab", "board"),   // board | answers | rounds
+  tab: remembered("play:tab", "board"),   // board | answers | rounds | learned
   sample: remembered("play:sample", ""),
   roundId: "",         // the round in view; the newest when a game opens
   round: null,         // that round: {round, running, planned, turns, judges, scores, judging}
@@ -18,6 +18,8 @@ const P = {
   judge: remembered("play:judge", "you"),  // whose verdicts and scores are in view: you, or a model judge
   turnInfo: null,      // the run of the turn in view, as the run view reads a run: for the tool cards
   clearArmed: "",      // a round whose × was pressed once: the second press clears it
+  learned: null,       // the learned tab: {noticed, kept}, from the judge in view
+  promoting: "",       // a kept finding being turned into a prompt line
   loading: false,
 };
 
@@ -37,7 +39,14 @@ async function playLoad(name) {
   P.roundId = P.data && P.data.rounds.includes(P.roundId) ? P.roundId : (P.data && P.data.rounds[0]) || "";
   await playLoadRound();
   if (P.round && !P.round.judges.includes(P.judge)) P.judge = "you";
+  await playLoadLearned();
   P.loading = false;
+}
+
+// the learned tab's findings: counted from the judge in view's verdicts, and the ones kept
+async function playLoadLearned() {
+  P.learned = P.name && P.tab === "learned"
+    ? await (await fetch(`/api/play/games/${enc(P.name)}/learned/${enc(P.judge)}`)).json() : null;
 }
 
 // the game's own data again (its leaderboard counts every round), without changing what is in view
@@ -102,9 +111,9 @@ function playHead() {
 
 function playPane() {
   if (!P.data) return `<div class="pnote">${P.loading ? "" : "No games yet: add one in games/."}</div>`;
-  const tabs = ["board", "answers", "rounds"].map((t) => `<button class="tab ${P.tab === t ? "on" : ""}" data-ptab="${t}">${t}</button>`).join("");
+  const tabs = ["board", "answers", "rounds", "learned"].map((t) => `<button class="tab ${P.tab === t ? "on" : ""}" data-ptab="${t}">${t}</button>`).join("");
   const extra = P.tab === "rounds" ? playTurnPicker() : "";
-  const body = P.tab === "answers" ? playAnswers() : P.tab === "rounds" ? playRound() : playBoard();
+  const body = P.tab === "answers" ? playAnswers() : P.tab === "rounds" ? playRound() : P.tab === "learned" ? playLearned() : playBoard();
   return `<div class="ph"><div class="tabs">${tabs}</div>${extra}</div><div class="pbody-p">${body}</div>`;
 }
 
@@ -121,8 +130,8 @@ function playBoard() {
   const rows = Object.entries(scores).sort((a, b) => (b[1].score ?? -1) - (a[1].score ?? -1));
   const num = (x) => (x == null ? "–" : x);
   html += `<div class="ph"><span class="pt">scores</span><span class="ppills">${playJudgePills()}</span></div>`;
-  html += `<table class="ptally"><tr><th>player</th><th class="num">score</th>${PSTATS.map((k) => `<th class="num">${k}</th>`).join("")}<th class="num">leash</th><th class="num">judged</th><th class="num">tokens in · out</th><th class="num">time</th></tr>`
-    + rows.map(([p, t]) => `<tr class="${p === P.player ? "on" : ""}" data-p="player" data-v="${esc(p)}"><td>${pname(p)}</td><td class="num strong">${num(t.score)}</td>`
+  html += `<table class="ptally"><tr><th>player</th><th class="num">score</th><th>levels</th>${PSTATS.map((k) => `<th class="num">${k}</th>`).join("")}<th class="num">leash</th><th class="num">judged</th><th class="num">tokens in · out</th><th class="num">time</th></tr>`
+    + rows.map(([p, t]) => `<tr class="${p === P.player ? "on" : ""}" data-p="player" data-v="${esc(p)}"><td>${pname(p)}</td><td class="num strong">${num(t.score)}</td><td>${playLevels(t.levels)}</td>`
       + PSTATS.map((k) => `<td class="num">${num(t[k])}</td>`).join("")
       + `<td class="num">${t.leash == null ? "–" : t.leash + " words"}</td><td class="num">${t.judged} of ${t.turns}</td><td class="num">${t.input_tokens} · ${t.output_tokens}</td><td class="num">${t.seconds.toFixed(1)}s</td></tr>`).join("")
     + `</table>`;
@@ -143,9 +152,50 @@ function playBoard() {
   return html;
 }
 
+// the level tree: record opens kind, kind opens type; a level unlocks at half its points
+function playLevels(tree) {
+  if (!tree) return "";
+  return `<span class="plevels">${["record", "kind", "type"].map((lv) => {
+    const x = tree[lv] || {};
+    const st = x.unlocked ? "on" : x.counts ? "" : "shut";
+    const says = x.share == null ? "nothing to test" : `${x.share}% of its points`;
+    return `<span class="plv ${st}" title="${lv}: ${says}${x.counts ? "" : " · shut until the level before unlocks"}">${lv}</span>`;
+  }).join("")}</span>`;
+}
+
+// learned: findings counted from the verdicts, the ones we keep, and promoting one into a prompt line
+const PFIND = { nobody: "nobody", only: "only one", flips: "flips" };
+function playLearned() {
+  const L = P.learned;
+  if (!L) return "";
+  let html = `<div class="ph"><span class="pt">noticed</span><span class="pv">counted from ${P.judge === "you" ? "your" : esc(P.judge) + "'s"} verdicts, every round of this game</span><span class="ppills">${playJudgePills()}</span></div>`;
+  html += L.noticed.length ? L.noticed.map((f) => {
+    const isKept = L.kept.includes(f.text);
+    return `<div class="pfind"><span class="pkind ${f.kind}">${PFIND[f.kind]}</span><span class="t">${esc(f.text)}</span>`
+      + `<span class="m">${f.level ? esc(f.level) + " · " : ""}${f.tries} tries · ${f.rounds.length} round${f.rounds.length === 1 ? "" : "s"}</span>`
+      + `<span class="prow-ctl">${isKept ? `<span class="m">kept</span>` : `<button class="ppill" data-p="keep" data-v="${esc(f.text)}">keep</button>`}</span></div>`;
+  }).join("") : `<div class="pnote">Nothing yet: judge a round first.</div>`;
+  html += `<div class="ph"><span class="pt">kept</span><span class="pv">games/learned.md</span></div>`;
+  html += L.kept.length ? L.kept.map((k) => `<div class="pfind"><span class="t">${esc(k)}</span>`
+    + `<span class="prow-ctl"><button class="ppill ${P.promoting === k ? "on" : ""}" data-p="promote" data-v="${esc(k)}" title="write a prompt line for it: an add-on and the next version of a player">promote</button>`
+    + `<button class="pmark" data-p="dropfind" data-v="${esc(k)}" title="take it out">×</button></span></div>`
+    + (P.promoting === k ? playPromote() : "")).join("") : `<div class="pnote">Keep a finding above, or write one in games/learned.md.</div>`;
+  return html;
+}
+
+// the prompt line for a kept finding: it becomes an extract add-on, and a next player uses it
+function playPromote() {
+  const players = P.data.game.players.map((p) => `<option ${p === P.player ? "selected" : ""}>${esc(p)}</option>`).join("");
+  return `<div class="ppromote">`
+    + `<textarea class="pverdict-note" data-p-line placeholder="a prompt line that would help any kind of document: name no sample"></textarea>`
+    + `<div class="psetup"><span class="k">add-on</span><span class="pills"><input class="pnew" data-p-addon placeholder="a name like dated-events"></span></div>`
+    + `<div class="psetup"><span class="k">from player</span><span class="pills prow-ctl"><select data-p-from>${players}</select>`
+    + `<button class="pbtn go" data-p="makepromote">make the add-on and player</button></span></div></div>`;
+}
+
 const PSTATS = ["insight", "focus", "steadiness", "range", "thrift"];
 const PSTAT_SAYS = {
-  insight: "points, as a share of what the judged turns could earn",
+  insight: "points, as a share of what the judged turns could earn; a level counts once the one before it unlocks",
   focus: "the share of the graph a model judge used: less noise is better",
   steadiness: "needs marked the same on every try",
   range: "samples where insight is at least half",
@@ -331,7 +381,7 @@ function playRail() {
     html += `<div class="plabel">services</div>` + rows(P.lib.services.map((s) => [s, s, g.services.includes(s) ? "in game" : ""]), P.service, "service") + adder("service");
     html += `<div class="plabel">players</div>` + rows(P.lib.players.map((p) => [p, p, P.lib.played.includes(p) ? "played" : ""]), P.player, "player") + adder("player");
   }
-  if (P.tab !== "board") {
+  if (P.tab === "answers" || P.tab === "rounds") {
     html += `<div class="plabel">samples</div>` + rows(g.samples.map((s) => {
       const key = P.data.answers[s] || {};
       // only the answers this game uses: a sample's key can hold answers for other games' services
@@ -440,7 +490,7 @@ async function playSaveVerdict(change) {
 async function playClick(e) {
   if (state.workview !== "play") return;
   const tab = e.target.closest("[data-ptab]");
-  if (tab) { P.tab = tab.dataset.ptab; remember("play:tab", P.tab); return renderPlay(); }
+  if (tab) { P.tab = tab.dataset.ptab; remember("play:tab", P.tab); await playLoadLearned(); return renderPlay(); }
   const el = e.target.closest("[data-p]");
   if (!el) return;
   const v = el.dataset.v;
@@ -468,7 +518,22 @@ async function playClick(e) {
       P.player = r.player; await playLoad(P.name);
       break;
     }
-    case "judge": P.judge = v; remember("play:judge", v); break;
+    case "judge": P.judge = v; remember("play:judge", v); await playLoadLearned(); break;
+    case "keep": await post("/api/play/learned/keep", { text: v }); await playLoadLearned(); break;
+    case "dropfind": await post("/api/play/learned/drop", { text: v }); if (P.promoting === v) P.promoting = ""; await playLoadLearned(); break;
+    case "promote": P.promoting = P.promoting === v ? "" : v; break;
+    case "makepromote": {
+      const box = el.closest(".ppromote");
+      const r = await post("/api/play/learned/promote", {
+        finding: P.promoting, line: box.querySelector("[data-p-line]").value,
+        name: box.querySelector("[data-p-addon]").value.trim(), player: box.querySelector("[data-p-from]").value,
+      });
+      if (r.error) { alert(r.error); return; }
+      // the new player joins the game, ready for the next round
+      P.promoting = ""; P.player = r.player;
+      await playSaveGame((g) => { if (!g.players.includes(r.player)) g.players = [...g.players, r.player]; });
+      return;
+    }
     case "setjudge": return playSaveGame((g) => { g.judge = v; });
     case "runjudge": {
       const r = await post(`/api/play/rounds/${enc(P.roundId)}/judge`, { judge: P.judge });

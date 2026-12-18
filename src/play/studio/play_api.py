@@ -15,12 +15,17 @@
     POST /api/play/rounds/<id>/clear        clear a round: its runs, batches, verdicts and report
     GET  /api/play/rounds/<id>/report       the round's report.md, written fresh
     POST /api/play/answers/<sample>         save a sample's answer key
+    GET  /api/play/games/<game>/learned/<judge>  findings noticed in that judge's verdicts, and those kept
+    POST /api/play/learned/keep             keep a finding in games/learned.md: {text}
+    POST /api/play/learned/drop             take a kept finding out: {text}
+    POST /api/play/learned/promote          a prompt line for a finding: an add-on and a next player
+                                            {finding, line, name, player} -> {addon, player}
 """
 
 from urllib.parse import unquote
 
 from play import runs
-from play.game import judge, parts, report, round, score
+from play.game import judge, learned, parts, report, round, score
 
 
 def _split(path: str) -> list[str]:
@@ -40,6 +45,8 @@ def get(path: str) -> object:
         return game(p[1])
     if len(p) == 2 and p[0] == "rounds":
         return round_view(p[1])
+    if len(p) == 4 and p[0] == "games" and p[2] == "learned":
+        return {"noticed": learned.noticed(p[1], p[3]), "kept": learned.kept()}
     if len(p) == 3 and p[0] == "rounds" and p[2] == "report":
         return {"text": report.write(p[1])}
     raise FileNotFoundError(f"no such page: {path}")
@@ -74,6 +81,13 @@ def post(path: str, body: dict) -> object:
         return {"cleared": round.clear(p[1])}
     if len(p) == 3 and p[0] == "rounds" and p[2] == "stop":
         return {"stopped": round.stop(p[1])}
+    if p == ["learned", "keep"]:
+        return {"kept": learned.keep(body.get("text", ""))}
+    if p == ["learned", "drop"]:
+        return {"kept": learned.drop(body.get("text", ""))}
+    if p == ["learned", "promote"]:
+        return learned.promote(body.get("finding", ""), body.get("line", ""), body.get("name", ""),
+                               body.get("player", ""), server.sample_names())
     if len(p) == 2 and p[0] == "answers":
         parts.save_answers(p[1], body.get("answers", {}))
         return {"saved": True}

@@ -21,7 +21,7 @@ The code keeps the names in names.md.
 | `src/play/studio/views/graph.js` | The graph drawing (cytoscape) and its menu. |
 | `src/play/studio/views/prompts.js` | The prompt rows, the variant editor, the design view's rails. |
 | `src/play/studio/views/runs.js` | The run view's left rail: the file list and the run list. |
-| `src/play/studio/views/play.js` | The play view: its own two rails, the board, the answer keys, the rounds and the verdicts. Its right rail reuses the run view's tool cards (`card()` in `page.html`, given the turn's run), with tools and player toggled from its header, and the tools as icons when it is closed. |
+| `src/play/studio/views/play.js` | The play view: its own two rails, the board (with each player's levels), the answer keys, the rounds and the verdicts, and the learned tab (noticed findings, kept ones, promoting one). Its right rail reuses the run view's tool cards (`card()` in `page.html`, given the turn's run), with tools and player toggled from its header, and the tools as icons when it is closed. |
 | `src/play/studio/ui/play.css` | The play view's styles: need rows, the tally, the sentences, the player sheet. Tokens only. |
 
 Scripts load in this order: `tokens.css`, `shell.css`, `icons.js`, `shell.js`, then the views, then the

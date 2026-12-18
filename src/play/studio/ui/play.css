@@ -133,3 +133,21 @@ textarea.pgoal.pedit { min-height: 64px; }
 .pstat .v { text-align: right; font-variant-numeric: tabular-nums; }
 .pmeter { height: 6px; border-radius: 99px; background: var(--tile); overflow: hidden; }
 .pmeter i { display: block; height: 100%; background: var(--accent); }
+
+/* levels: record opens kind, kind opens type */
+.plevels { display: inline-flex; gap: 3px; }
+.plv { border-radius: 99px; background: var(--tile); color: var(--glyph); font-size: 11px; padding: 0 7px; }
+.plv.on { background: var(--accent-soft); color: var(--accent); }
+.plv.shut { opacity: .45; }
+
+/* learned: a finding per row */
+.pfind { display: grid; grid-template-columns: auto 1fr auto auto; gap: 12px; align-items: baseline; padding: 8px var(--indent-r) 8px var(--in); border-bottom: 1px solid var(--line); font-size: 13px; }
+.pfind:not(:has(.pkind)) { grid-template-columns: 1fr auto; }
+.pfind .t { color: var(--ink); min-width: 0; }
+.pfind .m { color: var(--soft); font-size: 12px; white-space: nowrap; }
+.pkind { border-radius: 99px; font-size: 11px; padding: 0 8px; background: var(--tile); color: var(--glyph); white-space: nowrap; }
+.pkind.nobody { background: var(--red-soft); color: var(--red); }
+.pkind.only { background: var(--accent-soft); color: var(--accent); }
+.pkind.flips { background: var(--warn-soft); color: var(--warn); }
+.ppromote { border-bottom: 1px solid var(--line); background: var(--hover); }
+.ppromote .psetup { border-bottom: 0; }

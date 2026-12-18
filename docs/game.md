@@ -50,7 +50,9 @@ ignores: delete it to start the results fresh. See [play.md](play.md) for every 
    game's model judge do it: "judge this round" in the rounds tab, or `play judge`. In the
    studio that's the rounds tab, where each turn reads as sentences, a drawing, or json. A need counts for a sample only where its answer key has an
    answer, so a passport isn't scored on money.
-4. **Read the report.** `play report` writes `work/rounds/<id>/report.md`: the scores, then each
+4. **Learn.** The learned tab counts what repeats in the verdicts; keep what holds, and promote it
+   into a prompt line for the next player (see Learning below).
+5. **Read the report.** `play report` writes `work/rounds/<id>/report.md`: the scores, then each
    turn's graph as sentences beside the answer key and the verdict. It's written for you or an
    agent to read.
 
@@ -59,11 +61,18 @@ ignores: delete it to start the results fresh. See [play.md](play.md) for every 
 Each judge's verdicts are scored on their own, so you, a model judge and an agent can be compared.
 A need met is worth 10 points, half met 5, missed 0. From the verdicts come five stats, each 0 to 100:
 
-- **insight**: points, as a share of what the judged turns could have earned.
+- **insight**: points, as a share of what the judged turns could have earned, counted up the levels:
+  kind points count only once record is unlocked, type points only once kind is.
 - **focus**: the share of a graph's nodes and edges a model judge said it used. Less noise is better.
 - **steadiness**: the share of needs marked the same on every try of a sample.
 - **range**: the share of samples where insight is at least half.
 - **thrift**: tokens and time, against the cheapest player in the round.
+
+**Levels.** A need's level is record, kind or type, and each opens the next. A player unlocks a level
+when it earns at least half that level's points, and the level before it is unlocked too. A level with
+no needs to test passes straight through. The board shows each player's tree: unlocked, still to
+unlock, or shut until the level before opens. This rewards finding what a document is before what it
+says in detail.
 
 **Leash** is the number of words in the player's extract prompt. It is shown, not scored, for now.
 A stat with nothing to go on (focus with only your marks, steadiness with one try) is left out. The
@@ -77,6 +86,21 @@ reasoning and a note, and `<judge>.md` with its prompt. Version it like a player
 Judging again fills in only the turns it has not judged. An agent such as Claude can judge too: read
 the report, then write verdict files in the same shape, under its own name
 (`work/rounds/<id>/verdicts/<judge>/<player>/<run>.json`).
+
+## Learning
+
+The learned tab, in the play view, is where a game's rounds turn into findings.
+
+- **Noticed.** Counted from one judge's verdicts across every round of the game, with no model call:
+  a need **nobody** meets on any try, a need **only one** player meets, and a need a player **flips**
+  on from try to try. Those seen on more samples come first. Nothing noticed is stored.
+- **Kept.** "keep" writes a finding to `games/learned.md`, one line each. Write your own there too,
+  in plain words. × takes one out.
+- **Promote.** A kept finding becomes a prompt line: write the line, name the add-on, pick a player.
+  That makes an extract add-on in `prompts/extract/addon/`, with the finding as its note, and the
+  player's next version, which uses it and joins the game for the next round. A player has one
+  add-on, so if it had one, the new add-on is the old one with the line after it. A line that names
+  a sample is refused.
 
 ## Rules
 

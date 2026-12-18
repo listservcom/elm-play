@@ -42,7 +42,8 @@ any earlier run's output: the steps before it are copied, and only the rest runs
 | `game/round.py` | A round: one batch per player, the turns, the verdicts, stopping, and which players have played. |
 | `game/report.py` | A round in readable form: graphs as sentences, every judge's verdicts and scores, `report.md`. |
 | `game/judge.py` | A model judge: asks it about each turn, in the background, and saves its verdicts. |
-| `game/score.py` | The tally, the stats and the score of each player, by one judge; and a game's leaderboard. |
+| `game/score.py` | The tally, the stats, the levels and the score of each player, by one judge; and a game's leaderboard. |
+| `game/learned.py` | Findings: noticed in a judge's verdicts across a game's rounds, kept in `games/learned.md`, promoted into an extract add-on and a next player. |
 | `studio/server.py` | The local web server for the studio, with its JSON routes. |
 | `studio/play_api.py` | The play view's routes, under `/api/play/`. |
 | `studio/page.html`, `studio/ui/`, `studio/views/` | The page the studio serves. See [studio.md](studio.md). |

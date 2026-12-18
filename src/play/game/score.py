@@ -2,7 +2,10 @@
 so changing a weight or a judge just means counting again.
 
     points      a need met is 10, half met 5, missed 0
-    insight     points as a share of what the judged turns could have earned
+    insight     points as a share of what the judged turns could have earned, counted up the levels:
+                kind points count only once record is unlocked, type points once kind is
+    levels      per level (record, kind, type): its share of points, and whether it is unlocked
+                (at least half, and the level before it unlocked too)
     focus       the share of a graph's nodes and edges a model judge said it used (less noise is better)
     steadiness  the share of needs marked the same on every try of a sample
     range       the share of samples where insight is at least half
@@ -21,12 +24,27 @@ from play.game import parts, round
 
 POINTS = {"met": 10, "half": 5, "missed": 0}
 STATS = ("insight", "focus", "steadiness", "range", "thrift")
+LEVELS = parts.LEVELS  # record, then kind, then type: each opens the next
 
 
-def _needs(g: parts.Game, sample: str, games: Path, cache: dict) -> list[str]:
+def _needs(g: parts.Game, sample: str, games: Path, cache: dict) -> dict[str, str]:
+    """The needs that count for a sample, each with its level."""
     if sample not in cache:
-        cache[sample] = [f"{s.name}/{n.id}" for s, n, _ in parts.needs_for(g, sample, games)]
+        cache[sample] = {f"{s.name}/{n.id}": n.level for s, n, _ in parts.needs_for(g, sample, games)}
     return cache[sample]
+
+
+def levels(by_level: dict[str, list[int]]) -> dict[str, dict]:
+    """Each level's share of points, and whether it is unlocked: at least half, with the level before it unlocked.
+    A level with no needs to test passes straight through. by_level maps a level to [points, possible]."""
+    out, open_ = {}, True
+    for lv in LEVELS:
+        got, possible = by_level.get(lv, [0, 0])
+        share = 100 * got / possible if possible else None
+        unlocked = open_ and (share is None or share >= 50)
+        out[lv] = {"share": round_(share), "unlocked": unlocked, "counts": open_}
+        open_ = unlocked
+    return out
 
 
 def _game(data: dict, games: Path) -> parts.Game:
@@ -68,7 +86,7 @@ def stats(round_id: str, judge: str = "you", rounds: Path = round.ROUNDS, games:
     marks = round.verdicts(round_id, judge, rounds)
     counts = tally(round_id, judge, rounds, games)
     cache: dict = {}
-    per: dict[str, dict] = {p: {"possible": 0, "focus": [], "samples": {}} for p in data["players"]}
+    per: dict[str, dict] = {p: {"possible": 0, "focus": [], "samples": {}, "levels": {}} for p in data["players"]}
     for t in round.turns(round_id, rounds):
         v = marks.get((t["player"], t["run"]))
         if not v:
@@ -76,6 +94,10 @@ def stats(round_id: str, judge: str = "you", rounds: Path = round.ROUNDS, games:
         me = per[t["player"]]
         needs = _needs(g, t["sample"], games, cache)
         me["possible"] += 10 * len(needs)
+        for k, lv in needs.items():
+            tally_ = me["levels"].setdefault(lv, [0, 0])
+            tally_[0] += POINTS[v["needs"].get(k, "missed")]
+            tally_[1] += 10
         got = sum(POINTS[v["needs"].get(k, "missed")] for k in needs)
         me["samples"].setdefault(t["sample"], []).append((got, 10 * len(needs), {k: v["needs"].get(k, "missed") for k in needs}))
         if "used" in v:
@@ -104,7 +126,10 @@ def stats(round_id: str, judge: str = "you", rounds: Path = round.ROUNDS, games:
     out = {}
     for p, me in per.items():
         samples = me["samples"]
-        insight = 100 * counts[p]["points"] / me["possible"] if me["possible"] else None
+        tree = levels(me["levels"])
+        # insight climbs the tree: a level's points count only when the level before it is unlocked
+        climbed = sum(me["levels"].get(lv, [0, 0])[0] for lv in LEVELS if tree[lv]["counts"])
+        insight = 100 * climbed / me["possible"] if me["possible"] else None
         # steadiness: on a sample tried more than once, a need counts as steady when every try marked it the same
         steady, judged_needs = 0, 0
         for tries in samples.values():
@@ -121,7 +146,7 @@ def stats(round_id: str, judge: str = "you", rounds: Path = round.ROUNDS, games:
         st = {"insight": insight, "focus": focus, "steadiness": steadiness, "range": rng, "thrift": thrift(p)}
         have = [(weights.get(k, 0), v) for k, v in st.items() if v is not None and weights.get(k, 0) > 0]
         score = sum(w * v for w, v in have) / sum(w for w, _ in have) if have and counts[p]["judged"] else None
-        out[p] = counts[p] | {k: (round_(v)) for k, v in st.items()} | {"leash": leash(data["players"][p]), "score": round_(score)}
+        out[p] = counts[p] | {k: (round_(v)) for k, v in st.items()} | {"leash": leash(data["players"][p]), "score": round_(score), "levels": tree}
     return out
 
 

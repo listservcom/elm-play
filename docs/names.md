@@ -65,7 +65,7 @@ makes is kept in `work/rounds/`.
 | game | a goal, its services, its samples, its players and a judge: `games/<name>.json` |
 | service | something we might do for the person, like reminders or money flow |
 | need | one thing a service must know to work, as a plain question |
-| level | how specific a need is: record (what kind of record), kind (like a transaction), type (like a receipt) |
+| level | how specific a need is: record (what kind of record), kind (like a transaction), type (like a receipt). Each opens the next: a player unlocks a level at half its points, once the level before is unlocked |
 | answer key | a sample's right answer to each need, in plain words: `games/answers/<sample>.json` |
 | player | a named, versioned setup: settings, plus what it is told up front. A played version is never changed |
 | round | every player of a game plays every sample a few times |
@@ -74,4 +74,4 @@ makes is kept in `work/rounds/`.
 | verdict | a judge's decision on one turn: each need met, half met or missed, a note, and the ids it used |
 | stat | one measure of how a player did in a round, by one judge: insight, focus, steadiness, range, thrift |
 | score | a player's stats as one number, 0 to 100: their weighted average, with the game's weights |
-| finding | something we learned that repeats across rounds or kinds of sample, kept in `games/learned.md` |
+| finding | something we learned that repeats across rounds or kinds of sample. Noticed ones are counted from the verdicts; the ones we keep are in `games/learned.md`; a kept one can be promoted into an extract add-on |
