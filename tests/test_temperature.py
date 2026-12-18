@@ -25,7 +25,7 @@ def test_the_default_is_zero_and_it_can_be_left_out():
 class FakeOpenAI:
     sent: dict = {}
 
-    def __init__(self):
+    def __init__(self, timeout=None):
         self.responses = SimpleNamespace(create=self.create)
 
     def create(self, **kwargs):

@@ -6,6 +6,9 @@ from anthropic import Anthropic
 
 from play.pages import Page
 
+# a call that hangs fails after this many seconds, instead of waiting forever
+TIMEOUT_S = 180
+
 MAX_TOKENS = 16000
 
 
@@ -33,7 +36,7 @@ def send(
     }
     if reasoning != "none":
         kwargs["output_config"] = {"effort": reasoning}
-    response = Anthropic().messages.create(**kwargs)
+    response = Anthropic(timeout=TIMEOUT_S).messages.create(**kwargs)
     if response.stop_reason == "max_tokens":
         raise RuntimeError(f"the answer was cut off at {MAX_TOKENS} tokens")
     answer = "".join(b.text for b in response.content if b.type == "text")

@@ -262,6 +262,34 @@ def run_sample(
     return folder
 
 
+def close_stale(root: Path = RUNS) -> list[str]:
+    """Close runs still marked running from a server that stopped. Returns their names.
+
+    Runs live inside the server process, so when a server stops mid-run the run's record stays
+    marked running forever. Call this when a server starts: none of its runs can be going yet.
+    """
+    closed = []
+    if not root.exists():
+        return closed
+    for folder in sorted(root.iterdir()):
+        path = folder / "summary.json"
+        if not path.exists():
+            continue
+        summary = Summary.model_validate_json(path.read_text())
+        if not summary.running:
+            continue
+        summary.running = False
+        summary.error = summary.error or "the studio stopped during this run"
+        log_run(folder, "error", "the studio stopped during this run")
+        log_run(folder, "info", "run finished")
+        save(path, summary)
+        save_error = folder / "error.txt"
+        if not save_error.exists():
+            save_error.write_text(summary.error + "\n")
+        closed.append(folder.name)
+    return closed
+
+
 def go(
     sample: Path,
     settings: Settings,

@@ -465,6 +465,8 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def serve(port: int = 8765) -> None:
+    for name in runs.close_stale():  # runs a stopped server left marked running
+        print(f"closed a run the studio stopped during: {name}")
     server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     print(f"studio: http://127.0.0.1:{port}   (Ctrl-C to stop)")
     try:
