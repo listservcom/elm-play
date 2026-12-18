@@ -70,6 +70,8 @@ makes is kept in `work/rounds/`.
 | player | a named, versioned setup: settings, plus what it is told up front. A played version is never changed |
 | round | every player of a game plays every sample a few times |
 | turn | one player, one sample, one try: one run |
-| judge | who decides how a turn did: a model, Claude, or you |
-| verdict | a judge's decision on one turn: each need met, half met or missed, and a note |
+| judge | who decides how a turn did: a model judge from `games/judges/`, an agent such as Claude, or you |
+| verdict | a judge's decision on one turn: each need met, half met or missed, a note, and the ids it used |
+| stat | one measure of how a player did in a round, by one judge: insight, focus, steadiness, range, thrift |
+| score | a player's stats as one number, 0 to 100: their weighted average, with the game's weights |
 | finding | something we learned that repeats across rounds or kinds of sample, kept in `games/learned.md` |

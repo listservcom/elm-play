@@ -1,7 +1,7 @@
 """A round: every player of a game plays every sample a few times. Kept in work/rounds/:
 
     work/rounds/<id>/round.json                  the game, the players as they played, a batch each
-    work/rounds/<id>/verdicts/<player>/<run>.json  a judge's verdict on one turn
+    work/rounds/<id>/verdicts/<judge>/<player>/<run>.json  a judge's verdict on one turn
     work/rounds/<id>/report.md                    the round in readable form (see report.py)
 
 Each player plays as one batch, so a turn is an ordinary run in work/runs/ and every view of a
@@ -153,21 +153,32 @@ def turns(round_id: str, root: Path = ROUNDS, batches: Path | None = None) -> li
 
 def save_verdict(
     round_id: str, player: str, run: str, needs: dict[str, str], note: str = "",
-    judge: str = "you", root: Path = ROUNDS,
+    judge: str = "you", root: Path = ROUNDS, used: list[str] | None = None,
 ) -> None:
-    """Save a judge's verdict on one turn: each need ("service/need") met, half or missed."""
+    """Save a judge's verdict on one turn: each need ("service/need") met, half or missed, a note, and
+    (from a model judge) the ids of the nodes and edges it used. Each judge keeps its own verdicts."""
     for key, mark in needs.items():
         if mark not in MARKS:
             raise ValueError(f"{key}: mark it {', '.join(MARKS)}")
     read(round_id, root)  # the round must exist
-    path = root / Path(round_id).name / "verdicts" / Path(player).name / f"{Path(run).name}.json"
-    runs.save(path, {"judge": judge, "needs": needs, "note": note})
+    folder = root / Path(round_id).name / "verdicts" / Path(judge).name / Path(player).name
+    data = {"judge": judge, "needs": needs, "note": note}
+    if used is not None:
+        data["used"] = used
+    runs.save(folder / f"{Path(run).name}.json", data)
 
 
-def verdicts(round_id: str, root: Path = ROUNDS) -> dict[tuple[str, str], dict]:
-    """The verdicts of a round so far, by (player, run)."""
-    folder = root / Path(round_id).name / "verdicts"
+def verdicts(round_id: str, judge: str = "you", root: Path = ROUNDS) -> dict[tuple[str, str], dict]:
+    """One judge's verdicts of a round so far, by (player, run)."""
+    folder = root / Path(round_id).name / "verdicts" / Path(judge).name
     return {
         (path.parent.name, path.stem): json.loads(path.read_text())
         for path in folder.glob("*/*.json")
     }
+
+
+def judges(round_id: str, root: Path = ROUNDS) -> list[str]:
+    """The judges that have judged anything in a round: you first, then the rest by name."""
+    folder = root / Path(round_id).name / "verdicts"
+    found = sorted(p.name for p in folder.iterdir() if p.is_dir()) if folder.exists() else []
+    return sorted(found, key=lambda j: (j != "you", j))

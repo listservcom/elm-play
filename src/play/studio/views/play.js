@@ -8,13 +8,14 @@ const P = {
   tab: remembered("play:tab", "board"),   // board | answers | rounds
   sample: remembered("play:sample", ""),
   roundId: "",         // the round in view; the newest when a game opens
-  round: null,         // that round: {round, turns, tally}
+  round: null,         // that round: {round, running, planned, turns, judges, scores, judging}
   player: "",          // the player in view
   n: 1,                // which try of the turn in view
   show: "read",        // read | graph | json
   lib: { services: [], players: [], samples: [], played: [] },  // what a game can use
   service: "",         // the service open in the board's editor
   adding: "",          // game | service | player: a new one being named in the rail
+  judge: remembered("play:judge", "you"),  // whose verdicts and scores are in view: you, or a model judge
   turnInfo: null,      // the run of the turn in view, as the run view reads a run: for the tool cards
   clearArmed: "",      // a round whose × was pressed once: the second press clears it
   loading: false,
@@ -35,15 +36,25 @@ async function playLoad(name) {
   if (g && !(P.player in P.data.players)) P.player = g.players[0] || "";
   P.roundId = P.data && P.data.rounds.includes(P.roundId) ? P.roundId : (P.data && P.data.rounds[0]) || "";
   await playLoadRound();
+  if (P.round && !P.round.judges.includes(P.judge)) P.judge = "you";
   P.loading = false;
 }
 
+// the game's own data again (its leaderboard counts every round), without changing what is in view
+async function playRefreshGame() {
+  if (P.name) P.data = await (await fetch(`/api/play/games/${enc(P.name)}`)).json();
+}
+
 async function playLoadRound() {
+  const busy = (r) => !!r && (r.running || Object.values(r.judging || {}).some((s) => s.running));
+  const before = busy(P.round);
   P.round = P.roundId ? await (await fetch(`/api/play/rounds/${encodeURIComponent(P.roundId)}`)).json() : null;
+  if (before && !busy(P.round)) await playRefreshGame();  // a round or a judge just finished: the leaderboard moved
   await playLoadTurn();
   // while a round is still playing, look again in a moment: the server says when its batches are done
   clearTimeout(P.timer);
-  if (P.round && P.round.running) {
+  const judging = P.round && Object.values(P.round.judging || {}).some((s) => s.running);
+  if (P.round && (P.round.running || judging)) {
     P.timer = setTimeout(async () => { if (state.workview === "play") { await playLoadRound(); renderPlay(); } }, 2000);
   }
 }
@@ -105,18 +116,53 @@ function playBoard() {
   if (P.service) html += playServiceEditor();
   if (!P.round) return html + `<div class="pnote">No rounds yet.</div>`;
   html += playProgress();
-  const rows = Object.entries(P.round.tally).sort((a, b) => b[1].points - a[1].points);
-  html += `<div class="ph"><span class="pt">tally</span><span class="pv">round ${esc(shortRound(P.roundId))}</span></div>`;
-  html += `<table class="ptally"><tr><th>player</th><th class="num">points</th><th class="num">met</th><th class="num">half</th><th class="num">missed</th><th class="num">judged</th><th class="num">tokens in · out</th><th class="num">time</th></tr>`
-    + rows.map(([p, t]) => `<tr class="${p === P.player ? "on" : ""}" data-p="player" data-v="${esc(p)}"><td>${pname(p)}</td><td class="num">${t.points}</td><td class="num">${t.met}</td><td class="num">${t.half}</td><td class="num">${t.missed}</td>`
-      + `<td class="num">${t.judged} of ${t.turns}</td><td class="num">${t.input_tokens} · ${t.output_tokens}</td><td class="num">${t.seconds.toFixed(1)}s</td></tr>`).join("")
+  // the round's scores, by the judge in view
+  const scores = P.round.scores[P.judge] || {};
+  const rows = Object.entries(scores).sort((a, b) => (b[1].score ?? -1) - (a[1].score ?? -1));
+  const num = (x) => (x == null ? "–" : x);
+  html += `<div class="ph"><span class="pt">scores</span><span class="ppills">${playJudgePills()}</span></div>`;
+  html += `<table class="ptally"><tr><th>player</th><th class="num">score</th>${PSTATS.map((k) => `<th class="num">${k}</th>`).join("")}<th class="num">leash</th><th class="num">judged</th><th class="num">tokens in · out</th><th class="num">time</th></tr>`
+    + rows.map(([p, t]) => `<tr class="${p === P.player ? "on" : ""}" data-p="player" data-v="${esc(p)}"><td>${pname(p)}</td><td class="num strong">${num(t.score)}</td>`
+      + PSTATS.map((k) => `<td class="num">${num(t[k])}</td>`).join("")
+      + `<td class="num">${t.leash == null ? "–" : t.leash + " words"}</td><td class="num">${t.judged} of ${t.turns}</td><td class="num">${t.input_tokens} · ${t.output_tokens}</td><td class="num">${t.seconds.toFixed(1)}s</td></tr>`).join("")
     + `</table>`;
-  const mine = P.round.tally[P.player];
+  // across rounds: each player's latest and best score, by the same judge
+  const board = (P.data.leaderboard || {})[P.judge] || [];
+  if (board.length) {
+    html += `<div class="ph"><span class="pt">leaderboard</span><span class="pv">every round of this game · judge ${esc(P.judge)}</span></div>`;
+    html += `<table class="ptally"><tr><th>player</th><th class="num">rounds</th><th class="num">latest</th><th class="num">best</th></tr>`
+      + board.map((r) => `<tr class="${r.player === P.player ? "on" : ""}" data-p="player" data-v="${esc(r.player)}"><td>${pname(r.player)}</td><td class="num">${r.rounds}</td><td class="num">${r.latest}</td><td class="num strong">${r.best}</td></tr>`).join("")
+      + `</table>`;
+  }
+  html += playWeights();
+  const mine = scores[P.player];
   if (mine) {
     html += `<div class="ph"><span class="pt">by service</span><span class="pv">${pname(P.player)}</span></div>`;
     html += g.services.map((s) => `<div class="pneed"><span class="q">${esc(s)}</span><span class="a">${mine.services[s] || 0} points</span></div>`).join("");
   }
   return html;
+}
+
+const PSTATS = ["insight", "focus", "steadiness", "range", "thrift"];
+const PSTAT_SAYS = {
+  insight: "points, as a share of what the judged turns could earn",
+  focus: "the share of the graph a model judge used: less noise is better",
+  steadiness: "needs marked the same on every try",
+  range: "samples where insight is at least half",
+  thrift: "tokens and time, against the cheapest player",
+};
+
+// whose verdicts are in view: you, and the game's model judge
+function playJudgePills() {
+  const judges = (P.round && P.round.judges) || ["you"];
+  return judges.map((j) => `<button class="ppill ${j === P.judge ? "on" : ""}" data-p="judge" data-v="${esc(j)}" title="${j === "you" ? "your marks" : "the model judge's marks"}">${esc(j)}</button>`).join("");
+}
+
+// how much each stat counts towards the score: the game's weights, editable
+function playWeights() {
+  const w = P.data.game.weights || {};
+  return `<div class="ph"><span class="pt">scoring</span><span class="pv">the score is the stats' weighted average; a stat with nothing to go on is left out</span></div>`
+    + `<div class="psetup"><span class="k">weights</span><span class="pills">${PSTATS.map((k) => `<label class="pweight" title="${esc(PSTAT_SAYS[k])}">${k} <input class="pnum" type="number" min="0" max="10" step="1" data-p-weight="${k}" value="${w[k] ?? 0}"></label>`).join("")}</span></div>`;
 }
 
 // the game's setup: what it plays with, picked from what there is
@@ -128,7 +174,9 @@ function playSetup() {
     + row("services", pick("services", P.lib.services, g.services))
     + row("samples", pick("samples", P.lib.samples, g.samples))
     + row("players", pick("players", P.lib.players, g.players))
-    + row("tries", `<input class="pnum" type="number" min="1" max="20" data-p-tries value="${g.repeats}">`);
+    + row("tries", `<input class="pnum" type="number" min="1" max="20" data-p-tries value="${g.repeats}">`)
+    + row("judge", [`<button class="ppill ${!g.judge ? "on" : ""}" data-p="setjudge" data-v="">only you</button>`]
+      .concat((P.data.judges || []).map((j) => `<button class="ppill ${g.judge === j ? "on" : ""}" data-p="setjudge" data-v="${esc(j)}">${esc(j)}</button>`)).join(""));
 }
 
 // a service's editor: what it is for, and its needs
@@ -214,9 +262,10 @@ function playTurnPicker() {
   if (!P.round) return "";
   const players = Object.keys(P.round.round.players);
   const who = players.length > 1 ? players.map((p) => `<button class="ppill ${p === P.player ? "on" : ""}" data-p="player" data-v="${esc(p)}">${pname(p)}</button>`).join("") : "";
+  const judges = `<span class="psep"></span>${playJudgePills()}`;
   const tries = playTurns().map((t) => `<button class="ppill ${t.n === P.n ? "on" : ""}" data-p="try" data-v="${t.n}">try ${t.n}</button>`).join("");
   const show = ["read", "graph", "json"].map((s) => `<button class="ppill ${P.show === s ? "on" : ""}" data-p="show" data-v="${s}">${s}</button>`).join("");
-  return `<div class="ppills">${who}${tries}${show}</div>`;
+  return `<div class="ppills">${who}${tries}${show}${judges}</div>`;
 }
 
 // rounds: one turn's graph as sentences, beside the answer key, with the marks a judge gives
@@ -232,15 +281,35 @@ function playRound() {
   else left = turn.sentences.map((g) => `<div class="psubj">${esc(g.subject)}</div>`
     + g.lines.map(([p, o]) => `<div class="psent">${esc(g.subject)} <span class="p">${esc(p)}</span> ${esc(o)}</div>`).join("")).join("");
   const key = P.data.answers[P.sample] || {};
-  const v = turn.verdict || { needs: {}, note: "" };
+  const mine = P.judge === "you";
+  const v = (turn.verdicts || {})[P.judge] || { needs: {}, note: "" };
   const needs = P.data.game.services.flatMap((s) => P.data.services[s].needs
     .filter((n) => (key[s] || {})[n.id]).map((n) => ({ key: `${s}/${n.id}`, ask: n.ask, answer: key[s][n.id] })));
   const right = needs.map((n) => `<div class="pneed"><span class="q">${esc(n.ask)}</span><span class="a">${esc(n.answer)}</span>`
-    + `<span></span><span class="pmarks">${["met", "half", "missed"].map((m) => `<button class="pmark ${m} ${v.needs[n.key] === m ? "on" : ""}" data-p="mark" data-k="${esc(n.key)}" data-v="${m}">${m}</button>`).join("")}</span></div>`).join("")
-    + `<textarea class="pverdict-note" data-p-note placeholder="a note on this turn">${esc(v.note || "")}</textarea>`;
+    // your marks are buttons; a model judge's are shown as it gave them
+    + `<span></span><span class="pmarks">${["met", "half", "missed"].map((m) => mine
+      ? `<button class="pmark ${m} ${v.needs[n.key] === m ? "on" : ""}" data-p="mark" data-k="${esc(n.key)}" data-v="${m}">${m}</button>`
+      : `<span class="pmark ro ${m} ${v.needs[n.key] === m ? "on" : ""}">${m}</span>`).join("")}</span></div>`).join("")
+    + (mine ? `<textarea class="pverdict-note" data-p-note placeholder="a note on this turn">${esc(v.note || "")}</textarea>`
+      : `<div class="pnote">${esc(v.note || "")}</div>`);
   const counts = turn.graph ? `${turn.graph.nodes.length} nodes · ${turn.graph.edges.length} edges` : "";
   return `<div class="pcols"><div><div class="ph"><span class="pt">what came back</span><span class="pv">${counts}</span></div>${left}</div>`
-    + `<div><div class="ph"><span class="pt">answer key</span><span class="pv">${v.judge ? `judged by ${esc(v.judge)}` : "not judged"}</span></div>${right}</div></div>`;
+    + `<div><div class="ph"><span class="pt">answer key</span><span class="pv">${playJudgeState(v)}</span></div>${right}</div></div>`;
+}
+
+// beside the answer key: who judged this turn, and for a model judge, a button to judge the round
+function playJudgeState(v) {
+  if (P.judge === "you") return v.judge ? "your marks" : "not judged yet";
+  const s = (P.round.judging || {})[P.judge];
+  if (s && s.running) return `judging · ${s.done} of ${s.total}`;
+  const errors = s && s.errors.length ? `<span class="perr" title="${esc(s.errors.join("\n"))}">${s.errors.length} failed</span> ` : "";
+  // turns this judge has still to see: finished, on a sample with answers, and not judged by it yet
+  const key = P.data.answers;
+  const hasNeeds = (smp) => P.data.game.services.some((sv) => Object.values((key[smp] || {})[sv] || {}).some(Boolean));
+  const todo = P.round.turns.filter((t) => !t.running && hasNeeds(t.sample) && !(t.verdicts || {})[P.judge]).length;
+  if (!todo && !P.round.running) return `${errors}all judged`;
+  const label = v.judge ? "judge the rest" : "judge this round";
+  return `${errors}<button class="ppill" data-p="runjudge" ${P.round.running ? "disabled" : ""}>${label}</button>`;
 }
 
 // the left rail: games, then what the tab works on
@@ -304,7 +373,7 @@ function playPlayer() {
   const p = (P.round && P.round.round.players[P.player]) || (P.data && P.data.players[P.player]);
   let html = "";
   if (!p) return html;
-  const s = p.settings, t = P.round && P.round.tally[P.player];
+  const s = p.settings, t = P.round && (P.round.scores[P.judge] || {})[P.player];
   const locked = P.lib.played.includes(P.player);
   const step = (x) => `${x.model} · ${x.reasoning} · ${x.base}${x.addon ? " + " + x.addon : ""}`;
   if (locked) {
@@ -315,8 +384,15 @@ function playPlayer() {
     html += `<div class="psheet-head"><div class="nm">${pname(P.player)}</div><input class="pedit note" data-p-pl="note" value="${esc(p.note || "")}" placeholder="what this version tries"></div>`;
     html += `<div class="pkv">${playPlayerFields(p)}</div>`;
   }
-  if (t) html += `<div class="plabel">this round</div><div class="pkv"><span class="k">points</span><span class="v">${t.points}</span><span class="k">marks</span><span class="v">${t.met} met · ${t.half} half · ${t.missed} missed</span>`
-    + `<span class="k">judged</span><span class="v">${t.judged} of ${t.turns} turns</span><span class="k">tokens</span><span class="v">${t.input_tokens} in · ${t.output_tokens} out</span><span class="k">time</span><span class="v">${t.seconds.toFixed(1)}s</span></div>`;
+  if (t) {
+    // the stats as meters, by the judge in view; a stat with nothing to go on shows a dash
+    const meter = (k) => `<div class="pstat" title="${esc(PSTAT_SAYS[k])}"><span class="k">${k}</span><span class="pmeter"><i style="width:${t[k] ?? 0}%"></i></span><span class="v">${t[k] == null ? "–" : Math.round(t[k])}</span></div>`;
+    html += `<div class="plabel">this round · judge ${esc(P.judge)}</div>`
+      + `<div class="pscore"><span class="big">${t.score == null ? "–" : Math.round(t.score)}</span><span class="k">score</span></div>`
+      + PSTATS.map(meter).join("")
+      + `<div class="pkv"><span class="k">leash</span><span class="v">${t.leash == null ? "–" : t.leash + " words in the extract prompt"}</span><span class="k">marks</span><span class="v">${t.met} met · ${t.half} half · ${t.missed} missed</span>`
+      + `<span class="k">judged</span><span class="v">${t.judged} of ${t.turns} turns</span><span class="k">tokens</span><span class="v">${t.input_tokens} in · ${t.output_tokens} out</span><span class="k">time</span><span class="v">${t.seconds.toFixed(1)}s</span></div>`;
+  }
   return html;
 }
 
@@ -349,13 +425,15 @@ async function playSavePlayer(change) {
 async function playSaveVerdict(change) {
   const turn = playTurn();
   if (!turn) return;
-  const v = turn.verdict || { needs: {}, note: "" };
+  if (P.judge !== "you") return;  // only your own marks are changed here
+  const v = (turn.verdicts || {}).you || { needs: {}, note: "" };
   const next = { needs: { ...v.needs }, note: v.note || "" };
   change(next);
-  turn.verdict = { ...next, judge: "you" };
+  turn.verdicts = { ...(turn.verdicts || {}), you: { ...next, judge: "you" } };
   await fetch(`/api/play/rounds/${encodeURIComponent(P.roundId)}/verdict`, {
     method: "POST", body: JSON.stringify({ player: P.player, run: turn.run, needs: next.needs, note: next.note }) });
   await playLoadRound();
+  await playRefreshGame();
   renderPlay();
 }
 
@@ -388,6 +466,15 @@ async function playClick(e) {
       const r = await post(`/api/play/players/${enc(P.player)}/version`);
       if (r.error) return alert(r.error);
       P.player = r.player; await playLoad(P.name);
+      break;
+    }
+    case "judge": P.judge = v; remember("play:judge", v); break;
+    case "setjudge": return playSaveGame((g) => { g.judge = v; });
+    case "runjudge": {
+      const r = await post(`/api/play/rounds/${enc(P.roundId)}/judge`, { judge: P.judge });
+      if (r.error) { alert(r.error); break; }
+      await playLoadRound();
+      await playRefreshGame();  // a quick judge may already be done; a slow one refreshes when it finishes
       break;
     }
     case "tools": remember("play:tools", remembered("play:tools", "open") === "open" ? "closed" : "open"); break;
@@ -437,6 +524,7 @@ async function playChange(e) {
   if (e.target.closest("[data-p-note]")) return playSaveVerdict((x) => { x.note = e.target.value; });
   const t = e.target, val = t.value;
   if (t.matches("[data-p-goal]")) return playSaveGame((g) => { g.goal = val.trim(); });
+  if (t.matches("[data-p-weight]")) return playSaveGame((g) => { g.weights = { ...(g.weights || {}), [t.dataset.pWeight]: Math.max(0, Number(val) || 0) }; });
   if (t.matches("[data-p-tries]")) return playSaveGame((g) => { g.repeats = Math.max(1, Math.min(20, Number(val) || 1)); });
   if (t.matches("[data-p-about]")) return playSaveService((s) => { s.about = val.trim(); });
   if (t.matches("[data-p-need]")) return playSaveService((s) => { s.needs[Number(t.dataset.pNeed)][t.dataset.f] = t.dataset.f === "ask" ? val.trim() : val; });

@@ -4,6 +4,8 @@
     games/services/<service>.json   a service: what it is for, and its needs
     games/players/<player>.json     a player: settings, and what it is told up front
     games/answers/<sample>.json     a sample's answer key: service -> need -> answer
+    games/judges/<judge>.json       a judge: its model and reasoning, and a note
+    games/judges/<judge>.md         the judge's prompt
     games/learned.md                findings we keep
 
 A file's name is its name: nothing inside repeats it. A need counts for a sample only where the
@@ -42,6 +44,10 @@ class Player(BaseModel):
     settings: Settings = Settings()
 
 
+# how much each stat counts towards a player's score, out of the sum of the weights (see score.py)
+WEIGHTS = {"insight": 3, "focus": 1, "steadiness": 1, "range": 1, "thrift": 1}
+
+
 class Game(BaseModel):
     name: str = ""
     goal: str = ""
@@ -49,6 +55,16 @@ class Game(BaseModel):
     samples: list[str] = []
     players: list[str] = []
     repeats: int = 3
+    judge: str = ""  # the model judge this game uses, from games/judges/ ("" for none: you judge)
+    weights: dict[str, float] = dict(WEIGHTS)
+
+
+class Judge(BaseModel):
+    name: str = ""
+    note: str = ""
+    model: str = "gpt-6-luna"
+    reasoning: str = "low"
+    prompt: str = ""  # from <judge>.md, beside the settings
 
 
 Answers = dict[str, dict[str, str]]  # service -> need id -> answer
@@ -98,6 +114,17 @@ def service(name: str, root: Path = GAMES) -> Service:
 def player(name: str, root: Path = GAMES) -> Player:
     name = _clean(name)
     return Player(name=name, **_read(root / "players" / f"{name}.json"))
+
+
+def judge_names(root: Path = GAMES) -> list[str]:
+    return sorted(p.stem for p in (root / "judges").glob("*.json"))
+
+
+def judge(name: str, root: Path = GAMES) -> Judge:
+    name = _clean(name)
+    prompt = root / "judges" / f"{name}.md"
+    return Judge(name=name, **_read(root / "judges" / f"{name}.json"),
+                 prompt=prompt.read_text().strip() if prompt.exists() else "")
 
 
 def answers(sample: str, root: Path = GAMES) -> Answers:

@@ -162,6 +162,29 @@ def play_round(args: argparse.Namespace) -> int:
     return 0
 
 
+def round_judge(args: argparse.Namespace) -> int:
+    """Have a model judge a round (the latest by default), wait for it, and write the report."""
+    import time
+
+    from play.game import judge, parts, report, round
+
+    ids = round.round_ids()
+    rid = args.round or (ids[0] if ids else None)
+    if not rid:
+        raise FileNotFoundError("no rounds yet")
+    name = args.judge or parts.game(round.read(rid)["game"]).judge
+    if not name:
+        raise ValueError("the game names no judge: give one with --judge")
+    judge.start(rid, name)
+    while (s := judge.status(rid, name)).get("running"):
+        time.sleep(1)
+    for e in s.get("errors", []):
+        print(f"error: {e}", file=sys.stderr)
+    report.write(rid)
+    print(f"judged {s['done']} turns with {name}: work/rounds/{rid}/report.md")
+    return 0
+
+
 def round_report(args: argparse.Namespace) -> int:
     from play.game import report, round
 
@@ -234,6 +257,11 @@ def main(argv: list[str] | None = None) -> int:
     p = commands.add_parser("round", help="play a round of a game, and write its report")
     p.add_argument("game", help="a game in games/, like first-look")
     p.set_defaults(go=play_round)
+
+    p = commands.add_parser("judge", help="have a model judge a round (the latest by default)")
+    p.add_argument("round", nargs="?")
+    p.add_argument("--judge", help="a judge in games/judges/; the game's own by default")
+    p.set_defaults(go=round_judge)
 
     p = commands.add_parser("report", help="write and show a round's report (the latest by default)")
     p.add_argument("round", nargs="?")

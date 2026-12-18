@@ -46,19 +46,37 @@ ignores: delete it to start the results fresh. See [play.md](play.md) for every 
    goes, and the right rail shows the tool cards of the turn in view, as the run view does.
    Stop ends a round: turns not yet started don't start, and running ones stop before their next
    step. A round's × in the rounds list clears it, with its tries (runs), verdicts and report.
-3. **Judge.** For each turn, mark each need met, half met or missed, and add a note. In the
+3. **Judge.** For each turn, mark each need met, half met or missed, and add a note. Or have the
+   game's model judge do it: "judge this round" in the rounds tab, or `play judge`. In the
    studio that's the rounds tab, where each turn reads as sentences, a drawing, or json. A need counts for a sample only where its answer key has an
    answer, so a passport isn't scored on money.
-4. **Read the report.** `play report` writes `work/rounds/<id>/report.md`: the tally, then each
+4. **Read the report.** `play report` writes `work/rounds/<id>/report.md`: the scores, then each
    turn's graph as sentences beside the answer key and the verdict. It's written for you or an
    agent to read.
 
-A need met is worth 10 points, half met 5. The tally also shows tokens and time, which count:
-lower is better when the results are as good.
+## Scoring
 
-**Judges.** A verdict records who judged it: you, a model, or an agent such as Claude. An agent
-can judge a round by reading its report and writing verdict files in the same shape
-(`work/rounds/<id>/verdicts/<player>/<run>.json`), so two judges can be compared.
+Each judge's verdicts are scored on their own, so you, a model judge and an agent can be compared.
+A need met is worth 10 points, half met 5, missed 0. From the verdicts come five stats, each 0 to 100:
+
+- **insight**: points, as a share of what the judged turns could have earned.
+- **focus**: the share of a graph's nodes and edges a model judge said it used. Less noise is better.
+- **steadiness**: the share of needs marked the same on every try of a sample.
+- **range**: the share of samples where insight is at least half.
+- **thrift**: tokens and time, against the cheapest player in the round.
+
+**Leash** is the number of words in the player's extract prompt. It is shown, not scored, for now.
+A stat with nothing to go on (focus with only your marks, steadiness with one try) is left out. The
+score is the stats' weighted average, with the game's weights, which the board can change. Nothing
+is stored: changing a weight counts again. The leaderboard shows each player's latest and best
+score across a game's rounds, by one judge.
+
+**Judges.** A model judge is a file pair in `games/judges/`: `<judge>.json` with its model,
+reasoning and a note, and `<judge>.md` with its prompt. Version it like a player (`plain-0.0`,
+`plain-0.1`). It answers with each need's mark, the ids of the nodes and edges it used, and a note.
+Judging again fills in only the turns it has not judged. An agent such as Claude can judge too: read
+the report, then write verdict files in the same shape, under its own name
+(`work/rounds/<id>/verdicts/<judge>/<player>/<run>.json`).
 
 ## Rules
 

@@ -9,7 +9,8 @@
     GET  /api/play/games/<game>             a game with its services, players, answer keys and rounds
     POST /api/play/games/<game>/round       play a round: {"round": id}
     GET  /api/play/rounds/<id>              a round: its turns (with sentences), verdicts and tally
-    POST /api/play/rounds/<id>/verdict      save a verdict: {player, run, needs, note}
+    POST /api/play/rounds/<id>/verdict      save your verdict: {player, run, needs, note}
+    POST /api/play/rounds/<id>/judge        have a model judge the round: {judge}
     POST /api/play/rounds/<id>/stop         stop a round: queued turns don't start, running ones stop
     POST /api/play/rounds/<id>/clear        clear a round: its runs, batches, verdicts and report
     GET  /api/play/rounds/<id>/report       the round's report.md, written fresh
@@ -19,7 +20,7 @@
 from urllib.parse import unquote
 
 from play import runs
-from play.game import parts, report, round
+from play.game import judge, parts, report, round, score
 
 
 def _split(path: str) -> list[str]:
@@ -53,6 +54,8 @@ def post(path: str, body: dict) -> object:
     if len(p) == 3 and p[0] == "rounds" and p[2] == "verdict":
         round.save_verdict(p[1], body["player"], body["run"], body.get("needs", {}), body.get("note", ""))
         return {"saved": True}
+    if len(p) == 3 and p[0] == "rounds" and p[2] == "judge":
+        return judge.start(p[1], body.get("judge", ""), server.ASK)
     if len(p) == 2 and p[0] == "games":
         parts.save_game(parts.Game(**(body.get("game") or {}) | {"name": p[1]}))
         return {"saved": p[1]}
@@ -83,7 +86,10 @@ def game(name: str) -> dict:
     services = {s: parts.service(s).model_dump() for s in parts.service_names()}
     players = {p: parts.player(p).model_dump(mode="json") for p in parts.player_names()}
     mine = [r for r in round.round_ids() if round.read(r).get("game") == name]
+    judges = ["you"] + ([g.judge] if g.judge else [])
     return {
+        "judges": parts.judge_names(),
+        "leaderboard": {j: score.leaderboard(name, j) for j in judges},
         "game": g.model_dump(),
         "services": services,
         "players": players,
@@ -95,7 +101,15 @@ def game(name: str) -> dict:
 
 def round_view(round_id: str) -> dict:
     data = round.read(round_id)
-    marks = round.verdicts(round_id)
+    try:
+        g = parts.game(data["game"])
+    except FileNotFoundError:
+        g = parts.Game()
+    judges = round.judges(round_id)
+    for j in ["you"] + ([g.judge] if g.judge else []):  # you, and the game's judge, even before they judge
+        if j not in judges:
+            judges.append(j)
+    marks = {j: round.verdicts(round_id, j) for j in judges}
     turns = []
     for t in round.turns(round_id):
         graph = None
@@ -108,7 +122,9 @@ def round_view(round_id: str) -> dict:
             "sentences": report.sentences(graph) if graph else [],
             "graph": graph.model_dump(mode="json", by_alias=True) if graph else None,  # short keys, for json
             "full": graph.model_dump(mode="json") if graph else None,  # clear keys, for the drawing
-            "verdict": marks.get((t["player"], t["run"])),
+            "verdicts": {j: v for j in judges if (v := marks[j].get((t["player"], t["run"])))},
         })
     return {"round": data, "running": round.running(round_id), "planned": round.planned(round_id),
-            "turns": turns, "tally": report.tally(round_id)}
+            "turns": turns, "judges": judges,
+            "scores": {j: score.stats(round_id, j) for j in judges},
+            "judging": {j: s for j in judges if (s := judge.status(round_id, j))}}

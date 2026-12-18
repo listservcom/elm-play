@@ -27,7 +27,7 @@ any earlier run's output: the steps before it are copied, and only the rest runs
 
 | Module | What it does |
 | --- | --- |
-| `cli.py` | The command line: `play run`, `play runs`, `play show`, `play delete`, `play studio`, `play round`, `play report`. |
+| `cli.py` | The command line: `play run`, `play runs`, `play show`, `play delete`, `play studio`, `play round`, `play judge`, `play report`. |
 | `runs.py` | One run: the folder, its steps, its summary, its log. Also the archive. |
 | `batch.py` | Batches: running some samples several times, with a limit on model calls. A round plays one per player. |
 | `stability.py` | Compares repeated runs of one sample: which nodes and edges hold still. |
@@ -40,7 +40,9 @@ any earlier run's output: the steps before it are copied, and only the rest runs
 | `ask/` | Sends a question to a model and returns the answer. `ask/__init__.py` picks the company from the model's name, and `anthropic.py` and `openai.py` each do the sending. |
 | `game/parts.py` | The parts of a game, as files in `games/`: games, services, players, answer keys. |
 | `game/round.py` | A round: one batch per player, the turns, the verdicts, stopping, and which players have played. |
-| `game/report.py` | A round in readable form: graphs as sentences, a tally, `report.md`. |
+| `game/report.py` | A round in readable form: graphs as sentences, every judge's verdicts and scores, `report.md`. |
+| `game/judge.py` | A model judge: asks it about each turn, in the background, and saves its verdicts. |
+| `game/score.py` | The tally, the stats and the score of each player, by one judge; and a game's leaderboard. |
 | `studio/server.py` | The local web server for the studio, with its JSON routes. |
 | `studio/play_api.py` | The play view's routes, under `/api/play/`. |
 | `studio/page.html`, `studio/ui/`, `studio/views/` | The page the studio serves. See [studio.md](studio.md). |
@@ -60,7 +62,7 @@ Everything a run makes goes under `work/`, which git ignores. Delete it to start
 | `work/archived-samples/` | Files taken off the list, with no run to show. |
 | `work/batches/<id>/batch.json` | A batch: its set, its start, its settings, its samples and their runs. |
 | `work/logs/<id>.jsonl` | A batch's log: the events of the whole batch. |
-| `work/rounds/<id>/` | A round: `round.json` (the game, the players as they played, a batch each), `verdicts/<player>/<run>.json`, and `report.md`. |
+| `work/rounds/<id>/` | A round: `round.json` (the game, the players as they played, a batch each), `verdicts/<judge>/<player>/<run>.json`, and `report.md`. |
 | `games/` | The games, services, players, answer keys and kept findings. In the repo, not in `work/`: see [game.md](game.md). |
 | `prompts/<tool>/<section>/` | The prompt sections, the variants, and the index of each (`index.json`, then one `.md` per variant). These are in the repo, not in `work/`. |
 

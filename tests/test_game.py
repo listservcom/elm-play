@@ -4,7 +4,7 @@ import time
 import pytest
 
 from play import batch, runs
-from play.game import parts, report, round
+from play.game import judge, parts, report, round, score
 from tests.fakes import fake
 
 
@@ -78,7 +78,7 @@ def test_verdicts_add_up_in_the_tally_and_the_report(roots):
     rid = play(roots)
     first = next(t for t in round.turns(rid, roots / "rounds") if t["sample"] == "a.txt")
     round.save_verdict(rid, "plain-0.0", first["run"], {"holdings/holds": "half"}, "close", root=roots / "rounds")
-    t = report.tally(rid, roots / "rounds", roots / "games")["plain-0.0"]
+    t = score.tally(rid, "you", roots / "rounds", roots / "games")["plain-0.0"]
     assert (t["points"], t["half"], t["judged"], t["turns"]) == (5, 1, 1, 4)
     text = report.write(rid, roots / "rounds", roots / "games")
     assert "Verdict (you): holdings/holds half" in text and "Note: close" in text
@@ -174,3 +174,57 @@ def test_clearing_a_round_takes_its_runs_batches_and_verdicts(roots):
     assert all(not (roots / "batches" / b).exists() for b in batch_ids)
     with pytest.raises(FileNotFoundError):
         round.read(rid, roots / "rounds")
+
+
+
+def wait_judge(rid, name):
+    for _ in range(400):
+        if not judge.status(rid, name).get("running"):
+            return judge.status(rid, name)
+        time.sleep(0.05)
+    raise AssertionError("the judge did not finish")
+
+
+def test_a_model_judge_saves_its_own_verdicts_beside_yours(roots):
+    games = roots / "games"
+    (games / "judges").mkdir()
+    (games / "judges" / "j-0.0.json").write_text('{"model": "gpt-6-luna"}')
+    (games / "judges" / "j-0.0.md").write_text("Judge it.")
+    rid = play(roots)
+    first = next(t for t in round.turns(rid, roots / "rounds") if t["sample"] == "a.txt")
+    round.save_verdict(rid, "plain-0.0", first["run"], {"holdings/holds": "missed"}, root=roots / "rounds")
+    answer = '{"needs": {"holdings/holds": "met", "made/up": "met"}, "used": ["n1", "e1"], "note": "fine"}'
+    judge.start(rid, "j-0.0", fake(answer=answer), roots / "rounds", games)
+    got = wait_judge(rid, "j-0.0")
+    assert got["done"] == 2 and not got["errors"]  # only a.txt has needs with answers
+    mine = round.verdicts(rid, "j-0.0", roots / "rounds")
+    v = mine[("plain-0.0", first["run"])]
+    assert v["needs"] == {"holdings/holds": "met"} and v["used"] == ["n1", "e1"] and v["note"] == "fine"
+    # yours is untouched, and both judges are listed, you first
+    assert round.verdicts(rid, "you", roots / "rounds")[("plain-0.0", first["run"])]["needs"]["holdings/holds"] == "missed"
+    assert round.judges(rid, roots / "rounds") == ["you", "j-0.0"]
+    # judging again fills in only what is missing: nothing
+    judge.start(rid, "j-0.0", fake(answer=answer), roots / "rounds", games)
+    assert wait_judge(rid, "j-0.0")["total"] == 0
+
+
+def test_stats_come_from_one_judges_verdicts(roots):
+    games = roots / "games"
+    rid = play(roots)
+    a = [t for t in round.turns(rid, roots / "rounds") if t["sample"] == "a.txt"]
+    round.save_verdict(rid, "plain-0.0", a[0]["run"], {"holdings/holds": "met"}, root=roots / "rounds", used=["n1"])
+    round.save_verdict(rid, "plain-0.0", a[1]["run"], {"holdings/holds": "half"}, root=roots / "rounds")
+    s = score.stats(rid, "you", roots / "rounds", games)["plain-0.0"]
+    assert s["insight"] == 75.0  # 15 of 20 points
+    assert s["steadiness"] == 0.0  # the two tries were marked differently
+    assert s["range"] == 100.0  # a.txt is the only sample with needs, and it is at least half
+    assert s["thrift"] == 100.0  # the only player is the cheapest
+    assert s["focus"] is not None and 0 < s["focus"] <= 100
+    assert s["score"] is not None and s["leash"] and s["leash"] > 0
+    board = score.leaderboard("trial", "you", roots / "rounds", games)
+    assert board == [{"player": "plain-0.0", "rounds": 1, "latest": s["score"], "best": s["score"]}]
+
+
+def test_a_judges_answer_is_read_safely():
+    marks, used, note = judge.read_answer('{"needs": {"a/x": "great", "a/y": "half"}}', ["a/x", "a/y", "a/z"])
+    assert marks == {"a/x": "missed", "a/y": "half", "a/z": "missed"} and used == [] and note == ""

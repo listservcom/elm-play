@@ -110,6 +110,14 @@ textarea.pgoal.pedit { min-height: 64px; }
 .pgraph { height: calc(100vh - 200px); min-height: 320px; }
 .pjson { margin: 0; padding: 12px var(--in); font: 12px/1.55 var(--font-mono); white-space: pre-wrap; }
 
+/* scores: the score stands out; a model judge's marks are shown, not pressed */
+.ptally td.strong { font-weight: 500; }
+.pmark.ro { cursor: default; }
+.psep { width: 1px; align-self: stretch; background: var(--line); margin: 2px 4px; }
+.perr { color: var(--red); font-size: 12px; }
+.pweight { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--soft); margin-right: 10px; }
+.pweight .pnum { width: 52px; }
+
 /* the player sheet */
 .psheet-head { padding: 14px var(--in) 6px; }
 .psheet-head .nm { font-size: 16px; font-weight: 500; }
@@ -117,3 +125,11 @@ textarea.pgoal.pedit { min-height: 64px; }
 .pkv { display: grid; grid-template-columns: 82px 1fr; gap: 3px 10px; padding: 6px var(--in) 10px; font-size: 12px; }
 .pkv .k { color: var(--soft); }
 .pkv .v { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.pscore { display: flex; align-items: baseline; gap: 8px; padding: 4px var(--in) 6px; }
+.pscore .big { font-size: 28px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.pscore .k { color: var(--soft); font-size: 12px; }
+.pstat { display: grid; grid-template-columns: 82px 1fr 30px; gap: 10px; align-items: center; padding: 4px var(--indent-r) 4px var(--in); font-size: 12px; }
+.pstat .k { color: var(--soft); }
+.pstat .v { text-align: right; font-variant-numeric: tabular-nums; }
+.pmeter { height: 6px; border-radius: 99px; background: var(--tile); overflow: hidden; }
+.pmeter i { display: block; height: 100%; background: var(--accent); }
