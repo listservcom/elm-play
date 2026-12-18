@@ -36,8 +36,8 @@ function variantText(tool, part, name) {
 
 // the notes rail: the variants of the part in view (base or add-on), each with its name and notes
 // one row per variant of a part: its name, and its notes
-function variantRowsHTML(tool, part) {
-  return variantsOf(tool, part).map((v) => {
+function variantRowsHTML(tool, part, only = null) {
+  return (only ? [only] : variantsOf(tool, part)).map((v) => {
     const key = `${esc(tool)}|${esc(part)}|${esc(v.id)}`;
     return `<div class="nrow">
       <input class="vname" data-rename="${key}" value="${esc(v.name)}" maxlength="60" aria-label="variant name">
@@ -45,29 +45,19 @@ function variantRowsHTML(tool, part) {
     </div>`;
   }).join("");
 }
+// the notes rail shows the selected variant only: its name and its notes
 function notesRailHTML(tool) {
   const part = state.promptPart === "addon" ? "addon" : "base";
-  return railHeadHTML("notes", "data-notes-toggle")
-    + `<div class="rail-body">${variantRowsHTML(tool, part) || `<div class="empty">No variants yet.</div>`}</div>`;
-}
-
-// the runs that used a variant, from what each run recorded
-function usedRuns(tool, part, vid) {
-  return state.runs.filter((s) => {
-    const used = s.prompts_used && s.prompts_used[tool] && s.prompts_used[tool][part];
-    return used && used.id === vid;
-  });
-}
-
-// the design view's right rail: the notes of the part in view, then the runs that used the selected variant
-function designRailHTML(tool) {
-  if (tool !== "transcribe" && tool !== "extract") return "";
-  const part = state.promptPart === "addon" ? "addon" : "base";
   const current = variantNamed(tool, part, state.settings[tool][part] || "");
-  const runs = current ? usedRuns(tool, part, current.id) : [];
-  const used = runs.slice(0, 50).map((s) => `<div class="usedrow">${esc(sampleName(s))} · ${esc(s.run)}</div>`).join("");
-  return `<div class="dsec"><h3>notes</h3>${variantRowsHTML(tool, part)}</div>`
-    + (used ? `<div class="dsec"><h3>used in</h3>${used}</div>` : "");
+  return railHeadHTML("notes", "data-notes-toggle")
+    + `<div class="rail-body">${current ? variantRowsHTML(tool, part, current) : `<div class="empty">No variant selected.</div>`}</div>`;
+}
+
+// the config tab: a bar under the header with the notes button; the notes open in the view's own right rail
+function configPanel(tool) {
+  const open = !!state.notesRail;
+  const bar = `<div class="ptabs"><div class="tabs"></div><div class="controls"><button class="pico ${open ? "on" : ""}" data-notes-toggle title="notes">${icon("notes")}</button></div></div>`;
+  return `<div class="pwrap flush">${bar}${workShellHTML({ main: `<div class="editor flush">${configBody(tool)}</div>`, rail: notesRailHTML(tool), open })}</div>`;
 }
 
 
@@ -95,15 +85,16 @@ function promptPanel(tool, detail = false) {
   const controls = [
     onVariant && `<button class="pico ${dirty ? "" : "off"}" data-revert title="undo unsaved edits">${icon("rotate-ccw")}</button>`,
     onVariant && `<button class="pico ${dirty ? "" : "off"}" data-save title="save text">${icon("save")}</button>`,
-    onVariant && state.workview !== "design" && `<button class="pico ${state.notesRail ? "on" : ""}" data-notes-toggle title="notes">${icon("notebook-pen")}</button>`,
+    onVariant && `<button class="pico ${state.notesRail ? "on" : ""}" data-notes-toggle title="notes">${icon("notes")}</button>`,
     // clone and delete sit at the far right, after the edit controls
     current && `<button class="pico" data-clone="${key}" title="clone to a new variant">${icon("copy")}</button>`,
     current && `<button class="pico" data-delete="${key}" ${part === "base" && variantsOf(tool, "base").length <= 1 ? "disabled" : ""} title="delete this variant">${icon("trash2")}</button>`,
   ].filter(Boolean).join("");
-  const bar = `<div class="ptabs"><div class="tabs">${tabs}${edited}</div><div class="controls">${controls}</div></div>`;
-  // the notes rail belongs to the base or add-on in view, so it is not offered on full
-  // in the design view the notes sit in the right rail instead
-  const shell = (main) => state.workview === "design" ? main : workShellHTML({ main, rail: notesRailHTML(tool), open: state.notesRail && onVariant });
+  // the variant's name can be changed here: the same box and save as the notes rail's
+  const nameBox = current ? `<input class="vname pname" data-rename="${key}" value="${esc(current.name)}" maxlength="60" aria-label="variant name">` : "";
+  const bar = `<div class="ptabs"><div class="tabs">${tabs}${edited}</div>${nameBox}<div class="controls">${controls}</div></div>`;
+  // the notes rail belongs to the base or add-on in view, so it is not offered on full; it opens inside the view
+  const shell = (main) => workShellHTML({ main, rail: notesRailHTML(tool), open: state.notesRail && onVariant });
   if (part === "full") return `<div class="pwrap">${bar}${shell(`<pre class="ptext full">${esc(composedText(tool))}</pre>`)}</div>`;
   let body;
   if (part === "base") {

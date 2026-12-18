@@ -44,9 +44,10 @@
   body[data-view="design"] #drail.collapsed #toolslist { display: none; }
   body[data-view="design"] #rail { display: none !important; }
   body[data-view="design"] #sgear { display: none; }
-  .dsec { padding: 12px 18px; border-bottom: 1px solid var(--line); }
-  .dsec h3 { margin: 0 0 6px; font-size: 12px; font-weight: 500; color: var(--soft); }
-  .usedrow { display: block; padding: 4px 0; font-size: 13px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* the design view's bar under the workspace header sits flush, at the header's height */
+  .editor.flush { padding-top: 0; }
+  .pwrap.flush .ptabs { top: 0; }
+  aside#steps[hidden] { display: none; }
   #toolslist { flex: 1; min-height: 0; overflow-y: auto; padding: 6px 0; }
   .drow { display: flex; width: 100%; align-items: baseline; gap: 10px; border: 0; background: none; color: var(--soft);
           font: inherit; font-size: 13px; text-align: left; padding: 8px 18px; }
@@ -72,6 +73,12 @@
   aside#steps.collapsed .bar { justify-content: flex-end; }
   aside#steps.collapsed .bar .ends:first-child, aside#steps.collapsed #stepslist { display: none; }
   #stepslist { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
+  #stepslist[hidden] { display: none; }
+  #rpane { flex: 1; min-height: 0; display: flex; flex-direction: column; border-top: 1px solid var(--line); }
+  #rpane[hidden] { display: none; }
+  #rconfig { flex: 1; min-height: 0; overflow-y: auto; }
+  #rconfig[hidden] { display: none; }
+  aside#steps.collapsed #rpane { display: none; }
   .rsteps { flex: none; }
   .rdetail { flex: 1; min-height: 0; padding: 12px 18px; }
   .bar { display: flex; align-items: center; justify-content: space-between; height: var(--hdr-h); box-sizing: border-box; padding: 0 var(--indent-r) 0 var(--indent-l);
@@ -462,6 +469,9 @@
            padding: 0 var(--indent-r) 0 var(--indent-l);
            background: var(--card); border-bottom: 1px solid var(--line); }
   .ptabs .controls { display: flex; gap: 4px; }
+  .ptabs .tabs { flex: none; }
+  .ptabs .controls { flex: none; }
+  .ptabs .vname.pname { flex: 0 1 180px; min-width: 0; margin: 0 auto; height: var(--hdr-ctl); padding: 0 8px; font-size: 12px; border-radius: 6px; }
   .ptabs .controls .pico { background: transparent; color: var(--glyph); box-shadow: none; }
   .ptabs .controls .pico:hover { background: var(--tile-hover); color: var(--ink); }
   .ptabs .controls .pico.on { box-shadow: none; }
@@ -559,11 +569,11 @@
 </main>
 <aside id="steps">
   <div class="bar">
-    <span class="ends"><button class="ibtn" id="sgear" data-icon="gear" title="settings"></button><button class="ibtn" id="blog" hidden title="log"></button></span>
+    <span class="ends"><button class="ibtn" id="wflow" data-icon="workflow" title="workflow" hidden></button><button class="ibtn" id="sgear" data-icon="gear" title="settings"></button><button class="ibtn" id="blog" hidden title="log"></button></span>
     <span class="ends"><button class="ibtn" id="stoggle" data-icon="panel-right" title="hide or show steps"></button></span>
   </div>
-  <div id="log" hidden><div class="pins" id="pins"></div><div class="lbar" id="lbar"></div><div class="llist" id="llist" data-scroll="log"></div></div>
   <div id="stepslist"></div>
+  <div id="rpane" hidden><div id="rconfig" hidden></div><div id="log" hidden><div class="pins" id="pins"></div><div class="lbar" id="lbar"></div><div class="llist" id="llist" data-scroll="log"></div></div></div>
 </aside>
 </div>
 <div id="viewer" class="viewer" hidden><div class="vframe" id="vframe"></div></div>
@@ -611,7 +621,7 @@ const TOOLS = [
   { key: "transcribe", n: 3, t: "transcribe", d: "pages → text" },
   { key: "extract", n: 4, t: "extract", d: "text → graph" },
 ];
-const TABS = { transcribe: ["text", "issues", "prompt", "call", "response"], extract: ["graph", "prompt", "call", "response"] };
+const TABS = { transcribe: ["text", "issues", "prompt", "call", "response"], extract: ["prompt", "call", "response", "graph"] };
 const FOLDERS = { read: "1-read", compress: "2-compress", transcribe: "3-transcribe", extract: "4-extract" };
 const LEVELS = ["none", "low", "medium", "high"];
 const MODELS = ["gpt-6-luna", "claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"];
@@ -653,7 +663,8 @@ const state = {
   logs: [],                                   // events of the batches shown, newest first
   setFile: remembered("setFile", ""),         // sets: the file whose combined graph is open
   stable: {},                                 // sets: the combined graph per file, with the key it was loaded for
-  railConfig: remembered("railConfig", "no") === "yes",  // the right rail shows its settings at the top
+  railConfig: remembered("railConfig", "no") === "yes",  // the right rail shows its settings under the workflow
+  railWorkflow: remembered("railWorkflow", "yes") === "yes", // the right rail shows the workflow (the step cards) at the top
   spop: null,                                 // an open sets popup: gear or list
   sweepArmed: false,                          // the sweep button was clicked once
   file: remembered("file", ""),               // the selected file
@@ -738,10 +749,26 @@ function renderDesign() {
   setHTML($("head"), hasSettings ? `<header><div class="head"><div class="htitle"><h2>${esc(p.t)}</h2>${tabs}</div></div></header>` : "");
   setHTML($("cards"), "");
   let body = "";
-  if (hasPrompt && state.settingsTab === "prompt") body = `<div class="editor">${promptPanel(tool)}</div>`;
-  else if (state.settings[tool]) body = `<div class="editor">${configBody(tool)}</div>`;
+  if (hasPrompt && state.settingsTab === "prompt") body = `<div class="editor flush">${promptPanel(tool)}</div>`;
+  else if (state.settings[tool]) body = configPanel(tool);
   setHTML($("pane"), body);
-  setHTML($("stepslist"), designRailHTML(tool));
+  renderLog();
+  renderRail();
+}
+// the right rail: the workflow (the step cards) is open or closed on top; the settings or the log show under it
+function renderRail() {
+  const design = state.workview === "design";
+  const runCards = !design && state.appMode !== "sets" && state.main !== "archive" && !!state.info;
+  $("wflow").hidden = !runCards;
+  $("wflow").classList.toggle("on", state.railWorkflow);
+  // the design view has no shell rail: its notes open inside the view
+  $("steps").hidden = design;
+  $("stepslist").hidden = !(runCards && state.railWorkflow);
+  const config = design ? "" : railConfigHTML();
+  const showConfig = !design && state.railConfig && !!config;
+  setHTML($("rconfig"), showConfig ? config : "");
+  $("rconfig").hidden = !showConfig;
+  $("rpane").hidden = !showConfig && $("log").hidden;
 }
 $("drail").addEventListener("click", (e) => {
   const b = e.target.closest("[data-design-tool]");
@@ -767,7 +794,14 @@ function setSteps(open) {
 }
 setSteps(remembered("stepsRail", "open") === "open");
 $("stoggle").onclick = () => setSteps($("steps").classList.contains("collapsed"));
-$("sgear").onclick = () => { state.railConfig = !state.railConfig; remember("railConfig", state.railConfig ? "yes" : "no"); renderAll(); };
+// the settings and the log share the rail's lower pane: opening one closes the other
+function openPane(which) {
+  state.railConfig = which === "config" ? !state.railConfig : false;
+  state.logOpen = which === "log" ? !state.logOpen : false;
+  remember("railConfig", state.railConfig ? "yes" : "no"); remember("logOpen", state.logOpen ? "yes" : "no");
+}
+$("sgear").onclick = () => { openPane("config"); renderAll(); };
+$("wflow").onclick = () => { state.railWorkflow = !state.railWorkflow; remember("railWorkflow", state.railWorkflow ? "yes" : "no"); renderAll(); };
 $("mode").onclick = () => {
   if (state.appMode === "sets") { keep("setRail", state.setRail === "batches" ? "sets" : "batches"); return drawRuns(); }
   keep("railMode", state.railMode === "files" ? "runs" : "files"); drawRuns();
@@ -800,12 +834,11 @@ function stepRan(key) { return !!state.info && key in state.info.steps; }
 
 // the right rail: the four step cards on top, the selected detail below
 function stepsListHTML() {
-  const config = railConfigHTML();
-  if (state.appMode === "sets" || state.main === "archive" || !state.info) return config;
+  if (state.appMode === "sets" || state.main === "archive" || !state.info) return "";
   const s = state.info.summary;
   const failedAt = s.error ? s.error.split(":")[0] : null;
   const cards = TOOLS.map((p) => `<div class="full-row">${card(p, s, failedAt)}</div>`).join("");
-  return `${config}<div class="rsteps">${cards}</div><div class="rdetail">${detailHTML()}</div>`;
+  return `<div class="rsteps">${cards}</div><div class="rdetail">${detailHTML()}</div>`;
 }
 
 /* loading */
@@ -1140,9 +1173,13 @@ function card(p, s, failedAt) {
   }
   // a model step's call: time · tokens in · tokens out; whole seconds, one decimal under 5 s
   const call = state.info && state.info.steps[p.key] ? state.info.steps[p.key].call : null;
-  const stats = call && call.seconds != null
-    ? `<span class="stats" title="seconds · tokens in · tokens out">${call.seconds < 5 ? call.seconds.toFixed(1) : Math.round(call.seconds)}s · ${call.input_tokens ?? "—"} · ${call.output_tokens ?? "—"}</span>`
-    : "";
+  // compress: the pages' size in and out, in whole kilobytes
+  const sizes = p.key === "compress" && state.info && state.info.steps.compress ? state.info.steps.compress.sizes : null;
+  const stats = sizes && sizes.length
+    ? `<span class="stats" title="kilobytes in · out">${Math.round(sizes.reduce((a, x) => a + x.before.kb, 0))}k · ${Math.round(sizes.reduce((a, x) => a + x.after.kb, 0))}k</span>`
+    : call && call.seconds != null
+      ? `<span class="stats" title="seconds · tokens in · tokens out">${call.seconds < 5 ? call.seconds.toFixed(1) : Math.round(call.seconds)}s · ${call.input_tokens ?? "—"} · ${call.output_tokens ?? "—"}</span>`
+      : "";
   const canPlay = !!state.run && !s.running && applicable;
   const dot = failedAt === p.key ? `<span class="dot"></span>` : "";
   const flags = `${ran ? (state.tool === p.key ? "on" : "") : "off"} ${state.editing === p.key ? "editing" : ""}`;
@@ -1205,6 +1242,7 @@ function renderAll() {
   drawRuns();
   setHTML($("stepslist"), stepsListHTML());
   renderLog();
+  renderRail();
   if (state.appMode === "sets") {
     fab.hidden = true;
     setHTML(head, setsHead()); setHTML(cards, "");
@@ -1765,7 +1803,7 @@ function logLines() {
     <span class="lw">${e.file ? esc(e.file) + (e.n ? " r" + e.n : "") : ""}</span><span class="ls">${esc(e.tool || "")}</span>
     <span class="lm">${esc(e.msg)}</span></div>`).join("");
 }
-$("blog").onclick = () => { state.logOpen = !state.logOpen; remember("logOpen", state.logOpen ? "yes" : "no"); renderAll(); };
+$("blog").onclick = () => { openPane("log"); renderAll(); };
 // the graph's problems: one row per id that is not a node (the edges into it are listed), and ids used twice.
 // Picking a missing id highlights its ghost in the drawing. Not in sets mode: a set has no one graph.
 const problemCount = () => (state.appMode !== "sets" && state.info && state.info.summary ? (state.info.summary.problems || []).length : 0);
@@ -1801,14 +1839,12 @@ function pinsHTML() {
   return problemsHTML() + items.map((e) => `<div class="pin ${e.level}"><span class="ptool">${esc(e.tool || "")}</span><span class="pmsg">${esc(e.msg)}</span></div>`).join("");
 }
 function renderLog() {
-  const el = $("log"), available = logAvailable(), open = available && state.logOpen;
+  const el = $("log"), available = logAvailable(), open = available && state.logOpen && !state.railConfig;
   const blog = $("blog");
   blog.hidden = !available;
   blog.classList.toggle("on", open);
   const attention = currentLogs().some((e) => e.level === "error") || problemCount() > 0;
   setHTML(blog, icon("scroll-text") + (attention ? `<span class="edot"></span>` : ""));
-  // the log takes the rail's place for the step list while it is open
-  $("stepslist").hidden = open;
   el.hidden = !open;
   if (!open) return;
   const lv = (name, ic) => `<button class="ibtn lv-${name} ${state.logLevels.includes(name) ? "on" : ""}" data-lv="${name}" title="${name === "error" ? "errors" : name === "warn" ? "warnings" : "info"}">${icon(ic)}</button>`;
