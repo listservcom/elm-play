@@ -204,6 +204,25 @@ def reuse(origin: Path, folder: Path, start: str, settings: Settings) -> list[st
     return copied
 
 
+class RunCancelled(Exception):
+    """Raised before a step when its run was asked to stop."""
+
+
+_ACTIVE: set[str] = set()
+_CANCEL: set[str] = set()
+
+
+def request_cancel(name: str) -> bool:
+    """Ask a running run to stop before its next step. Returns False if no such run is going.
+
+    A step already calling a model finishes first: we cannot interrupt the call itself.
+    """
+    if name not in _ACTIVE:
+        return False
+    _CANCEL.add(name)
+    return True
+
+
 def run_sample(
     sample: Path,
     settings: Settings,
@@ -245,13 +264,20 @@ def run_sample(
     save(folder / "settings.json", settings)
     save(folder / "summary.json", summary)
     log_run(folder, "info", "run started")
+    _ACTIVE.add(folder.name)  # before on_folder, so a stop asked for at once is taken
     if on_folder:
         on_folder(folder)
     try:
         go(sample, settings, folder, summary, ask, start, origin)
+    except RunCancelled:
+        summary.error = summary.error or "stopped by you before the next step"
+        log_run(folder, "info", "run stopped by you")
     except Exception as e:  # anything unexpected still ends up in the run, not a crash
         summary.error = summary.error or f"{type(e).__name__}: {e}"
         log_run(folder, "error", str(e) or type(e).__name__)
+    finally:
+        _ACTIVE.discard(folder.name)
+        _CANCEL.discard(folder.name)
     for problem in summary.problems:
         log_run(folder, "warn", problem)
     log_run(folder, "info", "run finished")
@@ -302,6 +328,8 @@ def go(
     """The steps in order, from `start`. Each saves what it made; a failure stops the run there."""
 
     def begin(tool: str) -> None:
+        if folder.name in _CANCEL:
+            raise RunCancelled()
         log_run(folder, "info", "step started", tool)
         summary.steps.append(tool)
         save(folder / "summary.json", summary)  # so the studio can show progress

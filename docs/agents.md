@@ -8,7 +8,7 @@ most.
 - [play-policies.md](play-policies.md): the decisions and rules to follow.
 - [studio.md](studio.md): the UI, before any change to the page or its styles.
 - [play.md](play.md): the backend, before any change to the code under `src/play/`.
-- [names.md](names.md): the words. Use them exactly. A new idea gets its name there before it gets code.
+- [names.md](names.md): the words. Use them exactly. Names are for core concepts only: a new core concept gets its name there before it gets code. A small action or detail does not need a name.
 
 ## While working
 

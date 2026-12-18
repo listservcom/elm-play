@@ -373,6 +373,9 @@ class Handler(BaseHTTPRequestHandler):
                     if Path(s.sample).name == name:
                         runs.restore(runs.find(s.run, runs.ARCHIVE))
                 self.send_json({"restored": name})
+            elif self.path.startswith("/api/runs/") and self.path.endswith("/cancel"):
+                name = unquote(self.path.removeprefix("/api/runs/").removesuffix("/cancel"))
+                self.send_json({"cancelling": runs.request_cancel(name)})
             elif self.path.startswith("/api/runs/") and self.path.endswith("/archive"):
                 name = unquote(self.path.removeprefix("/api/runs/").removesuffix("/archive"))
                 runs.archive(runs.find(name))

@@ -369,7 +369,7 @@
   .play:hover:not(:disabled) { background: var(--card); color: var(--ink); }
   .tool:hover .play { opacity: 1; }
   .play.running { opacity: 1; color: var(--accent); }
-  .play.running .ic { animation: spin 1s linear infinite; }
+  .play.running:not(.stop) .ic { animation: spin 1s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
 
   .tabs { display: flex; gap: 22px; align-items: center; height: 100%; }
@@ -1238,7 +1238,10 @@ function card(p, s, failedAt) {
   const canPlay = !!state.run && !s.running && applicable;
   const dot = failedAt === p.key ? `<span class="dot"></span>` : "";
   const flags = `${ran ? (state.tool === p.key ? "on" : "") : "off"} ${state.editing === p.key ? "editing" : ""}`;
-  const play = `<button class="play ${running ? "running" : ""}" data-play="${p.key}" title="run from this step" ${canPlay || running ? "" : "disabled"}>${running ? icon("loader") : icon("play")}</button>`;
+  // while this step runs, the same button stops the run: it stops before the next step (the step in progress finishes first)
+  const play = running
+    ? `<button class="play running stop" data-cancel-run title="stop before the next step">${icon("circle-stop")}</button>`
+    : `<button class="play" data-play="${p.key}" title="run from this step" ${canPlay ? "" : "disabled"}>${icon("play")}</button>`;
   return `
     <div class="tool full ${flags}" data-tool="${p.key}">
       <div class="n">tool ${p.n}</div>
@@ -1595,6 +1598,10 @@ async function mainClick(e) {
     el.classList.toggle("on", state.rotateLabels);
     $("pane")._html = paneHTML();
     return;
+  }
+  if ((el = hit("[data-cancel-run]"))) {
+    if (state.run) await fetch(`/api/runs/${encodeURIComponent(state.run)}/cancel`, { method: "POST" });
+    return renderAll();
   }
   if ((el = hit("[data-node-labels]"))) { remember("showNodeLabels", state.showNodeLabels ? "no" : "yes"); state.showNodeLabels = !state.showNodeLabels; return renderAll(); }
   if ((el = hit("[data-edge-labels]"))) { remember("showEdgeLabels", state.showEdgeLabels ? "no" : "yes"); state.showEdgeLabels = !state.showEdgeLabels; return renderAll(); }
