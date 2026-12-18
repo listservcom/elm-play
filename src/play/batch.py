@@ -41,6 +41,31 @@ def stop(batch_id: str, root: Path | None = None) -> bool:
     return True
 
 
+def close_stale(root: Path | None = None) -> list[str]:
+    """Close batches still marked running from a studio that stopped. Returns their ids.
+
+    A batch's threads live inside the studio process, so when it stops the batch stays marked
+    running forever, and a round playing it never ends. Call this when the studio starts.
+    """
+    root = BATCHES if root is None else root
+    closed = []
+    if not root.exists():
+        return closed
+    for folder in sorted(root.iterdir()):
+        path = folder / "batch.json"
+        if not path.exists():
+            continue
+        data = json.loads(path.read_text())
+        if not data.get("running"):
+            continue
+        data["running"] = False
+        data["stopped"] = True
+        data.setdefault("errors", []).append("the studio stopped during this batch")
+        runs.save(path, data)
+        closed.append(folder.name)
+    return closed
+
+
 _log_lock = threading.Lock()
 
 
@@ -143,8 +168,16 @@ def work(folder: Path, data: dict, samples: dict[str, Path], settings: Settings,
     gate = threading.BoundedSemaphore(data["concurrency"])
 
     def gated_ask(*args, **kwargs):
-        with gate:
+        # a run queued for a model slot gives up when its batch is stopped, instead of calling anyway
+        while not gate.acquire(timeout=0.5):
+            if data["id"] in _STOPPED:
+                raise runs.RunCancelled()
+        try:
+            if data["id"] in _STOPPED:
+                raise runs.RunCancelled()
             return ask_fn(*args, **kwargs)
+        finally:
+            gate.release()
 
     def save() -> None:
         runs.save(folder / "batch.json", data)

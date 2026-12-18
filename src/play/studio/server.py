@@ -17,7 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
-from play import digest, prompts, runs, sweep
+from play import batch, digest, prompts, runs, sweep
 from play.ask import ask
 from play.settings import Settings
 from play.studio import play_api
@@ -427,6 +427,8 @@ class Handler(BaseHTTPRequestHandler):
 def serve(port: int = 8765) -> None:
     for name in runs.close_stale():  # runs a stopped server left marked running
         print(f"closed a run the studio stopped during: {name}")
+    for name in batch.close_stale():  # batches a stopped server left marked running
+        print(f"closed a batch the studio stopped during: {name}")
     server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     print(f"studio: http://127.0.0.1:{port}   (Ctrl-C to stop)")
     try:

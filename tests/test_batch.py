@@ -169,3 +169,40 @@ def test_model_calls_share_the_batch_limit(roots):
 
     wait(roots, begin(roots, ["a.txt", "b.txt"], repeats=3, repeat_from="extract", ask=counted))
     assert 1 <= flying["most"] <= 2
+
+
+def test_a_stopped_batch_makes_no_more_model_calls(roots):
+    # stop while calls are queued for a slot: the queued runs give up instead of calling the model
+    calls = []
+    answer = fake()
+    release = threading.Event()
+
+    def held(*args, **kwargs):
+        calls.append(1)
+        release.wait(5)  # the first call holds the only slot until we let it go
+        return answer(*args, **kwargs)
+
+    folder = batch.start(
+        "plain-0.0", ["a.txt", "b.txt"], Settings(), 4, "read", 1, find_sample(roots),
+        ask_fn=held, root=roots / "batches",
+    )
+    for _ in range(200):
+        if calls:
+            break
+        time.sleep(0.02)
+    assert batch.stop(folder, roots / "batches")
+    release.set()
+    data = wait(roots, folder)
+    assert data["stopped"] is True
+    assert len(calls) == 1  # only the call already holding the slot went ahead
+
+
+def test_a_batch_left_running_by_a_stopped_studio_is_closed(roots):
+    folder = roots / "batches" / "2026-01-01-000000-plain-0.0"
+    folder.mkdir(parents=True)
+    (folder / "batch.json").write_text('{"id": "x", "running": true, "files": {}}')
+    closed = batch.close_stale(roots / "batches")
+    assert closed == [folder.name]
+    data = batch.read_batch(folder.name, roots / "batches")
+    assert data["running"] is False and data["stopped"] is True
+    assert batch.close_stale(roots / "batches") == []  # nothing left to close
