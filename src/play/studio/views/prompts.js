@@ -61,7 +61,7 @@ function promptPanel(tool, detail = false) {
     const base = used && used.base ? `${used.base.name} [${used.base.id}]` : "";
     const adds = used && used.addon ? `${used.addon.name} [${used.addon.id}]` : "";
     const ran = state.info && state.info.steps[tool] ? state.info.steps[tool].prompt : null;
-    return `<div class="pwrap detail"><div class="ptabs"><div class="tabs"><span class="plab">prompt</span><span class="vused">${esc([base, adds].filter(Boolean).join(" · "))}</span></div></div>
+    return `<div class="pwrap detail"><div class="ptabs"><span class="pt">prompt</span><span class="pv vused">${esc([base, adds].filter(Boolean).join(" · "))}</span></div>
       <pre class="ptext full">${esc(ran ?? "")}</pre></div>`;
   }
   const part = state.promptPart;

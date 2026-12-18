@@ -31,8 +31,7 @@
     --hdr-ctl: calc(var(--hdr-h) - 8px);  /* a button in a top header: 4px clear above and below */
     --hdr-glyph: 16px;  /* the glyph in a top header's button */
     --hdr-title: 170px; /* the title slot in a top header: a longer name is cut short, so what follows keeps its place */
-    --sub-h: 34px;      /* detail and pane headers, and the notes rail's header */
-    --sub-ctl: calc(var(--sub-h) - 8px);  /* a button in those headers: 4px clear above and below */
+    --sub-ctl: var(--hdr-ctl);  /* a button in a sub-bar: the same as a header button */
     --rail-w: 300px;    /* a right rail's width, unless a view sets its own */
     --icon-s: 22px; --icon-m: 28px; --icon-l: 40px;  /* icon button sizes: cards, toolbars, round action */
     --glyph-size: 18px; /* the glyph inside an icon */

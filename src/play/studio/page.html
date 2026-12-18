@@ -71,10 +71,10 @@
   /* the rail: flush sections, each a thin header and its content, with a line above every section after the first.
      A section takes the height its content needs, and no more than half the rail while another is open;
      a lone section fills the rail */
-  .rsec { flex: 0 1 auto; min-height: 0; }
+  .rsec { flex: 0 1 auto; min-height: 0; max-height: 50%; display: flex; flex-direction: column; }
   .rsec + .rsec { border-top: 1px solid var(--line); }
-  .rsec > .pbody { flex: 0 1 auto; min-height: 0; max-height: 50%; overflow-y: auto; }
-  .rsec.fill > .pbody { flex: 1 1 auto; max-height: none; }
+  .rsec > .pbody { flex: 1 1 auto; min-height: 0; max-height: none; overflow-y: auto; }
+  .rsec.fill { flex: 1 1 auto; max-height: none; }
   #stepslist { display: flex; flex-direction: column; }
   .rsteps { flex: none; }
   .rdetail { flex: 1; min-height: 0; padding: 8px var(--in); }
@@ -107,8 +107,8 @@
                                    justify-content: center; align-items: center; }
   .bar .ibtn .ic, #head header .ibtn .ic { width: var(--hdr-glyph); height: var(--hdr-glyph); }
   .bar .ends { display: flex; gap: 2px; }
-  .filterrow { display: flex; align-items: center; border-bottom: 1px solid var(--line); padding-right: 6px; }
-  #filter { flex: 1; min-width: 0; border: 0; padding: 11px 18px; background: transparent;
+  .filterrow { display: flex; align-items: center; height: var(--hdr-h); box-sizing: border-box; border-bottom: 1px solid var(--line); padding-right: 6px; }
+  #filter { flex: 1; min-width: 0; height: 100%; box-sizing: border-box; border: 0; padding: 0 var(--indent-r) 0 var(--indent-l); background: transparent;
             font: inherit; color: var(--ink); outline: none; }
   #filter:focus { background: var(--card); }
   .sub { padding: 8px 18px; color: var(--soft); font-size: 12px; border-bottom: 1px solid var(--line); }
@@ -358,9 +358,6 @@
   .play.running .ic { animation: spin 1s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
 
-  /* the bar above what a tool shows: text tabs on the left, two icon slots on the right */
-  .tabbar { display: flex; align-items: stretch; justify-content: space-between;
-            border-bottom: 1px solid var(--line); padding: 0 var(--indent-r) 0 var(--indent-l); height: var(--sub-h); box-sizing: border-box; }
   .tabs { display: flex; gap: 22px; align-items: center; height: 100%; }
   /* the tab, the same in the top bar and in every header: a selected tab has a teal line on the bar's bottom border */
   .tab { position: relative; display: flex; align-items: center; height: 100%; padding: 0 2px; border: 0; background: none; color: var(--soft); text-decoration: none; }
@@ -382,12 +379,12 @@
   .sash::after { content: ""; position: absolute; top: 0; bottom: 0; left: 4px; width: 1px; background: var(--line);
                  transition: background .15s; }
   .sash:hover::after, .sash.dragging::after { background: var(--line); }
-  .ph { display: flex; align-items: center; gap: 10px; height: var(--sub-h); box-sizing: border-box; padding: 0 var(--indent-r) 0 var(--in); font-size: 12px; color: var(--soft);
+  .ph { display: flex; align-items: center; gap: 10px; height: var(--hdr-h); box-sizing: border-box; padding: 0 var(--indent-r) 0 var(--indent-l); font-size: 12px; color: var(--soft);
         border-bottom: 1px solid var(--line); background: var(--side); font-size: 12px; color: var(--soft); }
-  .ph .pt { color: var(--ink); }
-  .ph .pv { margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ph .pt, .ptabs .pt { color: var(--ink); }
+  .ph .pv, .ptabs .pv { margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .phbtns { display: flex; gap: 4px; }
-  .ph .pslot { width: 22px; height: 22px; flex: none; }
+  .ph .pslot { width: var(--sub-ctl); height: var(--sub-ctl); flex: none; }
   .pbody { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   .issues .hl { background: var(--warn-soft); border-radius: 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
   .col pre { margin: 0; padding: 14px var(--in) 30px; font: 12.5px/1.55 var(--mono); white-space: pre-wrap;
@@ -400,7 +397,6 @@
   .gmenu { position: absolute; z-index: 3; padding: 3px; border-radius: 6px; background: var(--card); box-shadow: 0 2px 10px var(--shadow); }
   .gmenu button { display: block; border: 0; background: transparent; color: var(--ink); font: 12px var(--mono); padding: 4px 8px; border-radius: 4px; cursor: pointer; }
   .gmenu button:hover { background: var(--tile-hover); }
-  .tabbar .slot.on { color: var(--accent); background: transparent; }
   .list { flex: 1; min-height: 0; overflow-y: auto; }
   .item { padding: 12px var(--in); border-bottom: 1px solid var(--line); font-size: 13px; line-height: 1.5; }
   .item .fld { color: var(--soft); font-size: 12px; white-space: pre-wrap; word-break: break-word; }
@@ -438,8 +434,7 @@
   .pwrap.detail { flex: 1; min-height: 0; overflow: auto; gap: 6px; padding: 0 var(--in) 30px; }
   .pwrap.detail .ptabs { top: 0; }
   .pwrap .ptabs { margin: 0 calc(-1 * var(--in)); }
-  .plab { font-weight: 500; color: var(--ink); }
-  .ptabs .controls .pico.on { color: var(--accent); box-shadow: none; }
+    .ptabs .controls .pico.on { color: var(--accent); box-shadow: none; }
   .ptabs .controls .pico:disabled { opacity: .35; cursor: default; }
   .vbtn { display: flex; align-items: center; gap: 7px; border: 0; background: none; color: var(--soft); font: inherit;
           padding: 4px 6px; margin-left: -6px; border-radius: 6px; }
@@ -457,7 +452,7 @@
   .nlabel { color: var(--soft); font-weight: 400; font-size: 12px; margin-right: 8px; }
   .editor.flush { padding-top: 0; }
   .editor.flush .ptabs { top: 0; }
-  .rail-head.nhead { height: var(--sub-h); padding: 0 var(--indent-r) 0 var(--indent-l); }
+  .rail-head.nhead { height: var(--hdr-h); padding: 0 var(--indent-r) 0 var(--indent-l); }
   .rail-head .nname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--ink); outline: none; padding: 0 4px; margin-left: -4px; border-radius: 4px; }
   .rail-head .nname:focus { background: var(--hover); }
   .nlist { display: flex; flex-direction: column; }
@@ -474,10 +469,10 @@
   .vname { flex: 1; min-width: 0; border: 0; background: var(--hover); color: var(--ink); font: inherit;
            padding: 7px 10px; border-radius: 6px; outline: none; }
   .vpop .pico { width: 30px; height: 30px; }
-  .ptabs { position: sticky; top: -18px; z-index: 3; margin: 0;
+  .ptabs { position: sticky; top: -18px; z-index: 3; margin: 0; gap: 10px; font-size: 12px; color: var(--soft);
            height: var(--hdr-h); box-sizing: border-box; display: flex; align-items: center; justify-content: space-between;
            padding: 0 var(--indent-r) 0 var(--indent-l);
-           background: var(--card); border-bottom: 1px solid var(--line); }
+           background: var(--side); border-bottom: 1px solid var(--line); }
   .ptabs .controls { display: flex; gap: 4px; }
   .ptabs .controls .pico { background: transparent; color: var(--glyph); box-shadow: none; }
   .ptabs .controls .pico:hover { background: var(--tile-hover); color: var(--ink); }
@@ -498,7 +493,7 @@
   .pills { display: flex; gap: 6px; flex-wrap: wrap; }
   .cfgs { display: flex; flex-direction: column; }
   .cfg { border-bottom: 1px solid var(--line); }
-  .cfg-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: var(--sub-h); padding: 0 var(--indent-r) 0 var(--indent-l); }
+  .cfg-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: var(--hdr-h); padding: 0 var(--indent-r) 0 var(--indent-l); }
   .cfg-lbl { font-size: 12px; color: var(--soft); white-space: nowrap; }
   .cfg-val { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12px; }
   .cfg-chip { border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 99px; padding: 2px 12px; font: inherit; font-size: 12px; cursor: pointer; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

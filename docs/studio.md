@@ -38,7 +38,7 @@ The page is one column: a top bar, then the shell below it.
   batches. Its header holds the panel toggle, then the mode buttons. It collapses to 52px, showing
   only its toggle.
 - **Workspace** (the middle). Its header (36px, `--hdr-h`) holds the title of what is open, its
-  tabs, and its controls. Under the header, the sub-row (also 36px in design, `--hdr-h`) holds the
+  tabs, and its controls. Under the header, the sub-bar (`--hdr-h`, as tall as the header) holds the
   mode tabs of the prompt and the buttons that act on the part in view.
 - **Right rail** (290px, mirrored). Its header holds the gear (the settings) and, in run view, the
   messages toggle. Its body holds the settings when the gear is on, then the steps and the selected
@@ -59,10 +59,11 @@ All sizes come from `tokens.css`. Do not type a size in a component when a token
   is the right edge. `--in` (18px) is the inset of a list row. A bar and a header use the indents;
   a row uses `--in` on its left.
 - **Heights.** `--bar-h` (42px) is the top bar. `--hdr-h` (36px) is every top header: the rails' and
-  the workspace's, so their borders line up. `--sub-h` (34px) is the detail, pane and notes headers.
-  A row that sits under a header takes the header's height.
+  the workspace's, so their borders line up. `--sub-h` is gone: a sub-bar is the row under a header
+  (the rail's filter, the workspace toolbar, pane and section headers). It is `--hdr-h` too, so the rows
+  line up. `--sub-ctl` (28px) is a button in a sub-bar.
 - **Controls in headers.** `--hdr-ctl` is a button in a top header (28px: 4px clear above and below).
-  `--sub-ctl` is a button in the smaller headers. `--hdr-glyph` (16px) is the glyph inside it.
+  `--sub-ctl` is a button in a sub-bar. `--hdr-glyph` (16px) is the glyph inside it.
   `--hdr-title` (170px) is the title slot: a long title is cut short, so the controls after it keep
   their place.
 - **Icons.** `--icon-s` (22px), `--icon-m` (28px) and `--icon-l` (40px) are the button sizes for cards,
@@ -94,8 +95,8 @@ No pure white (`#fff`) and no pure black. Test a new colour in both themes. The 
 ## Rules for every component
 
 - **Flush.** Edges come from the indent tokens; nothing is padded from the outside (see above).
-- **Shared heights.** A header is `--hdr-h` in the rails and the workspace, `--sub-h` in the
-  smaller headers. A row under a header takes that header's height.
+- **Shared heights.** A header and a sub-bar are both `--hdr-h`. Every row that sits under a header is
+  a sub-bar, so the rails and the workspace line up in one band.
 - **Tokens only.** Use the colour and size tokens. A new colour is a new token, added to both themes.
 - **Scrollbars are hidden.** Scrolling still works; the page sets this for every element.
 - **Empty states show nothing.** No placeholder text, no explanatory copy, no "nothing here yet". An

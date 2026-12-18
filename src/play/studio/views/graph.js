@@ -34,6 +34,10 @@ function graphTools(on) {
       + `<button class="slot" data-shot title="save picture of the graph">${icon("camera")}</button>`
       + `<button class="slot ${state.rail ? "on" : ""}" data-rail-toggle title="graph settings">${icon("gear")}</button>`
     : ghost.repeat(3);
+  // panes mode: the compact | full toggle is the rightmost slot, the same place as in the json view
+  if (on && state.show === "panes") {
+    return info + ghost.repeat(2) + `<button class="slot" data-toggleview title="${state.view}">${icon(state.view === "compact" ? "minimize" : "maximize")}</button>`;
+  }
   return info + c;
 }
 
