@@ -27,8 +27,8 @@
             display: flex; align-items: center; justify-content: center; border-radius: 999px; outline: none;
             background: var(--card); border: 0; color: var(--soft); }
   #topfab:focus-visible { outline: none; }
-  /* in run view the sweep sits left of the theme button, so the fab moves left of both */
-  body[data-view="run"] #topfab { --fab-gap: 70px; }
+  /* in run view the sweep sits just left of the ellipsis, in the nav bar's row */
+  body[data-view="run"] #topbar [data-sweep-slot] { position: fixed; top: 7px; right: calc(var(--indent-r) + var(--fab-gap, 36px) + 48px); z-index: 2; }
   #topfab:hover { color: var(--ink); }
   #topfab svg { width: 16px; height: 16px; }
   body[data-top="closed"] #topfab { background: color-mix(in srgb, var(--card) 70%, transparent); }
