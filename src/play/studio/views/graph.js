@@ -25,13 +25,15 @@ function graphSlots() {
 // the graph's controls on the right of its bar: refocus, picture and the settings gear
 function graphTools(on) {
   const ghost = `<span class="slot ghost"></span>`;
+  // the run's details (the info button) are in every graph view; the slot stays in place when the graph is not shown
+  const info = on ? `<button class="slot ${state.showInfo ? "on" : ""}" data-info title="details">${icon("info")}</button>` : ghost;
   // the drawing's own switches; the slots stay in place in the other views
   const c = on && state.show === "drawn"
     ? `<button class="slot" data-focus title="refocus">${icon("focus")}</button>`
       + `<button class="slot" data-shot title="save picture of the graph">${icon("camera")}</button>`
       + `<button class="slot ${state.rail ? "on" : ""}" data-rail-toggle title="graph settings">${icon("gear")}</button>`
     : ghost.repeat(3);
-  return c;
+  return info + c;
 }
 
 // the graph's own header, under the tab bar: its views on the left, its controls and gear on the right
