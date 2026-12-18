@@ -172,14 +172,15 @@ function drawGraph(g) {
   // where the nodes were last left; a new or changed graph is laid out fresh
   const saved = savedLayout();
   const placed = saved && [...g.nodes.map((n) => n.id), ...missing].every((id) => saved.nodes && saved.nodes[id]);
-  // a fresh layout puts the most-connected node in the middle and its neighbours on a ring, evenly spaced, like clock marks
+  // a fresh layout: the most-connected nodes in the middle, rings outward, each ring's nodes evenly spaced and the whole centred
   const degree = new Map(all.map((id) => [id, 0]));
   g.edges.forEach((e) => { degree.set(e.source, (degree.get(e.source) || 0) + 1); degree.set(e.target, (degree.get(e.target) || 0) + 1); });
-  const hub = [...degree.entries()].sort((a, b) => b[1] - a[1] || all.indexOf(a[0]) - all.indexOf(b[0]))[0]?.[0];
+  const maxDegree = Math.max(0, ...degree.values());
   const layout = placed
     ? { name: "preset", positions: (n) => saved.nodes[n.id().slice(5)], fit: false }
-    : { name: "breadthfirst", circle: true, directed: false, fit: false, padding: 40, spacingFactor: 1.1,
-        roots: hub ? `[id = "node:${hub}"]` : undefined };
+    : { name: "concentric", animate: false, fit: false, padding: 40, minNodeSpacing: 36, avoidOverlap: true,
+        // the most-connected nodes go in the middle; every other node is on one outer ring, evenly spaced
+        concentric: (n) => ((degree.get(n.id().slice(5)) || 0) === maxDegree ? 1 : 0), levelWidth: () => 1 };
 
   const tip = document.createElement("div");
   tip.className = "gtip"; tip.hidden = true;
