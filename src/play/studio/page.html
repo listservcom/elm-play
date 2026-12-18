@@ -106,6 +106,12 @@
              background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px;
              box-shadow: 0 8px 24px var(--shadow); font-size: 12.5px; }
   .infopop .when { color: var(--soft); font-size: 12px; }
+  .infopop .runstats { display: grid; grid-template-columns: auto 1fr; gap: 6px 18px; margin: 0 0 8px; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .infopop .runstats dt { color: var(--soft); }
+  .infopop .runstats dd { margin: 0; overflow-wrap: anywhere; }
+  .hstats { flex: 1; text-align: center; color: var(--soft); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #stepslist[hidden], #rconfig[hidden], #log[hidden] { display: none; }
+  aside#steps.collapsed #rconfig, aside#steps.collapsed #log { display: none; }
   #runs { overflow-y: auto; flex: 1; }
   .chip { display: inline-flex; align-items: center; gap: 6px; margin: 10px 18px 4px; padding: 3px 6px 3px 10px;
           border: 1px solid var(--line); border-radius: 99px; font-size: 12px; background: var(--card); }
@@ -569,11 +575,12 @@
 </main>
 <aside id="steps">
   <div class="bar">
-    <span class="ends"><button class="ibtn" id="sgear" data-icon="gear" title="settings"></button><button class="ibtn" id="blog" hidden title="log"></button></span>
+    <span class="ends"><button class="ibtn" id="wflow" data-icon="workflow" title="workflow" hidden></button><button class="ibtn" id="sgear" data-icon="gear" title="settings"></button><button class="ibtn" id="blog" hidden title="log"></button></span>
     <span class="ends"><button class="ibtn" id="stoggle" data-icon="panel-right" title="hide or show steps"></button></span>
   </div>
-  <div id="log" hidden><div class="pins" id="pins"></div><div class="lbar" id="lbar"></div><div class="llist" id="llist" data-scroll="log"></div></div>
   <div id="stepslist"></div>
+  <div id="rconfig" hidden></div>
+  <div id="log" hidden><div class="pins" id="pins"></div><div class="lbar" id="lbar"></div><div class="llist" id="llist" data-scroll="log"></div></div>
 </aside>
 </div>
 <div id="viewer" class="viewer" hidden><div class="vframe" id="vframe"></div></div>
@@ -621,7 +628,7 @@ const TOOLS = [
   { key: "transcribe", n: 3, t: "transcribe", d: "pages → text" },
   { key: "extract", n: 4, t: "extract", d: "text → graph" },
 ];
-const TABS = { transcribe: ["text", "issues", "prompt", "call", "response"], extract: ["graph", "prompt", "call", "response"] };
+const TABS = { transcribe: ["text", "issues", "prompt", "call", "response"], extract: ["prompt", "call", "response", "graph"] };
 const FOLDERS = { read: "1-read", compress: "2-compress", transcribe: "3-transcribe", extract: "4-extract" };
 const LEVELS = ["none", "low", "medium", "high"];
 const MODELS = ["gpt-6-luna", "claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"];
@@ -663,7 +670,8 @@ const state = {
   logs: [],                                   // events of the batches shown, newest first
   setFile: remembered("setFile", ""),         // sets: the file whose combined graph is open
   stable: {},                                 // sets: the combined graph per file, with the key it was loaded for
-  railConfig: remembered("railConfig", "no") === "yes",  // the right rail shows its settings at the top
+  railConfig: remembered("railConfig", "no") === "yes",  // the right rail shows its settings under the workflow
+  wflowOpen: remembered("wflow", "yes") === "yes",       // the right rail shows the tool cards at the top
   spop: null,                                 // an open sets popup: gear or list
   sweepArmed: false,                          // the sweep button was clicked once
   file: remembered("file", ""),               // the selected file
@@ -776,7 +784,13 @@ function setSteps(open) {
 }
 setSteps(remembered("stepsRail", "open") === "open");
 $("stoggle").onclick = () => setSteps($("steps").classList.contains("collapsed"));
-$("sgear").onclick = () => { state.railConfig = !state.railConfig; remember("railConfig", state.railConfig ? "yes" : "no"); renderAll(); };
+// settings and log take the same place under the workflow, so opening one closes the other
+$("sgear").onclick = () => {
+  state.railConfig = !state.railConfig; remember("railConfig", state.railConfig ? "yes" : "no");
+  if (state.railConfig) { state.logOpen = false; remember("logOpen", "no"); }
+  renderAll();
+};
+$("wflow").onclick = () => { state.wflowOpen = !state.wflowOpen; remember("wflow", state.wflowOpen ? "yes" : "no"); renderAll(); };
 $("mode").onclick = () => {
   if (state.appMode === "sets") { keep("setRail", state.setRail === "batches" ? "sets" : "batches"); return drawRuns(); }
   keep("railMode", state.railMode === "files" ? "runs" : "files"); drawRuns();
@@ -807,14 +821,26 @@ function settingText(tool, c) {
 function keysMissing(model) { return model.startsWith("claude") ? !state.keys.anthropic : !state.keys.openai; }
 function stepRan(key) { return !!state.info && key in state.info.steps; }
 
-// the right rail: the four step cards on top, the selected detail below
-function stepsListHTML() {
-  const config = railConfigHTML();
-  if (state.appMode === "sets" || state.main === "archive" || !state.info) return config;
+// the right rail: the workflow (the tool cards and the selected detail) at the top when open; the gear's settings
+// or the log under it, one or the other; the tools are the same in every case
+function renderRail() {
+  const cards = !!state.info && state.appMode !== "sets" && state.main !== "archive";
+  const wflow = $("wflow");
+  wflow.hidden = !cards;
+  wflow.classList.toggle("on", cards && state.wflowOpen);
+  $("stepslist").hidden = !(cards && state.wflowOpen);
+  setHTML($("stepslist"), cards ? cardsHTML() : "");
+  const config = state.railConfig ? railConfigHTML() : "";
+  $("rconfig").hidden = !config;
+  setHTML($("rconfig"), config);
+  $("sgear").classList.toggle("on", state.railConfig);
+  renderLog();
+}
+function cardsHTML() {
   const s = state.info.summary;
   const failedAt = s.error ? s.error.split(":")[0] : null;
   const cards = TOOLS.map((p) => `<div class="full-row">${card(p, s, failedAt)}</div>`).join("");
-  return `${config}<div class="rsteps">${cards}</div><div class="rdetail">${detailHTML()}</div>`;
+  return `<div class="rsteps">${cards}</div><div class="rdetail">${detailHTML()}</div>`;
 }
 
 /* loading */
@@ -1120,18 +1146,23 @@ function headBar(title, mode, infoHTML = "", failed = false) {
   return `<header><div class="head">${title}<div class="hbtns">${info}${copy}${archiveButton(mode)}</div></div>${pop}</header>`;
 }
 
+// a time as the cards show it: one decimal under 5 s, whole seconds otherwise
+const timeText = (sec) => `${sec < 5 ? Number(sec).toFixed(1) : Math.round(sec)}s`;
 function runHead() {
   if (!state.info) return headBar(`<span></span>`, "run");
   const s = state.info.summary;
-  const cost = s.input_tokens ? ` · ${s.seconds}s · ${s.input_tokens} tokens in · ${s.output_tokens} out` : "";
+  const hasStats = s.input_tokens != null;
+  // the centre of the header: tokens in · out, and the time
+  const stats = hasStats ? `<span class="hstats">tokens: ${s.input_tokens} · ${s.output_tokens}   time: ${timeText(s.seconds)}</span>` : "";
+  const rows = [["when", when(s)], ["run", s.run], ["time", hasStats ? timeText(s.seconds) : null], ["tokens in", s.input_tokens], ["tokens out", s.output_tokens]];
   const info = `
-      <div class="when">${esc(when(s))} · ${esc(s.run)}${cost}</div>
+      <dl class="runstats">${rows.filter(([, v]) => v != null).map(([k, v]) => `<dt>${k}</dt><dd>${esc(String(v))}</dd>`).join("")}</dl>
       ${s.reused_from ? `<div class="reused">Steps ${s.reused.map(esc).join(", ")} reused from run ${esc(s.reused_from)}, with the settings they ran with.</div>` : ""}`;
   // the tabs of transcribe and extract sit in this header, after the title; read and compress have none
   const tabsList = TABS[state.tool] || [];
   const tabsHere = tabsList.length ? `<div class="tabs">${tabsList.map((t) => `<button class="tab ${state.tabs[state.tool] === t ? "on" : ""}" data-tab="${t}">${t}</button>`).join("")}</div>` : "";
   // the tabs start at the left edge: the run's buttons on the right need the room that a title slot would take
-  return headBar(`<div class="htitle">${tabsHere || `<span class="hslot"></span>`}</div>`, "run", info, !!s.error);
+  return headBar(`<div class="htitle">${tabsHere || `<span class="hslot"></span>`}</div>${stats}`, "run", info, !!s.error);
 }
 
 // a step card: its name, the settings it used, and its play and gear buttons
@@ -1212,8 +1243,7 @@ function renderAll() {
   if (state.workview === "design") return renderDesign();
   const head = $("head"), cards = $("cards"), paneEl = $("pane"), fab = $("fab");
   drawRuns();
-  setHTML($("stepslist"), stepsListHTML());
-  renderLog();
+  renderRail();
   if (state.appMode === "sets") {
     fab.hidden = true;
     setHTML(head, setsHead()); setHTML(cards, "");
@@ -1256,7 +1286,9 @@ function pane(title, value, body, key, copy, toggle = true, extra = "") {
   if (key && copy) COPIED[key] = typeof copy === "function" ? copy(json) : copy;
   const copyBtn = key && copy ? iconButton("copy", "s", `data-copy="${key}"`) : `<span class="pslot"></span>`;
   const togBtn = key && toggle ? iconButton(json ? "braces" : "type", "s", `data-json="${key}"`) : `<span class="pslot"></span>`;
-  return `<div class="col"><div class="ph"><span class="pt">${esc(title)}</span><span class="pv">${esc(value ?? "")}</span><span class="phbtns">${extra}${copyBtn}${togBtn}</span></div>
+  // a pane with no buttons of its own (the nodes and edges lists) keeps its value at the right edge
+  const btns = key || extra ? `<span class="phbtns">${extra}${copyBtn}${togBtn}</span>` : "";
+  return `<div class="col"><div class="ph"><span class="pt">${esc(title)}</span><span class="pv">${esc(value ?? "")}</span>${btns}</div>
     <div class="pbody">${typeof body === "function" ? body(json) : body}</div></div>`;
 }
 // two panes side by side, with a line between them that can be dragged
@@ -1781,7 +1813,11 @@ function logLines() {
     <span class="lw">${e.file ? esc(e.file) + (e.n ? " r" + e.n : "") : ""}</span><span class="ls">${esc(e.tool || "")}</span>
     <span class="lm">${esc(e.msg)}</span></div>`).join("");
 }
-$("blog").onclick = () => { state.logOpen = !state.logOpen; remember("logOpen", state.logOpen ? "yes" : "no"); renderAll(); };
+$("blog").onclick = () => {
+  state.logOpen = !state.logOpen; remember("logOpen", state.logOpen ? "yes" : "no");
+  if (state.logOpen) { state.railConfig = false; remember("railConfig", "no"); }
+  renderAll();
+};
 // the graph's problems: one row per id that is not a node (the edges into it are listed), and ids used twice.
 // Picking a missing id highlights its ghost in the drawing. Not in sets mode: a set has no one graph.
 const problemCount = () => (state.appMode !== "sets" && state.info && state.info.summary ? (state.info.summary.problems || []).length : 0);
@@ -1823,8 +1859,6 @@ function renderLog() {
   blog.classList.toggle("on", open);
   const attention = currentLogs().some((e) => e.level === "error") || problemCount() > 0;
   setHTML(blog, icon("scroll-text") + (attention ? `<span class="edot"></span>` : ""));
-  // the log takes the rail's place for the step list while it is open
-  $("stepslist").hidden = open;
   el.hidden = !open;
   if (!open) return;
   const lv = (name, ic) => `<button class="ibtn lv-${name} ${state.logLevels.includes(name) ? "on" : ""}" data-lv="${name}" title="${name === "error" ? "errors" : name === "warn" ? "warnings" : "info"}">${icon(ic)}</button>`;
