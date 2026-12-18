@@ -48,8 +48,10 @@ ignores: delete it to start the results fresh. See [play.md](play.md) for every 
    step. A round's × in the rounds list clears it, with its tries (runs), verdicts and report.
 3. **Judge.** For each turn, mark each need met, half met or missed, and add a note. Or have the
    game's model judge do it: "judge this round" in the rounds tab, or `play judge`. In the
-   studio that's the rounds tab, where each turn reads as sentences, a drawing, or json. A need counts for a sample only where its answer key has an
-   answer, so a passport isn't scored on money.
+   studio, the rounds tab shows each turn as sentences, a drawing or json, beside its answer key:
+   one row per need, with its question, its answer and the three marks. A model judge also says
+   what each need short of met is missing, under its row. A need counts for a sample only where its
+   answer key has an answer, so a passport isn't scored on money.
 4. **Learn.** The learned tab counts what repeats in the verdicts; keep what holds, and promote it
    into a prompt line for the next player (see Learning below).
 5. **Read the report.** `play report` writes `work/rounds/<id>/report.md`: the scores, then each
@@ -82,14 +84,18 @@ score across a game's rounds, by one judge.
 
 **Judges.** A model judge is a file pair in `games/judges/`: `<judge>.json` with its model,
 reasoning and a note, and `<judge>.md` with its prompt. Version it like a player (`plain-0.0`,
-`plain-0.1`). It answers with each need's mark, the ids of the nodes and edges it used, and a note.
+`plain-0.1`). It answers with each need's mark, the ids of the nodes and edges it used, a note, and for each
+need short of met, what the answer is missing.
 Judging again fills in only the turns it has not judged. An agent such as Claude can judge too: read
 the report, then write verdict files in the same shape, under its own name
 (`work/rounds/<id>/verdicts/<judge>/<player>/<run>.json`).
 
 ## Learning
 
-The learned tab, in the play view, is where a game's rounds turn into findings.
+The learned tab, in the play view, is where a game's rounds turn into findings. Its grid has a row
+per need and sample, and a column per player: each try is a square, met, half or missed, so a need
+that flips from try to try shows as mixed colour. Tabs pick the kind of issue: **flips**, **nobody**,
+**only one**, or **all**. The findings of the tab are listed under the grid, with a keep button.
 
 - **Noticed.** Counted from one judge's verdicts across every round of the game, with no model call:
   a need **nobody** meets on any try, a need **only one** player meets, and a need a player **flips**

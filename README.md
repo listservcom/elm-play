@@ -30,8 +30,8 @@ uv run play show last                # a run again
 uv run play delete --all             # start fresh
 uv run play studio                   # look at runs in your browser
 uv run play run --from-run <run> --from-step extract --reasoning high   # rerun from a step
-uv run play prompt --addon only-these-keys        # see what would be sent
-uv run play prompt --addon only-these-keys --save-as-base strict   # keep it as a new base
+uv run play prompt --addon <name>        # see what would be sent
+uv run play prompt --addon <name> --save-as-base <name>   # keep it as a new base
 ```
 
 ## Keys

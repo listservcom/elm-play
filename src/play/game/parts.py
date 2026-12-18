@@ -16,7 +16,7 @@ import json
 import re
 from pathlib import Path
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from play.settings import Settings
 
@@ -41,7 +41,7 @@ class Player(BaseModel):
     name: str = ""
     note: str = ""
     told: str = "nothing"  # what it is told up front: nothing, or a level it is given
-    settings: Settings = Settings()
+    settings: Settings = Field(default_factory=Settings)  # fresh each time: its base is read from prompts/ then
 
 
 # how much each stat counts towards a player's score, out of the sum of the weights (see score.py)

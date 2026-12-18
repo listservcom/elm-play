@@ -15,6 +15,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 PROMPTS = Path("prompts")
+
+
+def _root(root: Path | None) -> Path:
+    """The folder to read: the given one, else PROMPTS as it is now (so a test can point it elsewhere)."""
+    return PROMPTS if root is None else root
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9 _.-]{0,59}")
 TOOLS = ("transcribe", "extract")
 
@@ -24,6 +29,7 @@ def _now() -> str:
 
 
 def _dir(tool: str, section: str, root: Path) -> Path:
+    root = _root(root)
     return root / tool / section
 
 
@@ -38,8 +44,9 @@ def sections_for(tool: str) -> tuple[str, ...]:
     return TOOL_SECTIONS.get(tool, DEFAULT_SECTIONS)
 
 
-def folders(tool: str, root: Path = PROMPTS) -> list[str]:
+def folders(tool: str, root: Path | None = None) -> list[str]:
     """The section folders on disk for a tool: folders with an index. Folders starting with _ are not sections."""
+    root = _root(root)
     d = root / tool
     if not d.is_dir():
         return []
@@ -50,28 +57,32 @@ def folders(tool: str, root: Path = PROMPTS) -> list[str]:
     )
 
 
-def index(tool: str, section: str, root: Path = PROMPTS) -> dict[str, dict]:
+def index(tool: str, section: str, root: Path | None = None) -> dict[str, dict]:
+    root = _root(root)
     path = _dir(tool, section, root) / "index.json"
     return json.loads(path.read_text()) if path.exists() else {}
 
 
 def _save_index(tool: str, section: str, data: dict, root: Path) -> None:
+    root = _root(root)
     d = _dir(tool, section, root)
     d.mkdir(parents=True, exist_ok=True)
     (d / "index.json").write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
 
 
-def default_base(tool: str, root: Path = PROMPTS) -> str:
+def default_base(tool: str, root: Path | None = None) -> str:
     """The base a run uses when its settings name none: the oldest base the folder has.
     No name is fixed in the code, so whatever prompts/<tool>/base/ holds is what runs. "" when empty."""
+    root = _root(root)
     idx = index(tool, "base", root)
     if not idx:
         return ""
     return min(idx.values(), key=lambda e: (e.get("created_at", ""), e["name"].casefold()))["name"]
 
 
-def variants(tool: str, section: str, root: Path = PROMPTS) -> list[dict]:
+def variants(tool: str, section: str, root: Path | None = None) -> list[dict]:
     """Every variant in a section, by name, each with its id."""
+    root = _root(root)
     return [
         {"id": vid, **entry}
         for vid, entry in sorted(
@@ -80,8 +91,9 @@ def variants(tool: str, section: str, root: Path = PROMPTS) -> list[dict]:
     ]
 
 
-def find(tool: str, section: str, ref: str, root: Path = PROMPTS) -> tuple[str, dict]:
+def find(tool: str, section: str, ref: str, root: Path | None = None) -> tuple[str, dict]:
     """A variant by its id, or by its name."""
+    root = _root(root)
     idx = index(tool, section, root)
     if ref in idx:
         return ref, idx[ref]
@@ -92,7 +104,8 @@ def find(tool: str, section: str, ref: str, root: Path = PROMPTS) -> tuple[str, 
     raise FileNotFoundError(f"no variant {ref!r} in {tool} {section} (there is: {have})")
 
 
-def read(tool: str, section: str, ref: str, root: Path = PROMPTS) -> str:
+def read(tool: str, section: str, ref: str, root: Path | None = None) -> str:
+    root = _root(root)
     _, entry = find(tool, section, ref, root)
     return (_dir(tool, section, root) / entry["file"]).read_text().strip()
 
@@ -112,9 +125,10 @@ def _new_id(taken: dict) -> str:
 
 
 def create(
-    tool: str, section: str, name: str, text: str, notes: str = "", root: Path = PROMPTS
+    tool: str, section: str, name: str, text: str, notes: str = "", root: Path | None = None
 ) -> str:
     """A new variant in a section. Returns its id. Names are unique within the section."""
+    root = _root(root)
     name = _check_name(name)
     idx = index(tool, section, root)
     if any(e["name"].casefold() == name.casefold() for e in idx.values()):
@@ -145,9 +159,10 @@ def update(
     text: str | None = None,
     notes: str | None = None,
     name: str | None = None,
-    root: Path = PROMPTS,
+    root: Path | None = None,
 ) -> None:
     """Change a variant's text, notes or name. Only what is given changes; updated_at moves when anything does."""
+    root = _root(root)
     vid, entry = find(tool, section, ref, root)
     d = _dir(tool, section, root)
     idx = index(tool, section, root)
@@ -179,8 +194,9 @@ def update(
         _save_index(tool, section, idx, root)
 
 
-def remove(tool: str, section: str, ref: str, root: Path = PROMPTS) -> None:
+def remove(tool: str, section: str, ref: str, root: Path | None = None) -> None:
     """Take a variant off the list. Its file moves to _archive/ with its id, so nothing is lost."""
+    root = _root(root)
     vid, entry = find(tool, section, ref, root)
     d = _dir(tool, section, root)
     idx = index(tool, section, root)
@@ -191,14 +207,16 @@ def remove(tool: str, section: str, ref: str, root: Path = PROMPTS) -> None:
     _save_index(tool, section, idx, root)
 
 
-def compose(tool: str, base: str, addon: str | None, root: Path = PROMPTS) -> str:
+def compose(tool: str, base: str, addon: str | None, root: Path | None = None) -> str:
     """The whole prompt for the steps that ask a model: the base, then the add-on if there is one."""
+    root = _root(root)
     parts = [read(tool, "base", base, root)] + ([read(tool, "addon", addon, root)] if addon else [])
     return "\n\n".join(parts) + "\n"
 
 
-def used(tool: str, base: str, addon: str | None, root: Path = PROMPTS) -> dict:
+def used(tool: str, base: str, addon: str | None, root: Path | None = None) -> dict:
     """What a run records: the id and name of the base and of the add-on it used (None if no add-on)."""
+    root = _root(root)
 
     def ref(section: str, name: str) -> dict:
         vid, entry = find(tool, section, name, root)
@@ -207,11 +225,12 @@ def used(tool: str, base: str, addon: str | None, root: Path = PROMPTS) -> dict:
     return {"base": ref("base", base), "addon": ref("addon", addon) if addon else None}
 
 
-def record(settings, root: Path = PROMPTS) -> dict:
+def record(settings, root: Path | None = None) -> dict:
     """What a run or batch records as prompts_used: the prompt for each tool that asks a model.
 
     A name that is no longer there records as None, so an old settings file still runs its history.
     """
+    root = _root(root)
     out = {}
     for tool in TOOLS:
         s = getattr(settings, tool)
@@ -222,9 +241,10 @@ def record(settings, root: Path = PROMPTS) -> dict:
     return out
 
 
-def check(tool: str, root: Path = PROMPTS) -> list[str]:
+def check(tool: str, root: Path | None = None) -> list[str]:
     """Problems in a step's sections: index entries with no file, files with no index entry, and folders
     that are not sections the tool may use."""
+    root = _root(root)
     problems = []
     for folder in folders(tool, root):
         if folder not in sections_for(tool):
@@ -244,11 +264,12 @@ def check(tool: str, root: Path = PROMPTS) -> list[str]:
     return problems
 
 
-def migrate(root: Path = PROMPTS) -> list[str]:
+def migrate(root: Path | None = None) -> list[str]:
     """Move the old layout to sections: index each existing section folder, and archive old versions.
 
     The live files stay where they are. Only the index is new. Safe to run twice.
     """
+    root = _root(root)
     done = []
     now = _now()
     for tool in TOOLS:

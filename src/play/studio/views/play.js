@@ -18,7 +18,8 @@ const P = {
   judge: remembered("play:judge", "you"),  // whose verdicts and scores are in view: you, or a model judge
   turnInfo: null,      // the run of the turn in view, as the run view reads a run: for the tool cards
   clearArmed: "",      // a round whose × was pressed once: the second press clears it
-  learned: null,       // the learned tab: {noticed, kept}, from the judge in view
+  learned: null,       // the learned tab: {grid, noticed, kept}, from the judge in view
+  ltab: remembered("play:ltab", "flips"),  // learned's kind of issue: flips | nobody | only | all
   promoting: "",       // a kept finding being turned into a prompt line
   loading: false,
 };
@@ -114,7 +115,7 @@ function playPane() {
   const tabs = ["board", "answers", "rounds", "learned"].map((t) => `<button class="tab ${P.tab === t ? "on" : ""}" data-ptab="${t}">${t}</button>`).join("");
   const extra = P.tab === "rounds" ? playTurnPicker() : "";
   const body = P.tab === "answers" ? playAnswers() : P.tab === "rounds" ? playRound() : P.tab === "learned" ? playLearned() : playBoard();
-  return `<div class="ph"><div class="tabs">${tabs}</div>${extra}</div><div class="pbody-p">${body}</div>`;
+  return `<div class="ph"><div class="tabs">${tabs}</div>${extra}</div><div class="pbody-p ${P.tab === "rounds" ? "fill" : ""}">${body}</div>`;
 }
 
 // board: the goal, and how each player did in the round in view
@@ -163,18 +164,41 @@ function playLevels(tree) {
   }).join("")}</span>`;
 }
 
-// learned: findings counted from the verdicts, the ones we keep, and promoting one into a prompt line
+// learned: every need on every sample, each player's tries as coloured squares. Tabs show the kinds of issue.
+const LKINDS = { flips: "flips", nobody: "nobody", only: "only one", all: "all" };
 const PFIND = { nobody: "nobody", only: "only one", flips: "flips" };
 function playLearned() {
   const L = P.learned;
   if (!L) return "";
-  let html = `<div class="ph"><span class="pt">noticed</span><span class="pv">counted from ${P.judge === "you" ? "your" : esc(P.judge) + "'s"} verdicts, every round of this game</span><span class="ppills">${playJudgePills()}</span></div>`;
-  html += L.noticed.length ? L.noticed.map((f) => {
+  const rows = L.grid;
+  const count = { flips: rows.filter((r) => r.flips.length).length, nobody: rows.filter((r) => r.nobody).length, only: rows.filter((r) => r.only).length, all: rows.length };
+  const shown = rows.filter((r) => P.ltab === "all" || (P.ltab === "flips" ? r.flips.length : P.ltab === "nobody" ? r.nobody : !!r.only));
+  const tabs = Object.entries(LKINDS).map(([k, label]) => `<button class="tab ${P.ltab === k ? "on" : ""}" data-ltab="${k}">${label} <span class="cnt">${count[k]}</span></button>`).join("");
+  let html = `<div class="ph"><div class="tabs">${tabs}</div><span class="ppills">${playJudgePills()}</span></div>`;
+  if (!rows.length) return html + `<div class="pnote">Nothing yet: judge a round first.</div>`;
+  const players = P.data.game.players;
+  const cell = (r, p) => {
+    const marks = r.players[p];
+    if (!marks) return `<span class="pv">–</span>`;
+    const flip = r.flips.includes(p) ? " flip" : "";
+    return `<span class="mstrip${flip}" title="${esc(p)}: ${marks.join(", ")}">${marks.map((m) => `<span class="mk ${m}"></span>`).join("")}</span>`;
+  };
+  html += `<table class="ltable"><tr><th>need</th><th>sample</th>${players.map((p) => `<th>${pname(p)}</th>`).join("")}</tr>`
+    + (shown.length ? shown.map((r) => `<tr><td><span class="q">${esc(r.ask || r.need)}</span><span class="lv">${esc(r.level)}</span></td>`
+      + `<td class="pv">${esc(r.sample)}</td>${players.map((p) => `<td>${cell(r, p)}</td>`).join("")}</tr>`).join("")
+      : `<tr><td colspan="${players.length + 2}" class="pv">nothing of this kind</td></tr>`)
+    + `</table>`;
+  html += `<div class="lkey"><span><span class="mk met"></span>met</span><span><span class="mk half"></span>half</span><span><span class="mk missed"></span>missed</span><span>one square a try</span></div>`;
+  // the findings of this kind, to keep
+  const kind = P.ltab === "all" ? null : P.ltab;
+  const found = L.noticed.filter((f) => !kind || f.kind === kind);
+  html += `<div class="ph"><span class="pt">findings</span><span class="pv">${found.length ? "keep the ones that hold" : ""}</span></div>`;
+  html += found.length ? found.map((f) => {
     const isKept = L.kept.includes(f.text);
     return `<div class="pfind"><span class="pkind ${f.kind}">${PFIND[f.kind]}</span><span class="t">${esc(f.text)}</span>`
-      + `<span class="m">${f.level ? esc(f.level) + " · " : ""}${f.tries} tries · ${f.rounds.length} round${f.rounds.length === 1 ? "" : "s"}</span>`
+      + `<span class="m">${f.tries} tries · ${f.rounds.length} round${f.rounds.length === 1 ? "" : "s"}</span>`
       + `<span class="prow-ctl">${isKept ? `<span class="m">kept</span>` : `<button class="ppill" data-p="keep" data-v="${esc(f.text)}">keep</button>`}</span></div>`;
-  }).join("") : `<div class="pnote">Nothing yet: judge a round first.</div>`;
+  }).join("") : `<div class="pnote">No findings of this kind.</div>`;
   html += `<div class="ph"><span class="pt">kept</span><span class="pv">games/learned.md</span></div>`;
   html += L.kept.length ? L.kept.map((k) => `<div class="pfind"><span class="t">${esc(k)}</span>`
     + `<span class="prow-ctl"><button class="ppill ${P.promoting === k ? "on" : ""}" data-p="promote" data-v="${esc(k)}" title="write a prompt line for it: an add-on and the next version of a player">promote</button>`
@@ -335,16 +359,23 @@ function playRound() {
   const v = (turn.verdicts || {})[P.judge] || { needs: {}, note: "" };
   const needs = P.data.game.services.flatMap((s) => P.data.services[s].needs
     .filter((n) => (key[s] || {})[n.id]).map((n) => ({ key: `${s}/${n.id}`, ask: n.ask, answer: key[s][n.id] })));
-  const right = needs.map((n) => `<div class="pneed"><span class="q">${esc(n.ask)}</span><span class="a">${esc(n.answer)}</span>`
-    // your marks are buttons; a model judge's are shown as it gave them
-    + `<span></span><span class="pmarks">${["met", "half", "missed"].map((m) => mine
-      ? `<button class="pmark ${m} ${v.needs[n.key] === m ? "on" : ""}" data-p="mark" data-k="${esc(n.key)}" data-v="${m}">${m}</button>`
-      : `<span class="pmark ro ${m} ${v.needs[n.key] === m ? "on" : ""}">${m}</span>`).join("")}</span></div>`).join("")
+  // one row per need: the question, the answer, the three marks; a model judge's note on what is missing
+  const right = needs.map((n) => {
+    const mark = v.needs[n.key];
+    const missing = !mine && mark && mark !== "met" && (v.missing || {})[n.key];
+    return `<div class="pq"><div class="q">${esc(n.ask)}</div><div class="a">${esc(n.answer)}</div>`
+      + `<div class="pmarks">${["met", "half", "missed"].map((m) => mine
+        ? `<button class="pmark ${m} ${mark === m ? "on" : ""}" data-p="mark" data-k="${esc(n.key)}" data-v="${m}">${m}</button>`
+        : `<span class="pmark ro ${m} ${mark === m ? "on" : ""}">${m}</span>`).join("")}</div>`
+      + (missing ? `<div class="pmiss">missing: ${esc(missing)}</div>` : "") + `</div>`;
+  }).join("")
     + (mine ? `<textarea class="pverdict-note" data-p-note placeholder="a note on this turn">${esc(v.note || "")}</textarea>`
       : `<div class="pnote">${esc(v.note || "")}</div>`);
   const counts = turn.graph ? `${turn.graph.nodes.length} nodes · ${turn.graph.edges.length} edges` : "";
-  return `<div class="pcols"><div><div class="ph"><span class="pt">what came back</span><span class="pv">${counts}</span></div>${left}</div>`
-    + `<div><div class="ph"><span class="pt">answer key</span><span class="pv">${playJudgeState(v)}</span></div>${right}</div></div>`;
+  return `<div class="pcols">`
+    + `<div class="pcol"><div class="ph"><span class="pt">what came back</span><span class="pv">${counts}</span></div><div class="pscroll">${left}</div></div>`
+    + `<div class="pcol"><div class="ph"><span class="pt">answer key</span><span class="pv">${playJudgeState(v)}</span></div><div class="pscroll">${right}</div></div>`
+    + `</div>`;
 }
 
 // beside the answer key: who judged this turn, and for a model judge, a button to judge the round
@@ -491,6 +522,8 @@ async function playClick(e) {
   if (state.workview !== "play") return;
   const tab = e.target.closest("[data-ptab]");
   if (tab) { P.tab = tab.dataset.ptab; remember("play:tab", P.tab); await playLoadLearned(); return renderPlay(); }
+  const lt = e.target.closest("[data-ltab]");
+  if (lt) { P.ltab = lt.dataset.ltab; remember("play:ltab", P.ltab); return renderPlay(); }
   const el = e.target.closest("[data-p]");
   if (!el) return;
   const v = el.dataset.v;

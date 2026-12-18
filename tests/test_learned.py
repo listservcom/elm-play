@@ -106,3 +106,27 @@ def test_promoting_a_finding_makes_an_add_on_and_a_next_player(roots):
     assert "Make each date an event" in text and "Split a person's name" in text
     with pytest.raises(ValueError, match="names a sample"):
         learned.promote("x", "Read the receipt total.", "totals", "plain-0.0", ["receipt.jpg"], games, prompts_root)
+
+
+def test_a_judges_missing_notes_are_kept_for_the_needs_short_of_met(roots):
+    from play.game import judge
+
+    marks, _, _, missing = judge.read_answer(
+        '{"needs": {"a/x": "met", "a/y": "half", "a/z": "missed"}, "missing": {"a/x": "ignored", "a/y": "the date", "a/z": ""}}',
+        ["a/x", "a/y", "a/z"],
+    )
+    assert marks == {"a/x": "met", "a/y": "half", "a/z": "missed"}
+    assert missing == {"a/y": "the date"}  # met needs have none; an empty note is left out
+
+
+def test_the_grid_has_a_row_per_need_and_sample_with_every_try(roots):
+    rid = play(roots)
+    mark(roots, rid, "plain-0.0", 0, {"holdings/holds": "met"})
+    mark(roots, rid, "plain-0.0", 1, {"holdings/holds": "missed"})
+    mark(roots, rid, "rich-0.0", 0, {"holdings/holds": "met", "holdings/what": "met"})
+    mark(roots, rid, "rich-0.0", 1, {"holdings/holds": "met", "holdings/what": "met"})
+    rows = {r["need"]: r for r in learned.grid("trial", "you", roots / "rounds", roots / "games")}
+    assert rows["holdings/holds"]["flips"] == ["plain-0.0"]
+    assert rows["holdings/holds"]["players"]["plain-0.0"] == ["met", "missed"]
+    assert rows["holdings/what"]["only"] == "rich-0.0"
+    assert rows["holdings/ids"]["nobody"] is True

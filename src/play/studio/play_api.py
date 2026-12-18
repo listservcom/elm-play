@@ -15,7 +15,7 @@
     POST /api/play/rounds/<id>/clear        clear a round: its runs, batches, verdicts and report
     GET  /api/play/rounds/<id>/report       the round's report.md, written fresh
     POST /api/play/answers/<sample>         save a sample's answer key
-    GET  /api/play/games/<game>/learned/<judge>  findings noticed in that judge's verdicts, and those kept
+    GET  /api/play/games/<game>/learned/<judge>  the need-by-player grid, the findings noticed in that judge's verdicts, and those kept
     POST /api/play/learned/keep             keep a finding in games/learned.md: {text}
     POST /api/play/learned/drop             take a kept finding out: {text}
     POST /api/play/learned/promote          a prompt line for a finding: an add-on and a next player
@@ -46,7 +46,7 @@ def get(path: str) -> object:
     if len(p) == 2 and p[0] == "rounds":
         return round_view(p[1])
     if len(p) == 4 and p[0] == "games" and p[2] == "learned":
-        return {"noticed": learned.noticed(p[1], p[3]), "kept": learned.kept()}
+        return {"grid": learned.grid(p[1], p[3]), "noticed": learned.noticed(p[1], p[3]), "kept": learned.kept()}
     if len(p) == 3 and p[0] == "rounds" and p[2] == "report":
         return {"text": report.write(p[1])}
     raise FileNotFoundError(f"no such page: {path}")

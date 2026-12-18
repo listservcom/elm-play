@@ -11,7 +11,7 @@ def test_a_graph_comes_back():
         "Maya lent Sam a bike.", Extract(), ask=fake('{"nodes": [{"id": "n1"}], "edges": []}')
     )
     assert done.graph and done.graph.nodes[0].id == "n1"
-    assert "Graph this document." in done.call.instructions
+    assert "Graph it." in done.call.instructions  # the base this test folder holds
 
 
 def test_pages_go_along_unless_turned_off():

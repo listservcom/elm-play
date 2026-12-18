@@ -65,7 +65,7 @@ Everything a run makes goes under `work/`, which git ignores. Delete it to start
 | `work/logs/<id>.jsonl` | A batch's log: the events of the whole batch. |
 | `work/rounds/<id>/` | A round: `round.json` (the game, the players as they played, a batch each), `verdicts/<judge>/<player>/<run>.json`, and `report.md`. |
 | `games/` | The games, services, players, answer keys and kept findings. In the repo, not in `work/`: see [game.md](game.md). |
-| `prompts/<tool>/<section>/` | The prompt sections, the variants, and the index of each (`index.json`, then one `.md` per variant). These are in the repo, not in `work/`. |
+| `prompts/<tool>/<section>/` | The prompt sections, the variants, and the index of each (`index.json`, then one `.md` per variant). Local and git-ignored: the repo ships without them, so your own folder is never overwritten by a pull. |
 
 A run's name is its date, time and sample name, so runs sort by time. If the name is taken, it gets `-2`,
 `-3` and so on.

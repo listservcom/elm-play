@@ -59,42 +59,56 @@ def _asks(game_name: str, games: Path) -> dict[str, tuple[str, str]]:
     return out
 
 
-def noticed(game_name: str, judge: str = "you", rounds: Path = round.ROUNDS, games: Path = parts.GAMES) -> list[dict]:
-    """Findings counted from one judge's verdicts across a game's rounds. Each names its need, the samples
-    and players it was seen on, and how many tries it rests on. The ones on most samples come first."""
+def grid(game_name: str, judge: str = "you", rounds: Path = round.ROUNDS, games: Path = parts.GAMES) -> list[dict]:
+    """One row per need and sample: every player's marks on each try, and what they show.
+    flips are the players whose tries disagree; nobody is set when no player meets the need on any try;
+    only is the one player that meets it where the others never do. Rows with more flips come first."""
     marks = _marks(game_name, judge, rounds, games)
     asks = _asks(game_name, games)
-    groups: dict[tuple[str, str, str], dict] = {}
-
-    def add(kind: str, need: str, who: str, sample: str, tries: int, rids: set) -> None:
-        row = groups.setdefault((kind, need, who), {"samples": set(), "tries": 0, "rounds": set()})
-        row["samples"].add(sample)
-        row["tries"] += tries
-        row["rounds"] |= rids
-
-    by_need: dict[tuple[str, str], dict[str, dict]] = {}
+    by: dict[tuple[str, str], dict[str, dict]] = {}
     for (need, sample, player), row in marks.items():
-        by_need.setdefault((need, sample), {})[player] = row
-        if len(set(row["marks"])) > 1:
-            add("flips", need, player, sample, len(row["marks"]), row["rounds"])
-    for (need, sample), players in by_need.items():
-        tries = sum(len(r["marks"]) for r in players.values())
-        rids = set().union(*(r["rounds"] for r in players.values()))
-        if tries >= 2 and all(m == "missed" for r in players.values() for m in r["marks"]):
-            add("nobody", need, "", sample, tries, rids)
-        # a player meets it when most of its tries are met; the others never do
+        by.setdefault((need, sample), {})[player] = row
+    out = []
+    for (need, sample), players in by.items():
+        ask, level = asks.get(need, ("", ""))
+        flips = sorted(p for p, r in players.items() if len(set(r["marks"])) > 1)
         meets = [p for p, r in players.items() if r["marks"].count("met") * 2 > len(r["marks"])]
         never = [p for p, r in players.items() if "met" not in r["marks"]]
-        if len(meets) == 1 and len(players) > 1 and len(never) == len(players) - 1:
-            add("only", need, meets[0], sample, tries, rids)
+        nobody = bool(players) and all(m == "missed" for r in players.values() for m in r["marks"])
+        only = meets[0] if len(meets) == 1 and len(players) > 1 and len(never) == len(players) - 1 else ""
+        out.append({
+            "need": need, "ask": ask, "level": level, "sample": sample,
+            "players": {p: r["marks"] for p, r in sorted(players.items())},
+            "flips": flips, "nobody": nobody, "only": only,
+            "rounds": sorted(set().union(*(r["rounds"] for r in players.values()))),
+        })
+    return sorted(out, key=lambda r: (-len(r["flips"]), r["sample"], r["need"]))
 
+
+def noticed(game_name: str, judge: str = "you", rounds: Path = round.ROUNDS, games: Path = parts.GAMES) -> list[dict]:
+    """Findings from the grid: each flip by a player, each need nobody meets, each need only one player meets.
+    Each names its need, the samples and players it was seen on, and how many tries it rests on."""
+    found: dict[tuple[str, str, str], dict] = {}
+
+    def add(kind: str, row: dict, who: str, tries: int) -> None:
+        f = found.setdefault((kind, row["need"], who), {"samples": set(), "tries": 0, "rounds": set(), "level": row["level"], "ask": row["ask"]})
+        f["samples"].add(row["sample"])
+        f["tries"] += tries
+        f["rounds"] |= set(row["rounds"])
+
+    for row in grid(game_name, judge, rounds, games):
+        for p in row["flips"]:
+            add("flips", row, p, len(row["players"][p]))
+        if row["nobody"]:
+            add("nobody", row, "", sum(len(m) for m in row["players"].values()))
+        if row["only"]:
+            add("only", row, row["only"], sum(len(m) for m in row["players"].values()))
     out = []
-    for (kind, need, who), row in groups.items():
-        ask, level = asks.get(need, ("", ""))
-        samples = sorted(row["samples"])
-        out.append({"kind": kind, "need": need, "ask": ask, "level": level, "player": who,
-                    "samples": samples, "tries": row["tries"], "rounds": sorted(row["rounds"]),
-                    "text": _say(kind, need, ask, who, samples)})
+    for (kind, need, who), f in found.items():
+        samples = sorted(f["samples"])
+        out.append({"kind": kind, "need": need, "ask": f["ask"], "level": f["level"], "player": who,
+                    "samples": samples, "tries": f["tries"], "rounds": sorted(f["rounds"]),
+                    "text": _say(kind, need, f["ask"], who, samples)})
     order = {"nobody": 0, "only": 1, "flips": 2}
     return sorted(out, key=lambda f: (-len(f["samples"]), order[f["kind"]], f["need"], f["player"]))
 
@@ -147,7 +161,7 @@ def promote(
     player_name: str,
     samples: list[str],
     games: Path = parts.GAMES,
-    prompts_root: Path = prompts.PROMPTS,
+    prompts_root: Path | None = None,
 ) -> dict:
     """Turn a kept finding into a prompt line: an extract add-on, and the next version of a player that uses it.
 

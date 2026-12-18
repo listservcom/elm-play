@@ -154,9 +154,11 @@ def turns(round_id: str, root: Path = ROUNDS, batches: Path | None = None) -> li
 def save_verdict(
     round_id: str, player: str, run: str, needs: dict[str, str], note: str = "",
     judge: str = "you", root: Path = ROUNDS, used: list[str] | None = None,
+    missing: dict[str, str] | None = None,
 ) -> None:
     """Save a judge's verdict on one turn: each need ("service/need") met, half or missed, a note, and
-    (from a model judge) the ids of the nodes and edges it used. Each judge keeps its own verdicts."""
+    (from a model judge) the ids of the nodes and edges it used, and what each need short of met is missing.
+    Each judge keeps its own verdicts."""
     for key, mark in needs.items():
         if mark not in MARKS:
             raise ValueError(f"{key}: mark it {', '.join(MARKS)}")
@@ -165,6 +167,8 @@ def save_verdict(
     data = {"judge": judge, "needs": needs, "note": note}
     if used is not None:
         data["used"] = used
+    if missing:
+        data["missing"] = missing
     runs.save(folder / f"{Path(run).name}.json", data)
 
 

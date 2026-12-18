@@ -27,16 +27,23 @@ def question(needs: list[tuple[parts.Service, parts.Need, str]], graph) -> str:
     for group in report.sentences(graph):
         lines += [f"- {group['subject']}"] if not group["lines"] else [f"- {group['subject']} · {p} · {o}" for p, o in group["lines"]]
     lines += ["", "The graph, as JSON:", json.dumps(graph.model_dump(mode="json", by_alias=True), ensure_ascii=False)]
+    # for each need short of met: what the graph is missing, so the reader sees what to add
+    lines += ["", "For each need you mark half or missed, add a short phrase in \"missing\" saying what the answer "
+              "is missing, e.g. {\"missing\": {\"<need key>\": \"the date\"}}. Leave out needs marked met."]
     return "\n".join(lines)
 
 
-def read_answer(answer: str, keys: list[str]) -> tuple[dict, list[str], str]:
-    """The judge's marks for the keys asked about (others dropped, a bad mark counts as missed), used ids, note."""
+def read_answer(answer: str, keys: list[str]) -> tuple[dict, list[str], str, dict]:
+    """The judge's marks for the keys asked about (others dropped, a bad mark counts as missed), used ids,
+    note, and what each need short of met is missing (only for those needs, only non-empty text)."""
     data = json.loads(answer)
     marks = data.get("needs") or {}
     needs = {k: (marks.get(k) if marks.get(k) in round.MARKS else "missed") for k in keys}
     used = [str(x) for x in data.get("used") or []]
-    return needs, used, str(data.get("note") or "")
+    given = data.get("missing") or {}
+    missing = {k: str(given[k]).strip() for k in keys
+               if needs[k] != "met" and isinstance(given, dict) and str(given.get(k) or "").strip()}
+    return needs, used, str(data.get("note") or ""), missing
 
 
 def judge_turn(round_id: str, t: dict, j: parts.Judge, g: parts.Game, ask_fn=ask,
@@ -58,10 +65,10 @@ def judge_turn(round_id: str, t: dict, j: parts.Judge, g: parts.Game, ask_fn=ask
     if call.error:
         return call.error.splitlines()[0]
     try:
-        marks, used, note = read_answer(call.answer, keys)
+        marks, used, note, missing = read_answer(call.answer, keys)
     except (json.JSONDecodeError, AttributeError) as e:
         return f"the judge's answer was not JSON: {e}"
-    round.save_verdict(round_id, t["player"], t["run"], marks, note, j.name, rounds, used=used)
+    round.save_verdict(round_id, t["player"], t["run"], marks, note, j.name, rounds, used=used, missing=missing)
     return ""
 
 

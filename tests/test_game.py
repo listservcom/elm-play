@@ -226,5 +226,5 @@ def test_stats_come_from_one_judges_verdicts(roots):
 
 
 def test_a_judges_answer_is_read_safely():
-    marks, used, note = judge.read_answer('{"needs": {"a/x": "great", "a/y": "half"}}', ["a/x", "a/y", "a/z"])
+    marks, used, note, _ = judge.read_answer('{"needs": {"a/x": "great", "a/y": "half"}}', ["a/x", "a/y", "a/z"])
     assert marks == {"a/x": "missed", "a/y": "half", "a/z": "missed"} and used == [] and note == ""
