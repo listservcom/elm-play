@@ -142,7 +142,10 @@ function graphStyle() {
       "target-arrow-shape": "triangle", "curve-style": "bezier", "opacity": "mapData(support, 0, 1, 0.3, 1)",
       "overlay-opacity": 0, "active-bg-opacity": 0 } },
     // the selected item and the ghosts come after the general rules, so their colours win over the edge defaults
-    { selector: ".picked", style: { "background-color": cssVar("--orange"), "line-color": cssVar("--orange"), "target-arrow-color": cssVar("--orange") } },
+    // a selected node keeps its own colour and gets a ring in the ink colour, so it shows whatever the node colour is
+    { selector: "node.picked", style: { "border-width": 3, "border-style": "solid", "border-color": cssVar("--ink"), "border-opacity": 1 } },
+    // a selected edge turns orange
+    { selector: "edge.picked", style: { "line-color": cssVar("--orange"), "target-arrow-color": cssVar("--orange") } },
     { selector: "edge.ghost", style: { "line-style": "dashed", "line-color": cssVar("--red"), "target-arrow-color": cssVar("--red") } },
   ];
 }
@@ -198,7 +201,7 @@ function drawGraph(g) {
   tip.className = "gtip"; tip.hidden = true;
   $("graph").appendChild(tip);
   const cy = cytoscape({
-    container: $("graph"), elements, wheelSensitivity: 0.3, maxZoom: 1.3, layout,
+    container: $("graph"), elements, wheelSensitivity: 0.3, maxZoom: 4, layout,
     style: graphStyle(),
   });
   $("graph")._cy = cy; // for the browser checks: the drawing's instance
