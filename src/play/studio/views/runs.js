@@ -128,7 +128,7 @@ function drawRuns() {
   let html;
   if (filesMode && state.railArchive && state.archivedFiles.length) {  // archive: only the files that can be restored or deleted
     const names = state.archivedFiles.filter((n) => !word || n.toLowerCase().includes(word));
-    html = names.map(archivedFileRow).join("") || `<div class="empty">No archived files match.</div>`;
+    html = names.map(archivedFileRow).join("");
   } else if (filesMode) {
     const names = state.samples.filter((n) => !word || n.toLowerCase().includes(word));
     html = names.length ? names.map((name) => {
@@ -146,14 +146,13 @@ function drawRuns() {
             ${iconButton("play", "s", `data-fplay="${esc(name)}"`, "file-play")}
           </div></div>
       </div>`;
-    }).join("") : `<div class="empty">${state.samples.length ? "No files match." : "No files yet. Drop one here, or press +."}</div>`;
+    }).join("") : "";
   } else if (!state.file) {
-    html = `<div class="empty">Pick a file to see its runs.</div>`;
+    html = "";
   } else {
     const all = runsOf(state.file);
     const shown = all.filter((s) => !word || JSON.stringify(s).toLowerCase().includes(word));
-    html = `<div class="sub">${esc(state.file)}</div>` + (shown.length ? shown.map(runRow).join("")
-      : `<div class="empty">${all.length ? "No runs match." : "No runs for this file yet."}</div>`);
+    html = `<div class="sub">${esc(state.file)}</div>` + (shown.length ? shown.map(runRow).join("") : "");
   }
   setHTML($("runs"), html);
   drawArchiveHeader(filesMode);

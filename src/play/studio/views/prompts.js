@@ -41,12 +41,12 @@ const oneLine = (s) => s.replace(/\s*\n\s*/g, " ").trim();
 function notesRailHTML(tool) {
   const part = state.promptPart === "addon" ? "addon" : "base";
   const v = variantNamed(tool, part, state.settings[tool][part] || "");
-  if (!v) return `<div class="rail-head"><span>notes</span></div><div class="empty">No variant selected.</div>`;
+  if (!v) return `<div class="rail-head"><span>notes</span></div>`;
   const key = `${esc(tool)}|${esc(part)}|${esc(v.id)}`;
   const adding = state.newNote === `${tool}|${part}|${v.id}`
     ? `<div class="nnote" contenteditable="true" spellcheck="false" data-newnote="${key}"></div>` : "";
   const rows = noteLines(v).map((t, i) => `<div class="nnote" contenteditable="true" spellcheck="false" data-note="${key}|${i}">${esc(t)}</div>`).join("");
-  const none = !adding && !rows ? `<div class="empty">No notes yet.</div>` : "";
+  const none = "";
   return `<div class="rail-head nhead"><span class="nname" contenteditable="true" spellcheck="false" data-nrename="${key}">${esc(v.name)}</span>`
     + `<button class="ico ico-s" data-note-add="${key}" title="add a note">${icon("plus")}</button></div>`
     + `<div class="nlist">${adding}${rows}${none}</div>`;

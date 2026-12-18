@@ -780,7 +780,7 @@ function renderDesign() {
   const notesOn = hasPrompt && state.settingsTab === "prompt" && state.promptPart !== "full";
   $("dnotesBtn").classList.toggle("on", state.designNotes);
   $("secDNotes").hidden = !state.designNotes;
-  setHTML($("dnotes"), notesOn ? notesRailHTML(tool) : `<div class="rail-head"><span>notes</span></div><div class="empty">No notes for this view.</div>`);
+  setHTML($("dnotes"), notesOn ? notesRailHTML(tool) : `<div class="rail-head"><span>notes</span></div>`);
 }
 $("drail").addEventListener("click", (e) => {
   const b = e.target.closest("[data-design-tool]");
@@ -1232,10 +1232,10 @@ function detailHTML() {
   const inGraph = state.tool === "extract" && state.tabs.extract === "graph" && d && d.graph
     && (state.show === "panes" || state.show === "drawn");
   if (!inGraph) return "";
-  if (!sel) return `<div class="nothing">Select a node or edge.</div>`;
+  if (!sel) return "";
   const list = sel.kind === "node" ? d.graph.compact.nodes : d.graph.compact.edges;
   const thing = list.find((x) => x.id === sel.id);
-  if (!thing) return `<div class="nothing">Not in this graph.</div>`;
+  if (!thing) return "";
   const lines = Object.entries(thing).filter(([k]) => k !== "id")
     .map(([k, v]) => `<div class="dl"><span class="dk">${esc(k)}</span> ${esc(typeof v === "string" ? v : JSON.stringify(v))}</div>`).join("");
   return `<div class="dtl"><div class="dh">${sel.kind} ${esc(sel.id)}</div>${lines}</div>`;
@@ -1246,7 +1246,7 @@ function archiveHead() {
 }
 
 function archiveList() {
-  if (!hasArchived()) return `<div class="nothing">Nothing archived.</div>`;
+  if (!hasArchived()) return "";
   const files = state.archivedFiles.map((name) => `
     <div class="swipe" data-swipe="${esc(name)}" data-kind="sample">
       <div class="behind">${icon("trash2")}</div>
@@ -1292,9 +1292,7 @@ function renderAll() {
   setHTML(head, runHead());
   if (!state.info) {
     setHTML(cards, "");
-    setHTML(paneEl, `<div class="nothing">${state.file
-      ? "This file has no runs yet. Drop it on the list again to run it."
-      : "Pick a file on the left. To add a sample, drop it on the list or press +."}</div>`);
+    setHTML(paneEl, "");
     return;
   }
   setHTML(cards, "");
@@ -1350,7 +1348,7 @@ function pills(path, kind, options, current) {
 
 function stepHTML() {
   const i = state.info, tool = state.tool, d = i.steps[tool];
-  if (!d) return `<div class="nothing">This tool did not run for this sample.</div>`;
+  if (!d) return "";
 
   if (tool === "read") {
     const name = d.original ? d.original.split("/").pop() : "";
@@ -1406,7 +1404,7 @@ function stepHTML() {
       : state.show === "panes" ? graphPanes(d.graph.full)
       : one(pane("graph", "", `${drawnHTML(`data-for="${esc(state.run)}" data-mode-ids="${state.showIds}" data-mode-labels="${state.showLabels}" data-mode-focus="${state.focus}"`)}`, null, null, false, graphSlots()));
   } else {
-    body = one(`<div class="nothing">Nothing to show here.</div>`);
+    body = one("");
   }
   // the graph has its own header under the tab bar; the other tabs carry their own
   const header = tool === "extract" && tab === "graph" ? graphHeader(!!d.graph) : "";
@@ -1450,8 +1448,8 @@ function graphPanes(g) {
   const nodesCount = nodes.length !== g.nodes.length ? `${nodes.length} of ${g.nodes.length}` : String(g.nodes.length);
   const edgesCount = edges.length !== g.edges.length ? `${edges.length} of ${g.edges.length}` : String(g.edges.length);
   return split("extract:panes",
-    pane("nodes", nodesCount, `${chipRow}<div class="list" data-scroll="nodes">${nodeRows || `<div class="nothing">No nodes.</div>`}</div>`),
-    pane("edges", edgesCount, `${chipRow}<div class="list" data-scroll="edges">${edgeRows || `<div class="nothing">No edges for this filter.</div>`}</div>`));
+    pane("nodes", nodesCount, `${chipRow}<div class="list" data-scroll="nodes">${nodeRows || ""}</div>`),
+    pane("edges", edgesCount, `${chipRow}<div class="list" data-scroll="edges">${edgeRows || ""}</div>`));
 }
 
 // after the pane changes: the drawing, when that is what is shown
@@ -1811,13 +1809,16 @@ $("runs").addEventListener("click", (e) => {
   if (state.spop && !hit(".vpop")) { state.spop = null; renderAll(); }
 });
 $("runs").addEventListener("change", (e) => { if (e.target.matches("[data-setname]")) renameSet(e.target.value); });
-$("pane").addEventListener("focusout", (e) => {
-  if (e.target.matches("[data-note]")) editNoteDone(e.target);
-  else if (e.target.matches("[data-newnote]")) addNoteDone(e.target);
-  else if (e.target.matches("[data-nrename]")) nameDone(e.target);
-});
-$("pane").addEventListener("keydown", (e) => {
-  if (e.key === "Enter" && e.target.matches("[data-note], [data-newnote], [data-nrename]")) { e.preventDefault(); e.target.blur(); }
+// the notes are edited in the workspace (the pane) or in the design view's right rail
+[$("pane"), $("steps")].forEach((host) => {
+  host.addEventListener("focusout", (e) => {
+    if (e.target.matches("[data-note]")) editNoteDone(e.target);
+    else if (e.target.matches("[data-newnote]")) addNoteDone(e.target);
+    else if (e.target.matches("[data-nrename]")) nameDone(e.target);
+  });
+  host.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && e.target.matches("[data-note], [data-newnote], [data-nrename]")) { e.preventDefault(); e.target.blur(); }
+  });
 });
 $("runs").addEventListener("keydown", (e) => { if (e.target.matches("[data-setname]") && e.key === "Enter") e.target.blur(); });
 $("appmode").onclick = async () => {
