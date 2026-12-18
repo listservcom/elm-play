@@ -85,54 +85,6 @@ function saveLayout(cy) {
 
 // spread the nodes so they use the pane at normal zoom (1), with the same spacing in both directions.
 // Only positions change: the zoom stays at 1. If the graph is too big for the pane it is packed to fit instead.
-function spreadToFit(cy) {
-  const nodes = cy.nodes();
-  if (!nodes.length) return;
-  const w = cy.width(), h = cy.height(), pad = 40;
-  const bb = nodes.boundingBox({ includeLabels: false });
-  const bw = Math.max(bb.w, 1), bh = Math.max(bb.h, 1);
-  const s = Math.min((w - 2 * pad) / bw, (h - 2 * pad) / bh, 3);
-  const cx = (bb.x1 + bb.x2) / 2, cy0 = (bb.y1 + bb.y2) / 2;
-  cy.zoom(1); cy.pan({ x: 0, y: 0 });
-  nodes.positions((n) => {
-    const p = n.position();
-    return { x: (p.x - cx) * s + w / 2, y: (p.y - cy0) * s + h / 2 };
-  });
-}
-
-// move nodes apart until their dots and labels no longer overlap (boxes estimated from the label text)
-function untangle(cy) {
-  const z = cy.zoom() || 1, nodes = cy.nodes().toArray();
-  const box = (n) => {
-    const p = n.position(), text = labelOf(n), w = Math.min(text.length * 7, 180);
-    const lines = Math.max(1, Math.ceil((text.length * 7) / 180));
-    const half = Math.max(8, w / 2) / z;
-    return { x1: p.x - half, x2: p.x + half, y1: p.y - 8 / z, y2: p.y + (13 + lines * 16) / z };
-  };
-  for (let pass = 0; pass < 200; pass++) {
-    let moved = false;
-    for (let i = 0; i < nodes.length; i++) {
-      for (let j = i + 1; j < nodes.length; j++) {
-        const a = nodes[i], b = nodes[j], A = box(a), B = box(b);
-        const ox = Math.min(A.x2, B.x2) - Math.max(A.x1, B.x1), oy = Math.min(A.y2, B.y2) - Math.max(A.y1, B.y1);
-        if (ox <= 0 || oy <= 0) continue;
-        const pa = a.position(), pb = b.position(), gap = 4 / z;
-        if (ox < oy) {
-          const s = pa.x <= pb.x ? 1 : -1, d = ox / 2 + gap;
-          a.position({ x: pa.x - s * d, y: pa.y }); b.position({ x: pb.x + s * d, y: pb.y });
-        } else {
-          const s = pa.y <= pb.y ? 1 : -1, d = oy / 2 + gap;
-          a.position({ x: pa.x, y: pa.y - s * d }); b.position({ x: pb.x, y: pb.y + s * d });
-        }
-        moved = true;
-      }
-    }
-    if (!moved) break;
-  }
-}
-
-// the focus button and the drawing's attribute follow the state, and the pane's cached HTML is brought up to date,
-// so changing focus does not redraw the drawing (its layout stays where it is)
 function focusButtonInPlace() {
   const btn = document.querySelector("[data-focus]");
   if (btn) btn.classList.remove("on"); // refocus is a plain button now
@@ -177,7 +129,6 @@ function graphStyle() {
       "overlay-opacity": 0, "active-bg-opacity": 0 } },
     // the selected item and the ghosts come after the general rules, so their colours win over the edge defaults
     { selector: ".picked", style: { "background-color": cssVar("--orange"), "line-color": cssVar("--orange"), "target-arrow-color": cssVar("--orange") } },
-    { selector: "edge.picked", style: { "width": 2.5 } },
     { selector: "edge.ghost", style: { "line-style": "dashed", "line-color": cssVar("--red"), "target-arrow-color": cssVar("--red") } },
   ];
 }
@@ -221,10 +172,14 @@ function drawGraph(g) {
   // where the nodes were last left; a new or changed graph is laid out fresh
   const saved = savedLayout();
   const placed = saved && [...g.nodes.map((n) => n.id), ...missing].every((id) => saved.nodes && saved.nodes[id]);
+  // a fresh layout puts the most-connected node in the middle and its neighbours on a ring, evenly spaced, like clock marks
+  const degree = new Map(all.map((id) => [id, 0]));
+  g.edges.forEach((e) => { degree.set(e.source, (degree.get(e.source) || 0) + 1); degree.set(e.target, (degree.get(e.target) || 0) + 1); });
+  const hub = [...degree.entries()].sort((a, b) => b[1] - a[1] || all.indexOf(a[0]) - all.indexOf(b[0]))[0]?.[0];
   const layout = placed
     ? { name: "preset", positions: (n) => saved.nodes[n.id().slice(5)], fit: false }
-    : { name: "cose", animate: false, fit: false, padding: 40, randomize: false, gravity: 0.2,
-        nodeRepulsion: () => 250000, idealEdgeLength: () => 80, nodeOverlap: 40 };
+    : { name: "breadthfirst", circle: true, directed: false, fit: false, padding: 40, spacingFactor: 1.1,
+        roots: hub ? `[id = "node:${hub}"]` : undefined };
 
   const tip = document.createElement("div");
   tip.className = "gtip"; tip.hidden = true;
@@ -235,7 +190,7 @@ function drawGraph(g) {
   });
   $("graph")._cy = cy; // for the browser checks: the drawing's instance
   if (placed && saved.zoom) { cy.zoom(saved.zoom); cy.pan(saved.pan); }
-  else if (!placed) { spreadToFit(cy); untangle(cy); cy.fit(undefined, 24); saveLayout(cy); } // a fresh layout is done by now (no animation), so keep it, fitted to the view
+  else if (!placed) { cy.fit(undefined, 24); saveLayout(cy); } // a fresh layout is done by now (no animation), so keep it, fitted to the view
   else cy.fit(undefined, 40);
 
   // the item last tapped is orange; the focus dimming follows the item chosen when focus was switched on
