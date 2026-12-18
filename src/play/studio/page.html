@@ -67,12 +67,17 @@
   aside#steps .bar .ends { display: flex; gap: 2px; }
   aside#rail .bar .ends:last-child { margin-left: auto; }
   aside#steps.collapsed .bar { justify-content: flex-end; }
-  aside#steps.collapsed .bar .ends:first-child, aside#steps.collapsed #stepslist { display: none; }
-  #stepslist { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
-  #rconfig { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
-  #log { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  aside#steps.collapsed .bar .ends:first-child, aside#steps.collapsed .rsec { display: none; }
+  /* the rail: flush sections, each a thin header and its content, with a line above every section after the first.
+     A section takes the height its content needs, and no more than half the rail while another is open;
+     a lone section fills the rail */
+  .rsec { flex: 0 1 auto; min-height: 0; }
+  .rsec + .rsec { border-top: 1px solid var(--line); }
+  .rsec > .pbody { flex: 0 1 auto; min-height: 0; max-height: 50%; overflow-y: auto; }
+  .rsec.fill > .pbody { flex: 1 1 auto; max-height: none; }
+  #stepslist { display: flex; flex-direction: column; }
   .rsteps { flex: none; }
-  .rdetail { flex: 1; min-height: 0; padding: 12px 18px; }
+  .rdetail { flex: 1; min-height: 0; padding: 8px var(--in); }
   .bar { display: flex; align-items: center; justify-content: space-between; height: var(--hdr-h); box-sizing: border-box; padding: 0 var(--indent-r) 0 var(--indent-l);
          padding: 0 10px 0 12px; border-bottom: 1px solid var(--line); }
   .bar h1 { font-size: 15px; margin: 0; letter-spacing: .02em; }
@@ -218,7 +223,6 @@
   :root[data-theme="dark"] .th-sun { display: flex; }
   :root[data-theme="dark"] .th-moon { display: none; }
   /* the log under the sets view */
-  #log { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   /* the messages that need attention, pinned above the log's filters */
   .pins:empty { display: none; }
   .pins { flex: none; padding: 10px 0 8px; border-bottom: 1px solid var(--line); }
@@ -235,9 +239,6 @@
   .prow .pend { color: var(--soft); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pin.error .pmsg { color: var(--red); }
   .pin.warn .pmsg { color: var(--warn); }
-  aside#steps #log { border-top: 0; }
-  aside#steps.collapsed #log { display: none; }
-  #log[hidden] { display: none; }
   .lbar { display: flex; align-items: center; gap: 2px; min-height: 36px; padding: 0 8px 0 var(--in);
           border-bottom: 1px solid var(--line); background: var(--side); }
   .lfilter { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--ink); font: inherit;
@@ -375,19 +376,15 @@
   .slot.wide span.on { color: var(--ink); font-weight: 500; }
   .slot.ghost { visibility: hidden; }
 
-  .notes { padding: 8px var(--in); border-bottom: 1px solid var(--line); font-size: 12.5px; }
-  .notes div + div { margin-top: 2px; }
-  .notes .warn { color: var(--warn); }
-  .notes .what { color: var(--soft); }
   .body { flex: 1; min-height: 0; display: grid; }
   .col { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
   .sash { position: relative; cursor: col-resize; }
   .sash::after { content: ""; position: absolute; top: 0; bottom: 0; left: 4px; width: 1px; background: var(--line);
                  transition: background .15s; }
   .sash:hover::after, .sash.dragging::after { background: var(--line); }
-  .ph { display: flex; align-items: center; gap: 10px; height: var(--sub-h); box-sizing: border-box; padding: 0 8px 0 var(--in);
+  .ph { display: flex; align-items: center; gap: 10px; height: var(--sub-h); box-sizing: border-box; padding: 0 var(--indent-r) 0 var(--in); font-size: 12px; color: var(--soft);
         border-bottom: 1px solid var(--line); background: var(--side); font-size: 12px; color: var(--soft); }
-  .ph .pt { font-weight: 500; }
+  .ph .pt { color: var(--ink); }
   .ph .pv { margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .phbtns { display: flex; gap: 4px; }
   .ph .pslot { width: 22px; height: 22px; flex: none; }
@@ -587,9 +584,18 @@
     <span class="ends"><button class="ibtn" id="wflow" data-icon="workflow" title="workflow" hidden></button><button class="ibtn" id="sgear" data-icon="gear" title="settings"></button><button class="ibtn" id="blog" hidden title="log"></button></span>
     <span class="ends"><button class="ibtn" id="stoggle" data-icon="panel-right" title="hide or show steps"></button></span>
   </div>
-  <div id="stepslist"></div>
-  <div id="rconfig" hidden></div>
-  <div id="log" hidden><div class="pins" id="pins"></div><div class="lbar" id="lbar"></div><div class="llist" id="llist" data-scroll="log"></div></div>
+  <section class="col rsec" id="secWflow" hidden>
+    <div class="ph"><span class="pt">workflow</span></div>
+    <div class="pbody" id="stepslist"></div>
+  </section>
+  <section class="col rsec" id="secCfg" hidden>
+    <div class="ph"><span class="pt">settings</span></div>
+    <div class="pbody" id="rconfig"></div>
+  </section>
+  <section class="col rsec" id="secLog" hidden>
+    <div class="ph"><span class="pt">log</span></div>
+    <div class="pbody" id="log"><div class="pins" id="pins"></div><div class="lbar" id="lbar"></div><div class="llist" id="llist" data-scroll="log"></div></div>
+  </section>
 </aside>
 </div>
 <div id="viewer" class="viewer" hidden><div class="vframe" id="vframe"></div></div>
@@ -833,13 +839,19 @@ function renderRail() {
   const wflow = $("wflow");
   wflow.hidden = !cards;
   wflow.classList.toggle("on", cards && state.wflowOpen);
-  $("stepslist").hidden = !(cards && state.wflowOpen);
+  $("secWflow").hidden = !(cards && state.wflowOpen);
   setHTML($("stepslist"), cards ? cardsHTML() : "");
   const config = state.railConfig ? railConfigHTML() : "";
-  $("rconfig").hidden = !config;
+  $("secCfg").hidden = !config;
   setHTML($("rconfig"), config);
   $("sgear").classList.toggle("on", state.railConfig);
   renderLog();
+  fillRail();
+}
+// the last open section takes the rail's leftover height, so the sections end at the bottom of the rail
+function fillRail() {
+  const open = [...document.querySelectorAll(".rsec")].filter((s) => !s.hidden);
+  document.querySelectorAll(".rsec").forEach((s) => s.classList.toggle("fill", s === open[open.length - 1]));
 }
 function cardsHTML() {
   const s = state.info.summary;
@@ -1355,7 +1367,7 @@ function stepHTML() {
 
   const tab = state.tabs[tool];
   const c = d.call || {};
-  let notes = "", body;
+  let body;
   if (tab === "prompt") {
     body = promptPanel(tool, true);
   } else if (tab === "call") {
@@ -1381,11 +1393,6 @@ function stepHTML() {
     body = one(pane("text", `${issues} line${issues === 1 ? "" : "s"} to check`,
       `<pre class="issues">${(d.text ?? "").split("\n").map((l) => (issueLine(l) ? `<span class="hl">${esc(l)}</span>` : esc(l))).join("\n")}</pre>`));
   } else if (tool === "extract") {
-    const s = i.summary;
-    const lines = [
-      ...(s.extras.length ? [`<div><span class="what">Extras the model added:</span> ${s.extras.map(esc).join(", ")}</div>`] : []),
-    ];
-    notes = lines.length ? `<div class="notes">${lines.join("")}</div>` : "";
     body = !d.graph ? one(`<div class="nothing">No graph: the extract tool did not finish. The call tab shows what came back.</div>`)
       : state.show === "json" ? one(pane("graph", "", pre(rows(d.graph[state.view])), null, null, false, graphSlots()))
       : state.show === "panes" ? graphPanes(d.graph.full)
@@ -1397,7 +1404,7 @@ function stepHTML() {
   const header = tool === "extract" && tab === "graph" ? graphHeader(!!d.graph) : "";
   // the info button opens the run's stats as the view itself; the graph's header stays, so the button can close it
   if (header && state.showInfo && state.info) body = one(pane("details", "", `<div class="rundetail">${runStatsHTML()}</div>`));
-  return notes + header + body;
+  return header + body;
 }
 
 // the panes view: nodes and edges side by side. Clicking an id marks it in both panes (click again to clear)
@@ -1883,16 +1890,18 @@ function pinsHTML() {
   for (const e of currentLogs()) {
     if ((e.level === "error" || (e.level === "warn" && !listed.has(e.msg))) && !items.some((x) => x.msg === e.msg)) items.push(e);
   }
-  return problemsHTML() + items.map((e) => `<div class="pin ${e.level}"><span class="ptool">${esc(e.tool || "")}</span><span class="pmsg">${esc(e.msg)}</span></div>`).join("");
+  const extras = s && s.extras && s.extras.length
+    ? `<div class="pin info"><span class="ptool">extras</span><span class="pmsg">the model added ${esc(s.extras.join(", "))}</span></div>` : "";
+  return extras + problemsHTML() + items.map((e) => `<div class="pin ${e.level}"><span class="ptool">${esc(e.tool || "")}</span><span class="pmsg">${esc(e.msg)}</span></div>`).join("");
 }
 function renderLog() {
-  const el = $("log"), available = logAvailable(), open = available && state.logOpen;
+  const available = logAvailable(), open = available && state.logOpen;
   const blog = $("blog");
   blog.hidden = !available;
   blog.classList.toggle("on", open);
   const attention = currentLogs().some((e) => e.level === "error") || problemCount() > 0;
   setHTML(blog, icon("scroll-text") + (attention ? `<span class="edot"></span>` : ""));
-  el.hidden = !open;
+  $("secLog").hidden = !open;
   if (!open) return;
   const lv = (name, ic) => `<button class="ibtn lv-${name} ${state.logLevels.includes(name) ? "on" : ""}" data-lv="${name}" title="${name === "error" ? "errors" : name === "warn" ? "warnings" : "info"}">${icon(ic)}</button>`;
   setHTML($("lbar"), `<input class="lfilter" value="${esc(state.logText)}" autocomplete="off" spellcheck="false">

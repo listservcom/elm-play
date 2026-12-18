@@ -18,11 +18,10 @@ const partDirty = (tool, part) => promptKeys(tool, part).some((n) => isDirty(too
 function saveDrafts() { remember("drafts", JSON.stringify(state.drafts)); }
 async function loadPromptTexts() { state.texts = await (await fetch("/api/prompts")).json(); }
 
-// the whole prompt as the model will get it, drafts included
+// the whole prompt as a run sends it: the saved base, then the saved add-on, joined the way the server composes it
 function composedText(tool) {
   const c = state.settings[tool];
-  return [shownText(tool, "base", c.base), ...(c.addon ? [shownText(tool, "addon", c.addon)] : [])]
-    .map((s) => s.trim()).join("\n\n") + "\n";
+  return [savedText(tool, "base", c.base), ...(c.addon ? [savedText(tool, "addon", c.addon)] : [])].join("\n\n") + "\n";
 }
 
 // the variants of a part (base or add-ons) with their ids, notes and times
@@ -85,7 +84,13 @@ function promptPanel(tool, detail = false) {
   const bar = `<div class="ptabs"><div class="tabs">${tabs}${edited}</div><div class="controls">${controls}</div></div>`;
   // the notes rail belongs to the base or add-on in view, so it is not offered on full
   const shell = (main) => workShellHTML({ main, rail: notesRailHTML(tool), open: state.notesRail && onVariant });
-  if (part === "full") return `<div class="pwrap">${bar}${shell(`<pre class="ptext full">${esc(composedText(tool))}</pre>`)}</div>`;
+  if (part === "full") {
+    // unsaved edits are not sent, so the full prompt says so rather than showing them
+    const c = state.settings[tool];
+    const unsaved = isDirty(tool, "base", c.base) || (c.addon && isDirty(tool, "addon", c.addon));
+    const note = unsaved ? `<div class="vedit">unsaved edits are not in what runs send</div>` : "";
+    return `<div class="pwrap">${bar}${shell(`${note}<pre class="ptext full">${esc(composedText(tool))}</pre>`)}</div>`;
+  }
   let body;
   if (part === "base") {
     const options = variantsOf(tool, "base").map((v) => [v.name, v.name]);
