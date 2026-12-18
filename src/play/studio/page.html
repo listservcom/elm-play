@@ -46,6 +46,10 @@
   body[data-view="design"] #drail.collapsed #toolslist .tool-cards { display: none; }
   body[data-view="design"] #drail.collapsed #toolslist .tool-icons { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px 0; }
   #toolslist .tool-icons .ico.on { color: var(--accent); }
+  /* the right rail closed: the run's tools as icons, the same as the design rail; the other panes are hidden */
+  #rtoolIcons { display: none; }
+  aside#steps.collapsed #rtoolIcons { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px 0; }
+  aside#steps.collapsed #rtoolIcons .ico.on { color: var(--accent); }
   body[data-view="design"] #rail { display: none !important; }
   body[data-view="design"] #sgear { display: none; }
   /* the design view keeps the right rail as part of the shell: it holds the prompt's notes, or an empty note.
@@ -584,6 +588,7 @@
     <span class="ends"><button class="ibtn" id="wflow" data-icon="workflow" title="workflow" hidden></button><button class="ibtn" id="sgear" data-icon="gear" title="settings"></button><button class="ibtn" id="blog" hidden title="log"></button><button class="ibtn" id="dnotesBtn" data-icon="notebook-pen" title="notes"></button></span>
     <span class="ends"><button class="ibtn" id="stoggle" data-icon="panel-right" title="hide or show steps"></button></span>
   </div>
+  <div class="tool-icons" id="rtoolIcons"></div>
   <section class="col rsec" id="secDNotes" hidden><div class="pbody" id="dnotes"></div></section>
   <section class="col rsec" id="secWflow" hidden>
     <div class="ph"><span class="pt">workflow</span></div>
@@ -707,7 +712,8 @@ const state = {
   show: remembered("show", "json"),    // the graph: json or drawn
   view: remembered("view", "compact"), // json keys: compact or full
   showIds: remembered("showIds", "no") === "yes", // drawn: show each item's id (can be combined with labels)
-  showLabels: remembered("showLabels", "yes") === "yes", // drawn: show each item's label
+  showNodeLabels: remembered("showNodeLabels", "yes") === "yes", // drawn: show each node's label
+  showEdgeLabels: remembered("showEdgeLabels", "yes") === "yes", // drawn: show each edge's label
   rotateLabels: remembered("rotateLabels", "yes") === "yes", // drawn: edge labels turn to follow their edge
   rail: false, // drawn: the graph settings rail is open (the drawing then shows a sample)
   set: { nodeSize: remembered("nodeSize", "medium"), nodeColor: remembered("nodeColor", "accent"), labelSize: remembered("labelSize", "medium"), labelFade: remembered("labelFade", "always") },
@@ -760,6 +766,7 @@ const TOOL_ICONS = { read: "file-text", compress: "minimize-2", transcribe: "sca
 function renderDesign() {
   const tool = state.designTool, p = TOOLS.find((x) => x.key === tool);
   $("fab").hidden = true;
+  setHTML($("rtoolIcons"), ""); // the run rail's icons are not part of the design view
   // the tools as the workflow's cards: the setting each one uses now, and the selected tool marked
   setHTML($("toolslist"), `<div class="tool-cards">${TOOLS.map((t) => {
     const text = t.key === "read" ? "text" : state.settings[t.key] ? settingText(t.key, state.settings[t.key]) : "";
@@ -849,6 +856,10 @@ function stepRan(key) { return !!state.info && key in state.info.steps; }
 // or the log under it, one or the other; the tools are the same in every case
 function renderRail() {
   const cards = !!state.info && state.appMode !== "sets" && state.main !== "archive";
+  // the tools as icons, for when the rail is closed: each one selects its tool, as its card does
+  setHTML($("rtoolIcons"), TOOLS.map((t) => iconButton(TOOL_ICONS[t.key], "m", `data-tool="${t.key}" title="${esc(t.t)}"`, state.tool === t.key ? "on" : "")).join(""));
+  // the design view's notes section is not part of the run's rail
+  $("secDNotes").hidden = true;
   const wflow = $("wflow");
   wflow.hidden = !cards;
   wflow.classList.toggle("on", cards && state.wflowOpen);
@@ -1407,7 +1418,7 @@ function stepHTML() {
     body = !d.graph ? one(`<div class="nothing">No graph: the extract tool did not finish. The call tab shows what came back.</div>`)
       : state.show === "json" ? one(pane("graph", "", pre(rows(d.graph[state.view])), null, null, false, graphSlots()))
       : state.show === "panes" ? graphPanes(d.graph.full)
-      : one(pane("graph", "", `${drawnHTML(`data-for="${esc(state.run)}" data-mode-ids="${state.showIds}" data-mode-labels="${state.showLabels}" data-mode-focus="${state.focus}"`)}`, null, null, false, graphSlots()));
+      : one(pane("graph", "", `${drawnHTML(`data-for="${esc(state.run)}" data-mode-ids="${state.showIds}" data-mode-focus="${state.focus}"`)}`, null, null, false, graphSlots()));
   } else {
     body = one("");
   }
@@ -1578,7 +1589,8 @@ async function mainClick(e) {
     $("pane")._html = paneHTML();
     return;
   }
-  if ((el = hit("[data-labels]"))) { remember("showLabels", state.showLabels ? "no" : "yes"); state.showLabels = !state.showLabels; return renderAll(); }
+  if ((el = hit("[data-node-labels]"))) { remember("showNodeLabels", state.showNodeLabels ? "no" : "yes"); state.showNodeLabels = !state.showNodeLabels; return renderAll(); }
+  if ((el = hit("[data-edge-labels]"))) { remember("showEdgeLabels", state.showEdgeLabels ? "no" : "yes"); state.showEdgeLabels = !state.showEdgeLabels; return renderAll(); }
   if ((el = hit("[data-shot]"))) {
     // a PNG of the drawing as it is now, on the page's background colour (light or dark)
     const cy = $("graph") && $("graph")._cy;
@@ -2009,7 +2021,7 @@ function stableHTML(file) {
   const bar = graphHeader(true);
   if (state.show === "json") return bar + one(pane("graph", `${d.runs} runs`, pre(rows(d[state.view])), null, null, false, graphSlots()));
   if (state.show === "panes") return bar + graphPanes(g);
-  return bar + one(pane("graph", `${d.runs} runs`, `${drawnHTML(`data-for="stable|${esc(file)}|${esc(got.key)}" data-mode-ids="${state.showIds}" data-mode-labels="${state.showLabels}" data-mode-focus="${state.focus}"`)}`, null, null, false, graphSlots()));
+  return bar + one(pane("graph", `${d.runs} runs`, `${drawnHTML(`data-for="stable|${esc(file)}|${esc(got.key)}" data-mode-ids="${state.showIds}" data-mode-focus="${state.focus}"`)}`, null, null, false, graphSlots()));
 }
 function postSets() {
   const got = state.setFile && state.stable[state.setFile];

@@ -11,7 +11,8 @@ function graphModes(on) {
 // the drawing's ids and labels switches: on the right of the Graph section header, above the drawing
 function drawnSwitches() {
   return iconButton("hash", "s", `data-ids title="ids"`, state.showIds ? "on" : "")
-    + iconButton("type", "s", `data-labels title="labels"`, state.showLabels ? "on" : "");
+    + iconButton("circle-dot", "s", `data-node-labels title="node labels"`, state.showNodeLabels ? "on" : "")
+    + iconButton("spline", "s", `data-edge-labels title="edge labels"`, state.showEdgeLabels ? "on" : "");
 }
 // the Graph section header's right side: two slots that line up in every view; what they hold follows the view
 function graphSlots() {
@@ -62,7 +63,11 @@ function settingsRailHTML() {
 // labels on the drawing are cut to LABEL_MAX characters; the full caption shows on hover
 const LABEL_MAX = 24;
 // what an item shows as its text: its id, its label, or both
-const labelOf = (ele) => [state.showIds ? ele.data("idText") : null, state.showLabels ? ele.data("label") : null].filter(Boolean).join("  ·  ");
+// a node's or an edge's label: its id (both kinds, when on) and its label, each switched on or off by its kind
+const labelOf = (ele) => {
+  const label = ele.isNode() ? state.showNodeLabels : state.showEdgeLabels;
+  return [state.showIds ? ele.data("idText") : null, label ? ele.data("label") : null].filter(Boolean).join("  ·  ");
+};
 const shortLabel = (s) => (s && s.length > LABEL_MAX ? s.slice(0, LABEL_MAX - 1) + "…" : s || "");
 // the drawing's layout and view are kept per graph, so redrawing (for a switch) keeps them where they were
 const layoutKey = () => "layout:" + ($("graph").dataset.for || "graph");
@@ -162,9 +167,7 @@ function graphStyle() {
       "background-color": cssVar(NODE_COLOUR[s.nodeColor]), "width": NODE_PX[s.nodeSize], "height": NODE_PX[s.nodeSize], "opacity": "mapData(support, 0, 1, 0.3, 1)",
       "overlay-opacity": 0, "active-bg-opacity": 0 } },
     { selector: ".dim", style: { "opacity": 0.12 } },
-    { selector: ".picked", style: { "background-color": cssVar("--orange"), "line-color": cssVar("--orange"), "target-arrow-color": cssVar("--orange") } },
     { selector: ".ghost", style: { "background-opacity": 0, "border-width": 1.5, "border-style": "dashed", "border-color": cssVar("--red"), "color": cssVar("--red"), "text-opacity": 1 } },
-    { selector: "edge.ghost", style: { "line-style": "dashed", "line-color": cssVar("--red"), "target-arrow-color": cssVar("--red") } },
     { selector: "edge", style: {
       "label": labelOf, "text-wrap": "wrap", "font-size": LABEL_PX[s.labelSize] - 1, "min-zoomed-font-size": FADE_PX[s.labelFade], "color": cssVar("--soft"), "text-opacity": 0.8,
       "text-rotation": state.rotateLabels ? "autorotate" : 0,
@@ -172,6 +175,10 @@ function graphStyle() {
       "width": 1.5, "line-color": cssVar("--edge"), "target-arrow-color": cssVar("--edge"),
       "target-arrow-shape": "triangle", "curve-style": "bezier", "opacity": "mapData(support, 0, 1, 0.3, 1)",
       "overlay-opacity": 0, "active-bg-opacity": 0 } },
+    // the selected item and the ghosts come after the general rules, so their colours win over the edge defaults
+    { selector: ".picked", style: { "background-color": cssVar("--orange"), "line-color": cssVar("--orange"), "target-arrow-color": cssVar("--orange") } },
+    { selector: "edge.picked", style: { "width": 2.5 } },
+    { selector: "edge.ghost", style: { "line-style": "dashed", "line-color": cssVar("--red"), "target-arrow-color": cssVar("--red") } },
   ];
 }
 
