@@ -18,7 +18,8 @@ function graphSlots() {
   if (state.show === "drawn") return drawnSwitches();
   const empty = `<span class="pslot"></span>`;
   if (state.show === "json") {
-    return empty + iconButton(state.view === "compact" ? "minimize" : "maximize", "s", `data-toggleview title="compact or full keys"`);
+    // the rightmost slot: the view's name is the tooltip (compact or full)
+    return empty + iconButton(state.view === "compact" ? "minimize" : "maximize", "s", `data-toggleview title="${state.view}"`);
   }
   return empty + empty;
 }
@@ -192,9 +193,15 @@ function drawGraph(g) {
   const ids = new Set(g.nodes.map((n) => n.id));
   // an edge that points at something that is not a node: that id is drawn as a dashed ghost, so the edge shows
   const missing = [...new Set(g.edges.flatMap((e) => [e.source, e.target]).filter((id) => !ids.has(id)))];
+  // every node starts on a circle, in the order the graph lists them, so a fresh layout comes out the same each time
+  const all = [...g.nodes.map((n) => n.id), ...missing];
+  const start = new Map(all.map((id, i) => {
+    const r = 60 + 22 * all.length, a = (2 * Math.PI * i) / all.length;
+    return [id, { x: r * Math.cos(a), y: r * Math.sin(a) }];
+  }));
   const elements = [
-    ...g.nodes.map((n) => ({ data: { id: "node:" + n.id, label: shortLabel(n.label ?? n.id), idText: n.id, full: caption(n, []), support: supportOf(n) } })),
-    ...missing.map((id) => ({ data: { id: "node:" + id, label: shortLabel(id), idText: id, full: "not a node in this graph", support: 1 }, classes: "ghost" })),
+    ...g.nodes.map((n) => ({ position: start.get(n.id), data: { id: "node:" + n.id, label: shortLabel(n.label ?? n.id), idText: n.id, full: caption(n, []), support: supportOf(n) } })),
+    ...missing.map((id) => ({ position: start.get(id), data: { id: "node:" + id, label: shortLabel(id), idText: id, full: "not a node in this graph", support: 1 }, classes: "ghost" })),
     ...g.edges.map((e) => ({
       data: { id: "edge:" + e.id, source: "node:" + e.source, target: "node:" + e.target, label: shortLabel(e.label), idText: e.id, full: e.label || "(no predicate)", support: supportOf(e) },
       classes: ids.has(e.source) && ids.has(e.target) ? "" : "ghost",
@@ -205,7 +212,7 @@ function drawGraph(g) {
   const placed = saved && [...g.nodes.map((n) => n.id), ...missing].every((id) => saved.nodes && saved.nodes[id]);
   const layout = placed
     ? { name: "preset", positions: (n) => saved.nodes[n.id().slice(5)], fit: false }
-    : { name: "cose", animate: false, fit: false, padding: 40, randomize: true, gravity: 0.2,
+    : { name: "cose", animate: false, fit: false, padding: 40, randomize: false, gravity: 0.2,
         nodeRepulsion: () => 250000, idealEdgeLength: () => 80, nodeOverlap: 40 };
 
   const tip = document.createElement("div");

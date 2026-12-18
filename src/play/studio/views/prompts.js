@@ -80,7 +80,7 @@ function promptPanel(tool, detail = false) {
     // clone and delete sit at the far right, after the edit controls
     current && `<button class="pico" data-clone="${key}" title="clone to a new variant">${icon("copy")}</button>`,
     current && `<button class="pico" data-delete="${key}" ${part === "base" && variantsOf(tool, "base").length <= 1 ? "disabled" : ""} title="delete this variant">${icon("trash2")}</button>`,
-    onVariant && `<button class="pico ${state.notesRail ? "on" : ""}" data-notes-toggle title="notes">${icon("notes")}</button>`,
+    onVariant && `<button class="pico ${state.notesRail ? "on" : ""}" data-notes-toggle title="notes">${icon("notebook-pen")}</button>`,
   ].filter(Boolean).join("");
   const bar = `<div class="ptabs"><div class="tabs">${tabs}${edited}</div><div class="controls">${controls}</div></div>`;
   // the notes rail belongs to the base or add-on in view, so it is not offered on full

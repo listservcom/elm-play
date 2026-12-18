@@ -69,6 +69,8 @@
   aside#steps.collapsed .bar { justify-content: flex-end; }
   aside#steps.collapsed .bar .ends:first-child, aside#steps.collapsed #stepslist { display: none; }
   #stepslist { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
+  #rconfig { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+  #log { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
   .rsteps { flex: none; }
   .rdetail { flex: 1; min-height: 0; padding: 12px 18px; }
   .bar { display: flex; align-items: center; justify-content: space-between; height: var(--hdr-h); box-sizing: border-box; padding: 0 var(--indent-r) 0 var(--indent-l);
@@ -791,12 +793,8 @@ function setSteps(open) {
 }
 setSteps(remembered("stepsRail", "open") === "open");
 $("stoggle").onclick = () => setSteps($("steps").classList.contains("collapsed"));
-// settings and log take the same place under the workflow, so opening one closes the other
-$("sgear").onclick = () => {
-  state.railConfig = !state.railConfig; remember("railConfig", state.railConfig ? "yes" : "no");
-  if (state.railConfig) { state.logOpen = false; remember("logOpen", "no"); }
-  renderAll();
-};
+// workflow, settings and log each toggle their own pane in the rail; a closed pane takes no room
+$("sgear").onclick = () => { state.railConfig = !state.railConfig; remember("railConfig", state.railConfig ? "yes" : "no"); renderAll(); };
 $("wflow").onclick = () => { state.wflowOpen = !state.wflowOpen; remember("wflow", state.wflowOpen ? "yes" : "no"); renderAll(); };
 $("mode").onclick = () => {
   if (state.appMode === "sets") { keep("setRail", state.setRail === "batches" ? "sets" : "batches"); return drawRuns(); }
@@ -1296,8 +1294,10 @@ const COPIED = {};
 function pane(title, value, body, key, copy, toggle = true, extra = "") {
   const json = key && toggle && remembered("json:" + key, "text") === "json";
   if (key && copy) COPIED[key] = typeof copy === "function" ? copy(json) : copy;
-  const copyBtn = key && copy ? iconButton("copy", "s", `data-copy="${key}"`) : `<span class="pslot"></span>`;
-  const togBtn = key && toggle ? iconButton(json ? "braces" : "type", "s", `data-json="${key}"`) : `<span class="pslot"></span>`;
+  // placeholders keep the places of the buttons a pane does not have; a pane with its own header buttons (extra) has none
+  const slot = extra ? "" : `<span class="pslot"></span>`;
+  const copyBtn = key && copy ? iconButton("copy", "s", `data-copy="${key}"`) : slot;
+  const togBtn = key && toggle ? iconButton(json ? "braces" : "type", "s", `data-json="${key}"`) : slot;
   // a pane with no buttons of its own (the nodes and edges lists) keeps its value at the right edge
   const btns = key || extra ? `<span class="phbtns">${extra}${copyBtn}${togBtn}</span>` : "";
   return `<div class="col"><div class="ph"><span class="pt">${esc(title)}</span><span class="pv">${esc(value ?? "")}</span>${btns}</div>
@@ -1850,11 +1850,7 @@ function logLines() {
     <span class="lw">${e.file ? esc(e.file) + (e.n ? " r" + e.n : "") : ""}</span><span class="ls">${esc(e.tool || "")}</span>
     <span class="lm">${esc(e.msg)}</span></div>`).join("");
 }
-$("blog").onclick = () => {
-  state.logOpen = !state.logOpen; remember("logOpen", state.logOpen ? "yes" : "no");
-  if (state.logOpen) { state.railConfig = false; remember("railConfig", "no"); }
-  renderAll();
-};
+$("blog").onclick = () => { state.logOpen = !state.logOpen; remember("logOpen", state.logOpen ? "yes" : "no"); renderAll(); };
 // the graph's problems: one row per id that is not a node (the edges into it are listed), and ids used twice.
 // Picking a missing id highlights its ghost in the drawing. Not in sets mode: a set has no one graph.
 const problemCount = () => (state.appMode !== "sets" && state.info && state.info.summary ? (state.info.summary.problems || []).length : 0);

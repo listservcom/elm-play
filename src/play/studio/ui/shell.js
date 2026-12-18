@@ -11,5 +11,5 @@ function workShellHTML({ main, rail, open, railWidth = null }) {
 // a rail's title row, with its close control. The close control sets the open attribute off through its own handler.
 function railHeadHTML(title, closeAttrs) {
   return `<div class="rail-head"><span>${esc(title)}</span>`
-    + `<button class="ico ico-s" ${closeAttrs} title="close">${iconFor("closeRail")}</button></div>`;
+    + `<button class="ico ico-s" ${closeAttrs} title="close">${icon("x")}</button></div>`;
 }
