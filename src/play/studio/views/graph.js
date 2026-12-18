@@ -17,7 +17,7 @@ function graphTools(on) {
   const c = on && state.show === "drawn"
     ? `<button class="slot ${state.showIds ? "on" : ""}" data-ids title="show ids">${icon("hash")}</button>`
       + `<button class="slot ${state.showLabels ? "on" : ""}" data-labels title="show labels">${icon("type")}</button>`
-      + `<button class="slot ${state.focus ? "on" : ""}" data-focus title="highlight neighbours">${icon("target")}</button>`
+      + `<button class="slot ${state.focus ? "on" : ""}" data-focus title="refocus">${icon("focus")}</button>`
       + `<button class="slot" data-reset title="reset arrangement">${icon("rotate-ccw")}</button>`
       + `<button class="slot" data-shot title="save picture of the graph">${icon("camera")}</button>`
       + `<button class="slot ${state.rail ? "on" : ""}" data-rail-toggle title="graph settings">${icon("gear")}</button>`

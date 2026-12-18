@@ -131,7 +131,7 @@
                    transition: width .2s cubic-bezier(.2,.8,.2,1), border-radius .2s ease; }
   .swipe .behind.right { right: auto; left: 6px; }
   .swipe .behind svg { flex: none; opacity: var(--p, 0); transform: scale(calc(.6 + .4 * var(--p, 0))); }
-  .swipe[data-kind="archived"] .behind:not(.right), .swipe[data-kind="sample"] .behind:not(.right) { background: var(--red-soft); color: var(--red); }
+  .swipe[data-kind="archived"] .behind:not(.right), .swipe[data-kind="sample"] .behind:not(.right), .swipe[data-kind="set"] .behind:not(.right) { background: var(--red-soft); color: var(--red); }
   .swipe .behind.right { background: var(--accent-soft); color: var(--accent); }
   .swipe.dragging .behind { transition: none; }
   /* a down arrow drops into the archive icon when a row is archived */
@@ -329,7 +329,9 @@
   .tool .v { color: var(--soft); font-size: 12px; line-height: 1.35; }
   .srow { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 26px; }
   .tool .t .dot { position: static; margin-right: 6px; vertical-align: 1px; }
-  .tool .v { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .tool .v { display: flex; gap: 8px; align-items: baseline; min-width: 0; }
+  .tool .v .vs { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .tool .v .stats { margin-left: auto; flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .tool .srow .play { position: static; transform: none; flex: none; }
   .tool .srow .gspace { width: 28px; flex: none; }
   .tool + .tool::before { content: "→"; position: absolute; left: -8px; top: 50%; transform: translateY(-50%);
@@ -505,7 +507,8 @@
   .full-row .tool.full .n { color: var(--soft); font-size: 12px; }
   .full-row .tool.full .t { font-weight: 500; }
   .full-row .tool.full .t .d { color: var(--soft); font-weight: 400; font-size: 12px; }
-  .full-row .tool.full .v { color: var(--soft); font-size: 12px; margin-top: 3px; line-height: 1.35; white-space: normal; }
+  .full-row .tool.full .v { color: var(--soft); font-size: 12px; margin-top: 3px; line-height: 1.35; }
+  .full-row .tool.full .v .vs { white-space: normal; overflow: visible; }
   .full-row .tool.full .dot { position: absolute; left: 10px; top: 14px; }
   .full-row .tool.full .play { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); }
   .full-row .tool.full.off { color: var(--soft); opacity: .6; }
@@ -1017,6 +1020,7 @@ async function endSwipe() {
     if (kind === "run") await archiveRun(name);
     else if (kind === "file") await archiveFile(name);
     else if (kind === "sample") await deleteArchivedSample(name);
+    else if (kind === "set") await dropSet(name);
     else await deleteArchived(name);
   } else {
     if (kind === "sample") await restoreSample(name);
@@ -1134,6 +1138,11 @@ function card(p, s, failedAt) {
     text = settingText(p.key, state.settings[p.key]);
     if (ran && settingText(p.key, s.settings[p.key]) !== text) text += ` · ran ${settingText(p.key, s.settings[p.key])}`;
   }
+  // a model step's call: time · tokens in · tokens out; whole seconds, one decimal under 5 s
+  const call = state.info && state.info.steps[p.key] ? state.info.steps[p.key].call : null;
+  const stats = call && call.seconds != null
+    ? `<span class="stats" title="seconds · tokens in · tokens out">${call.seconds < 5 ? call.seconds.toFixed(1) : Math.round(call.seconds)}s · ${call.input_tokens ?? "—"} · ${call.output_tokens ?? "—"}</span>`
+    : "";
   const canPlay = !!state.run && !s.running && applicable;
   const dot = failedAt === p.key ? `<span class="dot"></span>` : "";
   const flags = `${ran ? (state.tool === p.key ? "on" : "") : "off"} ${state.editing === p.key ? "editing" : ""}`;
@@ -1142,7 +1151,7 @@ function card(p, s, failedAt) {
     <div class="tool full ${flags}" data-tool="${p.key}">
       <div class="n">tool ${p.n}</div>
       <div class="t">${p.t} <span class="d">(${p.d})</span></div>
-      <div class="v">${esc(text)}</div>
+      <div class="v"><span class="vs">${esc(text)}</span>${stats}</div>
       ${dot}${play}
     </div>`;
 }
@@ -1694,8 +1703,10 @@ function drawBatchList() {
 }
 function drawSetList() {
   const word = $("filter").value.toLowerCase();
+  // a set row swipes left to delete the set (the same as its X in the builder)
   setHTML($("runs"), state.sets.filter((s) => !word || s.name.toLowerCase().includes(word)).map((s) =>
-    `<button class="setrow ${s.name === state.setName ? "on" : ""}" data-openset="${esc(s.name)}"><span class="sname">${esc(s.name)}</span><span class="snum">${s.files.length}</span></button>`).join(""));
+    `<div class="swipe" data-swipe="${esc(s.name)}" data-kind="set"><div class="behind">${icon("x")}</div>`
+    + `<div class="setrow face ${s.name === state.setName ? "on" : ""}" data-openset="${esc(s.name)}"><span class="sname">${esc(s.name)}</span><span class="snum">${s.files.length}</span></div></div>`).join(""));
 }
 
 $("runs").addEventListener("click", (e) => {
