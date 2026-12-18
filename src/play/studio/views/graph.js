@@ -11,17 +11,17 @@ function graphModes(on) {
 // the graph's controls on the right of its header: compact/full, the drawing's switches, and the settings gear
 function graphTools(on) {
   const ghost = `<span class="slot ghost"></span>`;
-  const b = on ? `<button class="slot" data-toggleview>${icon(state.view === "compact" ? "minimize" : "maximize")}</button>` : ghost;
+  // compact or full only changes the json text, so the icon shows only there
+  const b = on && state.show === "json" ? `<button class="slot" data-toggleview title="compact or full keys">${icon(state.view === "compact" ? "minimize" : "maximize")}</button>` : ghost;
   // the drawing's own switches; the slots stay in place in the other views
   const c = on && state.show === "drawn"
     ? `<button class="slot ${state.showIds ? "on" : ""}" data-ids title="show ids">${icon("hash")}</button>`
       + `<button class="slot ${state.showLabels ? "on" : ""}" data-labels title="show labels">${icon("type")}</button>`
-      + `<button class="slot ${state.rotateLabels ? "on" : ""}" data-rotate title="edge labels follow their line">${icon("rotate-cw")}</button>`
       + `<button class="slot ${state.focus ? "on" : ""}" data-focus title="highlight neighbours">${icon("target")}</button>`
       + `<button class="slot" data-reset title="reset arrangement">${icon("rotate-ccw")}</button>`
       + `<button class="slot" data-shot title="save picture of the graph">${icon("camera")}</button>`
       + `<button class="slot ${state.rail ? "on" : ""}" data-rail-toggle title="graph settings">${icon("gear")}</button>`
-    : ghost.repeat(7);
+    : ghost.repeat(6);
   return b + c;
 }
 
@@ -38,7 +38,9 @@ function settingsRailHTML() {
   const rows = SETTINGS.map((s) => `<div class="set-row"><span class="set-label">${s.label}</span><span class="pills">`
     + s.options.map(([v, label]) => `<button class="pill ${state.set[s.key] === v ? "on" : ""}" data-setting="${s.key}" data-value="${v}">${label}</button>`).join("")
     + `</span></div>`).join("");
-  return railHeadHTML("graph settings", "data-rail-toggle") + `<div class="rail-body set-rows">${rows}</div>`;
+  const follow = `<div class="set-row"><span class="set-label">edge labels</span><span class="pills">`
+    + `<button class="pill ${state.rotateLabels ? "on" : ""}" data-rotate>follow line</button></span></div>`;
+  return railHeadHTML("graph settings", "data-rail-toggle") + `<div class="rail-body set-rows">${rows}${follow}</div>`;
 }
 
 // labels on the drawing are cut to LABEL_MAX characters; the full caption shows on hover
