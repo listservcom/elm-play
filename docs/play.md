@@ -125,6 +125,12 @@ Each tool's prompt is a **base** (the stable part) plus an optional **add-on** (
 per run). Each part is a section, holding variants. A variant has a stable id (`v_` plus hex) that
 survives renaming, and references use the id.
 
+No prompt name is fixed in the code. Settings that name no base use the oldest base in
+`prompts/<tool>/base/`, so the studio and the CLI work with whatever prompts your folder holds. In the
+studio, a remembered base or add-on that is no longer there falls back the same way. A game's player
+can name a base or leave it out; a round refuses to start if a named one is gone, and `round.json` keeps
+the one each player used.
+
 A run records the variant id and name of each part it sent (`prompts_used` in the summary) and the
 version of each part (`prompt_versions`). The run view shows what was sent, using those records. The
 design view is the only place a prompt is edited, and a save writes the version every later run uses.

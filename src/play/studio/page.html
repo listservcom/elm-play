@@ -662,8 +662,9 @@ const LEVELS = ["none", "low", "medium", "high"];
 const MODELS = ["gpt-6-luna", "claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"];
 const DEFAULT_SETTINGS = {
   compress: { longest_side: 1600, compression: 15 },
-  transcribe: { model: "gpt-6-luna", reasoning: "low", base: "plain", addon: null, retry_unclear: 0 },
-  extract: { model: "gpt-6-luna", reasoning: "low", base: "graph-this-document", addon: null, images: "always" },
+  // the base is filled in from the server, which takes the oldest one in prompts/ (see loadStatus)
+  transcribe: { model: "gpt-6-luna", reasoning: "low", base: "", addon: null, retry_unclear: 0 },
+  extract: { model: "gpt-6-luna", reasoning: "low", base: "", addon: null, images: "always" },
 };
 function loadSettings() {
   const fresh = structuredClone(DEFAULT_SETTINGS);
@@ -907,6 +908,13 @@ const hasArchived = () => state.archived.length > 0 || state.archivedFiles.lengt
 async function loadStatus() {
   const s = await (await fetch("/api/status")).json();
   state.keys = s.keys; state.samples = s.samples; state.prompts = s.prompts;
+  // a remembered base or add-on that is no longer in prompts/ falls back to the server's default
+  for (const tool of ["transcribe", "extract"]) {
+    const have = (section) => (s.prompts[tool][section] || []).map((v) => v.name);
+    const t = state.settings[tool];
+    if (!have("base").includes(t.base)) t.base = s.defaults[tool].base;
+    if (t.addon && !have("addon").includes(t.addon)) t.addon = null;
+  }
 }
 async function loadRun(name) {
   const res = await fetch(`/api/runs/${encodeURIComponent(name)}`);

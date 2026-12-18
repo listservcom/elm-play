@@ -2,15 +2,19 @@
 
 {
   "compress":     {"longest_side": 1600, "compression": 15},
-  "transcribe": {"model": "gpt-6-luna", "reasoning": "low", "base": "plain", "addon": None},
-  "extract":    {"model": "gpt-6-luna", "reasoning": "low", "base": "graph-this-document",
+  "transcribe": {"model": "gpt-6-luna", "reasoning": "low", "base": <the oldest base>, "addon": None},
+  "extract":    {"model": "gpt-6-luna", "reasoning": "low", "base": <the oldest base>,
                  "addon": None, "images": "always"}
 }
+
+A base left out is the oldest one in prompts/<tool>/base/, so no prompt name is fixed in the code.
 """
 
 from typing import Literal
 
 from pydantic import BaseModel, Field
+
+from play import prompts
 
 Reasoning = Literal["none", "low", "medium", "high"]
 
@@ -39,20 +43,21 @@ class AskSettings(BaseModel):
 
 
 class Transcribe(AskSettings):
-    base: str = "plain"
+    base: str = Field(default_factory=lambda: prompts.default_base("transcribe"))
     retry_unclear: int = Field(default=0, ge=0, le=50)
     """Read the sample again at its original size when the first reading has at least this many
     '[unclear' lines. 0 never reads again."""
 
 
 class Extract(AskSettings):
-    base: str = "graph-this-document"
+    base: str = Field(default_factory=lambda: prompts.default_base("extract"))
     images: Literal["always", "unclear", "never"] = "always"
     """Which pages go along with the text. always: every sample with pages. unclear: only when the
     transcript still has unclear lines. never: text only."""
 
 
 class Settings(BaseModel):
-    compress: Compress = Compress()
-    transcribe: Transcribe = Transcribe()
-    extract: Extract = Extract()
+    # built fresh each time, so a base added to prompts/ while the studio runs is seen
+    compress: Compress = Field(default_factory=Compress)
+    transcribe: Transcribe = Field(default_factory=Transcribe)
+    extract: Extract = Field(default_factory=Extract)

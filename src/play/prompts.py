@@ -61,6 +61,15 @@ def _save_index(tool: str, section: str, data: dict, root: Path) -> None:
     (d / "index.json").write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
 
 
+def default_base(tool: str, root: Path = PROMPTS) -> str:
+    """The base a run uses when its settings name none: the oldest base the folder has.
+    No name is fixed in the code, so whatever prompts/<tool>/base/ holds is what runs. "" when empty."""
+    idx = index(tool, "base", root)
+    if not idx:
+        return ""
+    return min(idx.values(), key=lambda e: (e.get("created_at", ""), e["name"].casefold()))["name"]
+
+
 def variants(tool: str, section: str, root: Path = PROMPTS) -> list[dict]:
     """Every variant in a section, by name, each with its id."""
     return [

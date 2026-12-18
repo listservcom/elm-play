@@ -13,7 +13,7 @@ from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 
-from play import batch, runs
+from play import batch, prompts, runs
 from play.ask import ask
 from play.game import parts
 
@@ -38,6 +38,13 @@ def start(
     for sample in g.samples:  # refuse a missing sample before anything starts
         find_sample(sample)
     players = {name: parts.player(name, games) for name in g.players}
+    for name, p in players.items():  # refuse a prompt that is gone before anything starts
+        for tool in ("transcribe", "extract"):
+            s = getattr(p.settings, tool)
+            try:
+                prompts.compose(tool, s.base, s.addon)
+            except FileNotFoundError as e:
+                raise ValueError(f"player {name}: {e}. Fix games/players/{name}.json") from None
     folder = root / f"{datetime.now().strftime('%Y-%m-%d-%H%M%S')}-{g.name}"
     folder.mkdir(parents=True)
     data = {
@@ -67,6 +74,17 @@ def read(round_id: str, root: Path = ROUNDS) -> dict:
     if not path.exists():
         raise FileNotFoundError(f"no round called {round_id!r}")
     return json.loads(path.read_text())
+
+
+def running(round_id: str, root: Path = ROUNDS, batches: Path | None = None) -> bool:
+    """Whether any player's batch is still going."""
+    for batch_id in read(round_id, root)["batches"].values():
+        try:
+            if batch.read_batch(batch_id, batches).get("running"):
+                return True
+        except FileNotFoundError:
+            continue
+    return False
 
 
 def turns(round_id: str, root: Path = ROUNDS, batches: Path | None = None) -> list[dict]:

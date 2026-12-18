@@ -100,3 +100,15 @@ def test_sentences_read_any_graph():
         {"subject": "Maya", "lines": [("lent", "bike")]},
         {"subject": "alone", "lines": []},
     ]
+
+
+def test_a_player_with_a_missing_prompt_is_refused_before_anything_starts(roots):
+    (roots / "games" / "players" / "plain-0.0.json").write_text(json.dumps({"settings": {"extract": {"base": "gone"}}}))
+    with pytest.raises(ValueError, match="player plain-0.0: .*gone"):
+        round.start("trial", find_sample(roots), fake(), roots / "rounds", roots / "games")
+    assert not (roots / "rounds").exists()
+
+
+def test_a_finished_round_is_not_running(roots):
+    rid = play(roots)
+    assert round.running(rid, roots / "rounds") is False

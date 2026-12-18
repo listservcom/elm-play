@@ -14,3 +14,13 @@ def test_a_run_records_the_prompt_ids_it_used(tmp_path):
     assert used["base"]["name"] == Settings().extract.base
     assert used["base"]["id"].startswith("v_")
     assert used["addon"] is None
+
+
+def test_a_base_left_out_is_the_oldest_in_the_folder(tmp_path, monkeypatch):
+    from play import prompts
+
+    monkeypatch.setattr(prompts, "PROMPTS", tmp_path)
+    assert prompts.default_base("extract", tmp_path) == ""
+    prompts.create("extract", "base", "0.0", "Graph it.", root=tmp_path)
+    prompts.create("extract", "base", "a-later-one", "Graph it again.", root=tmp_path)
+    assert prompts.default_base("extract", tmp_path) == "0.0"

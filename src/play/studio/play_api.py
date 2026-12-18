@@ -77,4 +77,4 @@ def round_view(round_id: str) -> dict:
             "graph": graph.model_dump(mode="json", by_alias=True) if graph else None,
             "verdict": marks.get((t["player"], t["run"])),
         })
-    return {"round": data, "turns": turns, "tally": report.tally(round_id)}
+    return {"round": data, "running": round.running(round_id), "turns": turns, "tally": report.tally(round_id)}

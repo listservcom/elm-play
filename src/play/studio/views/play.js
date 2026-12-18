@@ -31,17 +31,11 @@ async function playLoad(name) {
 
 async function playLoadRound() {
   P.round = P.roundId ? await (await fetch(`/api/play/rounds/${encodeURIComponent(P.roundId)}`)).json() : null;
-  // while a round is still playing, look again in a moment
+  // while a round is still playing, look again in a moment: the server says when its batches are done
   clearTimeout(P.timer);
-  if (P.round && P.round.turns.some((t) => t.running) || (P.round && P.round.turns.length < playPlanned())) {
+  if (P.round && P.round.running) {
     P.timer = setTimeout(async () => { if (state.workview === "play") { await playLoadRound(); renderPlay(); } }, 2000);
   }
-}
-
-// how many turns a round should have: players × samples × tries
-function playPlanned() {
-  const r = P.round.round;
-  return Object.keys(r.players).length * r.samples.length * r.repeats;
 }
 
 function renderPlay() {
@@ -49,6 +43,9 @@ function renderPlay() {
   setHTML($("head"), playHead());
   setHTML($("cards"), "");
   setHTML($("pane"), playPane());
+  // the rails open and close like the other views' rails, and remember it
+  $("prail").classList.toggle("collapsed", remembered("play:lrail", "open") !== "open");
+  $("psheet").classList.toggle("collapsed", remembered("play:rrail", "open") !== "open");
   setHTML($("prail"), playRail());
   setHTML($("psheet"), playSheet());
 }
@@ -59,8 +56,9 @@ const shortRound = (id) => id.slice(0, 15).replace(/^(\d{4})-(\d\d)-(\d\d)-(\d\d
 function playHead() {
   if (!P.data) return `<header><div class="head"><span></span></div></header>`;
   const g = P.data.game;
-  const sum = `${g.services.length} services · ${g.samples.length} samples · ${g.players.length} player${g.players.length === 1 ? "" : "s"} · ${g.repeats} tries`;
-  const busy = P.round && P.round.turns.some((t) => t.running);
+  const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  const sum = [count(g.services.length, "service"), count(g.samples.length, "sample"), count(g.players.length, "player"), `${g.repeats} ${g.repeats === 1 ? "try" : "tries"}`].join(" · ");
+  const busy = P.round && P.round.running;
   return `<header><div class="head"><span class="htitle">${pname(g.name)} <span class="when">${sum}</span></span>`
     + `<div class="hbtns"><button class="pbtn go" data-p="play" ${busy ? "disabled" : ""}>${busy ? "playing…" : "play a round"}</button></div></div></header>`;
 }
@@ -143,7 +141,9 @@ function playRound() {
 // the left rail: games, then what the tab works on
 function playRail() {
   const rows = (items, on, act) => items.map(([v, n, val]) => `<div class="prow-p ${v === on ? "on" : ""}" data-p="${act}" data-v="${esc(v)}"><span class="n">${esc(n)}</span><span class="v">${esc(val || "")}</span></div>`).join("");
-  let html = `<div class="bar"><span>games</span></div>` + rows(P.games.map((g) => [g.name, g.name, ""]), P.name, "game");
+  // the toggle sits at the left of the header, like the run view's list
+  let html = `<div class="bar"><span class="ends"><button class="ibtn" data-p="lrail" title="hide or show the list">${icon("panel")}</button></span></div>`
+    + `<div class="plabel">games</div>` + rows(P.games.map((g) => [g.name, g.name, ""]), P.name, "game");
   if (!P.data) return html;
   const g = P.data.game;
   if (P.tab === "rounds") {
@@ -166,7 +166,8 @@ function playRail() {
 // the right rail: the player in view, as it played in this round (or as it is now)
 function playSheet() {
   const p = (P.round && P.round.round.players[P.player]) || (P.data && P.data.players[P.player]);
-  let html = `<div class="bar"><span>player</span></div>`;
+  // the toggle sits at the right of the header, like the run view's rail
+  let html = `<div class="bar"><span class="pt">player</span><span class="ends"><button class="ibtn" data-p="rrail" title="hide or show the player">${icon("panel-right")}</button></span></div>`;
   if (!p) return html;
   const s = p.settings, t = P.round && P.round.tally[P.player];
   const step = (x) => `${x.model} · ${x.reasoning} · ${x.base}${x.addon ? " + " + x.addon : ""}`;
@@ -206,6 +207,8 @@ async function playClick(e) {
     case "try": P.n = Number(v); break;
     case "show": P.show = v; break;
     case "service": break;
+    case "lrail": remember("play:lrail", $("prail").classList.contains("collapsed") ? "open" : "closed"); break;
+    case "rrail": remember("play:rrail", $("psheet").classList.contains("collapsed") ? "open" : "closed"); break;
     case "mark": return playSaveVerdict((x) => { x.needs[el.dataset.k] = x.needs[el.dataset.k] === v ? undefined : v; if (!x.needs[el.dataset.k]) delete x.needs[el.dataset.k]; });
     case "play": {
       const r = await (await fetch(`/api/play/games/${encodeURIComponent(P.name)}/round`, { method: "POST" })).json();

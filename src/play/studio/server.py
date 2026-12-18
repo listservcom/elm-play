@@ -290,7 +290,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_static()
             elif self.path == "/api/status":
                 self.send_json(
-                    {"keys": keys_status(), "samples": sample_names(), "prompts": prompt_options()}
+                    {"keys": keys_status(), "samples": sample_names(), "prompts": prompt_options(),
+                     "defaults": Settings().model_dump(mode="json")}
                 )
             elif self.path == "/api/runs":
                 self.send_json([s.model_dump(mode="json") for s in runs.all_runs()])

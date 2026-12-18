@@ -6,6 +6,12 @@ body[data-view="play"] #rail, body[data-view="play"] #drail, body[data-view="pla
 body[data-view="play"] #prail { display: flex; flex-direction: column; width: 250px; flex: none; background: var(--side); border-right: 1px solid var(--line); overflow-y: auto; }
 body[data-view="play"] #psheet { display: flex; flex-direction: column; width: 290px; flex: none; background: var(--side); border-left: 1px solid var(--line); overflow-y: auto; }
 
+/* closed, a rail keeps only its header row and toggle, at the width the other rails close to */
+body[data-view="play"] #prail.collapsed, body[data-view="play"] #psheet.collapsed { width: 52px; overflow: hidden; }
+#prail.collapsed > :not(.bar), #psheet.collapsed > :not(.bar), #psheet.collapsed .bar .pt { display: none; }
+#psheet.collapsed .bar { justify-content: flex-end; }
+#psheet .bar .pt { font-size: 13px; }
+
 /* a row in a play rail: a name, and a quiet value on the right */
 .prow-p { display: flex; align-items: baseline; gap: 8px; padding: 7px var(--indent-r) 7px var(--in); color: var(--soft); cursor: pointer; font-size: 13px; }
 .prow-p .n { color: var(--ink); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
