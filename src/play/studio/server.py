@@ -17,7 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
-from play import batch, digest, prompts, runs, sweep
+from play import digest, prompts, runs, sweep
 from play.ask import ask
 from play.settings import Settings
 from play.studio import play_api
@@ -223,22 +223,6 @@ def start_run(body: dict) -> str:
     return result["run"]
 
 
-def start_batch(body: dict) -> str:
-    """Run a set (or just the files named in the body) several times. Returns the batch id."""
-    name = str(body.get("set", ""))
-    files = body.get("files") or batch.read_set(name)
-    return batch.start(
-        name,
-        [str(f) for f in files],
-        Settings.model_validate(body.get("settings") or {}),
-        int(body.get("repeats", 5)),
-        str(body.get("repeat_from", "extract")),
-        int(body.get("concurrency", 2)),
-        find_sample,
-        ASK,
-    )
-
-
 class Handler(BaseHTTPRequestHandler):
     def send(self, status: int, body: bytes, kind: str = "application/json") -> None:
         self.send_response(status)
@@ -301,32 +285,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json([s.model_dump(mode="json") for s in runs.archived_runs()])
             elif self.path == "/api/archived-samples":  # files taken off the list, with no run to show
                 self.send_json(archived_sample_names())
-            elif self.path == "/api/sets":
-                self.send_json([{"name": n, "files": batch.read_set(n)} for n in batch.set_names()])
-            elif self.path == "/api/batches":
-                self.send_json(
-                    [
-                        (b := batch.read_batch(i)) | {"files": list(b["files"])}
-                        for i in batch.batch_ids()
-                    ]
-                )
             elif self.path.startswith("/api/digest"):
                 q = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
-                if "run" in q:
-                    text = digest.run_digest(q["run"])
-                elif "file" in q:
-                    text = digest.file_digest(q["batch"], q["file"])
-                else:
-                    text = digest.set_digest(q["set"], batch.read_set(q["set"]))
-                self.send_json({"text": text})
-            elif self.path.startswith("/api/logs"):
-                ids = parse_qs(urlparse(self.path).query).get("ids", [""])[0].split(",")
-                self.send_json(batch.read_log([i for i in ids if i]))
-            elif self.path.startswith("/api/stable/"):
-                bid, _, file = unquote(self.path.removeprefix("/api/stable/")).partition("/")
-                self.send_json(batch.stable(bid, file))
-            elif self.path.startswith("/api/batches/"):
-                self.send_json(batch.info(unquote(self.path.removeprefix("/api/batches/"))))
+                self.send_json({"text": digest.run_digest(q["run"])})
             elif self.path.startswith("/files/"):
                 self.send_file()
             elif self.path.startswith("/samples/"):
@@ -413,12 +374,6 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("no such prompt")
             elif self.path == "/api/sweep":
                 self.send_json(sweep.sweep())
-            elif self.path.startswith("/api/sets/"):
-                name = unquote(self.path.removeprefix("/api/sets/"))
-                batch.write_set(name, json.loads(data or b"{}").get("files", []))
-                self.send_json({"saved": name.strip()})
-            elif self.path == "/api/batches":
-                self.send_json({"batch": start_batch(json.loads(data or b"{}"))})
             elif self.path == "/api/samples":
                 name = save_upload(unquote(self.headers.get("X-Filename", "")), data)
                 self.send_json({"sample": name})
@@ -458,10 +413,6 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path.startswith("/api/archive/"):
                 name = unquote(self.path.removeprefix("/api/archive/"))
                 runs.delete(runs.find(name, runs.ARCHIVE))
-                self.send_json({"deleted": name})
-            elif self.path.startswith("/api/sets/"):
-                name = unquote(self.path.removeprefix("/api/sets/"))
-                batch.delete_set(name)
                 self.send_json({"deleted": name})
             else:
                 runs.delete(runs.find(self.run_name()))

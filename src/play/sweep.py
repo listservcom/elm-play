@@ -1,5 +1,5 @@
-"""Sweep the slate clean: runs, the archive, batches and logs go. Samples, sets and prompts (with
-their versions) stay. A run or batch that is still going is left alone."""
+"""Sweep the slate clean: runs, the archive, batches, logs and rounds go. Samples, prompts (with
+their versions) and games stay. A run, batch or round that is still going is left alone."""
 
 import json
 import shutil
@@ -30,7 +30,7 @@ def clear_runs(root: Path) -> tuple[int, int]:
 
 def sweep() -> dict:
     live = running_batches()
-    done = {"runs": 0, "archived": 0, "batches": 0, "logs": 0, "kept": 0}
+    done = {"runs": 0, "archived": 0, "batches": 0, "logs": 0, "rounds": 0, "kept": 0}
     done["runs"], kept = clear_runs(runs.RUNS)
     done["archived"], _ = clear_runs(runs.ARCHIVE)
     done["kept"] = kept + len(live)
@@ -43,4 +43,11 @@ def sweep() -> dict:
         if path.stem not in live:
             path.unlink()
             done["logs"] += 1
+    # a round only names its runs and batches, so it goes with them, unless one of its batches is going
+    from play.game import round
+
+    for rid in round.round_ids(round.ROUNDS):
+        if not set(round.read(rid, round.ROUNDS)["batches"].values()) & live:
+            shutil.rmtree(round.ROUNDS / rid)
+            done["rounds"] += 1
     return done

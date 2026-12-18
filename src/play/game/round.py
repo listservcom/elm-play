@@ -9,6 +9,7 @@ run works on it. The round only keeps names; how far it got is read from the bat
 """
 
 import json
+import shutil
 from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
@@ -90,6 +91,27 @@ def running(round_id: str, root: Path = ROUNDS, batches: Path | None = None) -> 
         except FileNotFoundError:
             continue
     return False
+
+
+def clear(round_id: str, root: Path = ROUNDS, batches: Path | None = None) -> int:
+    """Clear a round: its runs, its batches and their logs, its verdicts and report. Returns the runs taken.
+    A round still playing is refused: stop it first."""
+    if running(round_id, root, batches):
+        raise ValueError("the round is still playing: stop it first")
+    data = read(round_id, root)
+    taken = 0
+    for t in turns(round_id, root, batches):
+        try:
+            runs.delete(runs.find(t["run"]))
+            taken += 1
+        except FileNotFoundError:
+            pass  # already swept
+    for batch_id in data["batches"].values():
+        folder = (batch.BATCHES if batches is None else batches) / Path(batch_id).name
+        shutil.rmtree(folder, ignore_errors=True)
+        batch.log_path(batch_id, batches).unlink(missing_ok=True)
+    shutil.rmtree(root / Path(round_id).name)
+    return taken
 
 
 def stop(round_id: str, root: Path = ROUNDS, batches: Path | None = None) -> bool:

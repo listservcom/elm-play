@@ -15,6 +15,8 @@ const P = {
   lib: { services: [], players: [], samples: [], played: [] },  // what a game can use
   service: "",         // the service open in the board's editor
   adding: "",          // game | service | player: a new one being named in the rail
+  turnInfo: null,      // the run of the turn in view, as the run view reads a run: for the tool cards
+  clearArmed: "",      // a round whose × was pressed once: the second press clears it
   loading: false,
 };
 
@@ -38,11 +40,21 @@ async function playLoad(name) {
 
 async function playLoadRound() {
   P.round = P.roundId ? await (await fetch(`/api/play/rounds/${encodeURIComponent(P.roundId)}`)).json() : null;
+  await playLoadTurn();
   // while a round is still playing, look again in a moment: the server says when its batches are done
   clearTimeout(P.timer);
   if (P.round && P.round.running) {
     P.timer = setTimeout(async () => { if (state.workview === "play") { await playLoadRound(); renderPlay(); } }, 2000);
   }
+}
+
+// the turn in view's run, for the tool cards in the right rail: loaded when the turn changes, and while it plays
+async function playLoadTurn() {
+  const turn = P.round && playTurn();
+  if (!turn) { P.turnInfo = null; return; }
+  if (P.turnInfo && P.turnInfo.summary.run === turn.run && !P.turnInfo.summary.running) return;
+  const res = await fetch(`/api/runs/${encodeURIComponent(turn.run)}`);
+  P.turnInfo = res.ok ? await res.json() : null;
 }
 
 function renderPlay() {
@@ -244,7 +256,8 @@ function playRail() {
   if (!P.data) return html;
   const g = P.data.game;
   if (P.tab === "rounds") {
-    html += `<div class="plabel">rounds</div>` + rows(P.data.rounds.map((r) => [r, shortRound(r), ""]), P.roundId, "round");
+    html += `<div class="plabel">rounds</div>` + P.data.rounds.map((r) => `<div class="prow-p ${r === P.roundId ? "on" : ""}" data-p="round" data-v="${esc(r)}">`
+      + `<span class="n">${esc(shortRound(r))}</span><button class="px ${P.clearArmed === r ? "armed" : ""}" data-p="clear" data-v="${esc(r)}" title="${P.clearArmed === r ? "press again to clear its tries" : "clear this round and its tries"}">${P.clearArmed === r ? "clear?" : "×"}</button></div>`).join("");
   } else if (P.tab === "board") {
     html += `<div class="plabel">services</div>` + rows(P.lib.services.map((s) => [s, s, g.services.includes(s) ? "in game" : ""]), P.service, "service") + adder("service");
     html += `<div class="plabel">players</div>` + rows(P.lib.players.map((p) => [p, p, P.lib.played.includes(p) ? "played" : ""]), P.player, "player") + adder("player");
@@ -262,9 +275,34 @@ function playRail() {
 
 // the right rail: the player in view, as it played in this round (or as it is now)
 function playSheet() {
+  const tools = remembered("play:tools", "open") === "open", stats = remembered("play:stats", "open") === "open";
+  // the header: the tools and the player each toggle their own section; the rail's toggle sits at the right
+  const head = `<div class="bar"><span class="ends"><button class="ibtn ${tools ? "on" : ""}" data-p="tools" title="tools">${icon("workflow")}</button>`
+    + `<button class="ibtn ${stats ? "on" : ""}" data-p="stats" title="player">${icon("user")}</button></span>`
+    + `<span class="ends"><button class="ibtn" data-p="rrail" title="hide or show the rail">${icon("panel-right")}</button></span></div>`;
+  // closed, the rail shows the tools as icons; the one working pulses
+  const s = P.turnInfo && P.turnInfo.summary;
+  const working = s && s.running ? s.steps.at(-1) : null;
+  const iconsHTML = `<div class="tool-icons">${TOOLS.map((t) => iconButton(TOOL_ICONS[t.key], "m", `title="${esc(t.t)}"`, working === t.key ? "running" : "")).join("")}</div>`;
+  let html = head + iconsHTML;
+  if (tools) html += `<section class="col rsec psec"><div class="ph"><span class="pt">tools</span><span class="pv">${s ? esc(playTurnLabel()) : ""}</span></div><div class="pbody">${playCards()}</div></section>`;
+  if (stats) html += `<section class="col rsec psec"><div class="ph"><span class="pt">player</span></div><div class="pbody">${playPlayer()}</div></section>`;
+  return html;
+}
+
+// the run view's tool cards, for the turn in view: read-only, showing the settings it ran with
+function playCards() {
+  if (!P.turnInfo) return "";
+  const s = P.turnInfo.summary, failedAt = s.error ? s.error.split(":")[0] : null;
+  const ctx = { info: P.turnInfo, settings: s.settings, tool: null, editing: null, run: null, buttons: false };
+  return `<div class="rsteps">${TOOLS.map((p) => `<div class="full-row">${card(p, s, failedAt, ctx)}</div>`).join("")}</div>`;
+}
+const playTurnLabel = () => { const t = playTurn(); return t ? `${t.sample} · try ${t.n}` : ""; };
+
+// the player in view, as it played in this round (or as it is now)
+function playPlayer() {
   const p = (P.round && P.round.round.players[P.player]) || (P.data && P.data.players[P.player]);
-  // the toggle sits at the right of the header, like the run view's rail
-  let html = `<div class="bar"><span class="pt">player</span><span class="ends"><button class="ibtn" data-p="rrail" title="hide or show the player">${icon("panel-right")}</button></span></div>`;
+  let html = "";
   if (!p) return html;
   const s = p.settings, t = P.round && P.round.tally[P.player];
   const locked = P.lib.played.includes(P.player);
@@ -330,11 +368,11 @@ async function playClick(e) {
   const v = el.dataset.v;
   switch (el.dataset.p) {
     case "game": await playLoad(v); break;
-    case "sample": P.sample = v; remember("play:sample", v); P.n = 1; break;
-    case "player": P.player = v; P.n = 1; break;
+    case "sample": P.sample = v; remember("play:sample", v); P.n = 1; await playLoadTurn(); break;
+    case "player": P.player = v; P.n = 1; await playLoadTurn(); break;
     case "round": P.roundId = v; P.n = 1; await playLoadRound(); break;
-    case "try": P.n = Number(v); break;
-    case "open": P.sample = el.dataset.s; P.player = el.dataset.who; P.n = Number(v); P.tab = "rounds"; remember("play:tab", "rounds"); break;
+    case "try": P.n = Number(v); await playLoadTurn(); break;
+    case "open": P.sample = el.dataset.s; P.player = el.dataset.who; P.n = Number(v); P.tab = "rounds"; remember("play:tab", "rounds"); await playLoadTurn(); break;
     case "show": P.show = v; break;
     case "service": await playOpenService(v); P.tab = "board"; break;
     case "closeservice": P.service = ""; break;
@@ -350,6 +388,21 @@ async function playClick(e) {
       const r = await post(`/api/play/players/${enc(P.player)}/version`);
       if (r.error) return alert(r.error);
       P.player = r.player; await playLoad(P.name);
+      break;
+    }
+    case "tools": remember("play:tools", remembered("play:tools", "open") === "open" ? "closed" : "open"); break;
+    case "stats": remember("play:stats", remembered("play:stats", "open") === "open" ? "closed" : "open"); break;
+    case "clear": {
+      if (P.clearArmed !== v) {  // the first press arms it; the second, within 4 seconds, clears
+        P.clearArmed = v; clearTimeout(P.clearTimer);
+        P.clearTimer = setTimeout(() => { P.clearArmed = ""; renderPlay(); }, 4000);
+        break;
+      }
+      P.clearArmed = "";
+      const r = await post(`/api/play/rounds/${enc(v)}/clear`);
+      if (r.error) { alert(r.error); break; }
+      if (P.roundId === v) P.roundId = "";
+      await playLoad(P.name);
       break;
     }
     case "lrail": remember("play:lrail", $("prail").classList.contains("collapsed") ? "open" : "closed"); break;

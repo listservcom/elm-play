@@ -10,7 +10,6 @@ change it here first.
 | --- | --- |
 | sample | a file we put in: a text, a photo, a PDF |
 | page | one image of a sample: a photo, or one sheet of a scanned PDF |
-| set | a named group of samples, kept in `work/sets/` |
 
 ## The steps
 
@@ -53,7 +52,7 @@ change it here first.
 | run | one pass of the steps over one sample, saved as a folder in `work/runs/` |
 | summary | a run at a glance: settings, counts, problems, error (`summary.json`) |
 | log | the saved events of a run or batch: what started, each call, anything wrong |
-| batch | one sample or set run several times with one settings choice, kept in `work/batches/` |
+| batch | some samples run several times with one settings choice, kept in `work/batches/`; a round plays one per player |
 | work | the folder for everything runs make; git ignores it; delete it to start fresh |
 
 ## The game

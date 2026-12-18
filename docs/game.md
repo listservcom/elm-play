@@ -43,8 +43,9 @@ ignores: delete it to start the results fresh. See [play.md](play.md) for every 
 2. **Play a round.** Every player plays every sample a few times (3 by default), in the studio's
    play view or with `play round <game>`. What shows up every time is what the model sees; what
    changes is noise, or a sign the prompt is unclear. The board shows each turn's steps as it
-   goes. Stop ends a round: turns not yet started don't start, and running ones stop before
-   their next step.
+   goes, and the right rail shows the tool cards of the turn in view, as the run view does.
+   Stop ends a round: turns not yet started don't start, and running ones stop before their next
+   step. A round's × in the rounds list clears it, with its tries (runs), verdicts and report.
 3. **Judge.** For each turn, mark each need met, half met or missed, and add a note. In the
    studio that's the rounds tab, where each turn reads as sentences, a drawing, or json. A need counts for a sample only where its answer key has an
    answer, so a passport isn't scored on money.

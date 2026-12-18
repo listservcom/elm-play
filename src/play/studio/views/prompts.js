@@ -112,7 +112,7 @@ function settingRow(id, label, shown, drawer, note = "") {
     + `<span class="cfg-val"><button class="cfg-chip" data-cfg="${esc(id)}" aria-expanded="${open}">${esc(shown)}</button>${note}</span></div>`
     + (open ? `<div class="cfg-drawer">${drawer}</div>` : "") + `</div>`;
 }
-// the options of a setting as pills; pick is the attribute that sets the value (data-set, data-bset ...)
+// the options of a setting as pills; pick is the attribute that sets the value (data-set ...)
 function optionPills(pick, options, current) {
   return `<span class="pills">${options.map(([v, label]) =>
     `<button class="pill ${String(current) === String(v) ? "on" : ""}" ${pick} data-value="${esc(v)}">${esc(label)}</button>`).join("")}</span>`;

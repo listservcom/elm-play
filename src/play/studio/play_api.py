@@ -11,6 +11,7 @@
     GET  /api/play/rounds/<id>              a round: its turns (with sentences), verdicts and tally
     POST /api/play/rounds/<id>/verdict      save a verdict: {player, run, needs, note}
     POST /api/play/rounds/<id>/stop         stop a round: queued turns don't start, running ones stop
+    POST /api/play/rounds/<id>/clear        clear a round: its runs, batches, verdicts and report
     GET  /api/play/rounds/<id>/report       the round's report.md, written fresh
     POST /api/play/answers/<sample>         save a sample's answer key
 """
@@ -66,6 +67,8 @@ def post(path: str, body: dict) -> object:
         name = parts.next_version(p[1])
         parts.save_player(old.model_copy(update={"name": name}), False)
         return {"player": name}
+    if len(p) == 3 and p[0] == "rounds" and p[2] == "clear":
+        return {"cleared": round.clear(p[1])}
     if len(p) == 3 and p[0] == "rounds" and p[2] == "stop":
         return {"stopped": round.stop(p[1])}
     if len(p) == 2 and p[0] == "answers":

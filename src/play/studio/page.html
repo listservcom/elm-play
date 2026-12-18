@@ -52,7 +52,7 @@
   #rtoolIcons { display: none; }
   /* the tool that is working pulses gently while its icon shows */
   @keyframes tool-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
-  #rtoolIcons .ico.running { animation: tool-pulse 1.6s ease-in-out infinite; color: var(--accent); }
+  .tool-icons .ico.running { animation: tool-pulse 1.6s ease-in-out infinite; color: var(--accent); }
   aside#steps.collapsed #rtoolIcons { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px 0; }
   aside#steps.collapsed #rtoolIcons .ico.on { color: var(--accent); }
   body[data-view="design"] #rail { display: none !important; }
@@ -230,14 +230,12 @@
   .hslot { width: var(--hdr-title); flex: none; }
   .htitle .tabs { gap: 16px; flex: none; }
   /* the header's controls stay on one line: a header is one row */
-  #head .ctrls, #head .ctrls .pills { flex-wrap: nowrap; white-space: nowrap; }
-  #head .ctrls { display: flex; align-items: center; gap: 8px; min-width: 0; }
   .hbtns { display: flex; gap: 2px; margin-right: -6px; }
   #head header .when { color: var(--soft); font-size: 12px; }
   .th-sun { display: none; }
   :root[data-theme="dark"] .th-sun { display: flex; }
   :root[data-theme="dark"] .th-moon { display: none; }
-  /* the log under the sets view */
+  /* the log in the run's rail */
   /* the messages that need attention, pinned above the log's filters */
   .pins:empty { display: none; }
   .pins { flex: none; padding: 10px 0 8px; border-bottom: 1px solid var(--line); }
@@ -278,65 +276,6 @@
   .ll.error .lm { color: var(--red); }
   [data-blog] { position: relative; }
   [data-blog] .edot { position: absolute; top: 4px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: var(--red); }
-  /* sets mode: the rail holds two panes, files and the set */
-  aside.building:not(.collapsed) { width: 480px; }
-  #runs.sets { overflow: hidden; display: grid; grid-template-columns: 1fr 1fr; }
-  /* the list of sets: one column, scrolling */
-  #runs.sets.list { display: block; overflow-y: auto; }
-  .setrow { display: flex; align-items: baseline; gap: 10px; width: 100%; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; padding: 10px 18px; }
-  .setrow:hover { background: var(--hover); }
-  .setrow.on { background: var(--accent-soft); }
-  .setrow .snum { margin-left: auto; color: var(--soft); font-size: 12px; white-space: nowrap; }
-  /* a set's batches, newest first; the open one's samples are the table below */
-  .blist { flex: none; max-height: 30%; overflow-y: auto; border-bottom: 1px solid var(--line); }
-  .brow { display: flex; align-items: baseline; gap: 10px; width: 100%; border: 0; background: none; color: var(--ink); font: inherit; font-size: 13px; text-align: left; padding: 8px var(--in); }
-  .brow:hover { background: var(--hover); }
-  .srow .sname { flex: 1 1 0; min-width: 96px; }
-  .srow .snum { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  .srow .dots, .srow .st { flex: none; }
-  .srow .st { color: var(--soft); font-size: 12px; white-space: nowrap; min-width: 52px; }
-  .srow .st.failed { color: var(--red); }
-  .srow .st.running { color: var(--accent); }
-  .brow.on { background: var(--accent-soft); }
-  .brow .snum { margin-left: auto; color: var(--soft); font-size: 12px; white-space: nowrap; }
-  .scol { display: flex; flex-direction: column; min-height: 0; min-width: 0; border-right: 1px solid var(--line); }
-  .scol:last-child { border-right: 0; }
-  .sh { position: relative; display: flex; align-items: center; gap: 4px; height: var(--hdr-h); box-sizing: border-box; padding: 0 6px 0 var(--indent-l);
-        border-bottom: 1px solid var(--line); background: var(--side); font-size: 12px; color: var(--soft); }
-  .sh .grow { flex: 1; }
-  .sh .vpop { left: 8px; top: 100%; }
-  .setname { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--ink); font: inherit;
-             font-weight: 500; padding: 8px 0; outline: none; }
-  .slist { flex: 1; min-height: 0; overflow-y: auto; }
-  .scard { display: block; width: 100%; text-align: left; border: 0; background: none; color: var(--ink); font: inherit;
-           padding: 10px 18px; border-bottom: 1px solid var(--line); cursor: pointer;
-           overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .scard:hover { background: var(--hover); }
-  .ctrls { display: flex; align-items: center; gap: 12px; }
-  .stepper { display: flex; align-items: center; gap: 2px; }
-  .stepper .num { min-width: 22px; text-align: center; font-variant-numeric: tabular-nums; }
-  .progress { color: var(--soft); font-size: 12px; font-variant-numeric: tabular-nums; margin-right: 8px; }
-  .stbl { flex: 1; min-height: 0; overflow-y: auto; }
-  .srow { display: flex; align-items: center; gap: 16px; padding: 8px 8px 8px var(--in); border-bottom: 1px solid var(--line); }
-  .sname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
-  .dots { display: flex; gap: 5px; }
-  .rd { width: 9px; height: 9px; border-radius: 50%; box-sizing: border-box; display: inline-block; flex: none; }
-  .rd.ok { background: var(--accent); }
-  .rd.bad { background: var(--red); }
-  .rd.q { border: 1.5px solid var(--edge); }
-  .rd.live { background: var(--orange); animation: pulse 1.6s ease-in-out infinite; }
-  .rd.done { background: var(--green); }
-  @keyframes pulse { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
-  .snum { color: var(--soft); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .srow { cursor: pointer; }
-  .srow.sel { background: var(--accent-soft); }
-  .srow .ibtn { opacity: 0; }
-  .srow:hover .ibtn { opacity: 1; }
-  .sline { display: flex; align-items: center; gap: 14px; padding: 5px 8px 5px 34px; font-size: 12px; color: var(--soft);
-           border-bottom: 1px solid var(--line); cursor: pointer; font-variant-numeric: tabular-nums; }
-  .sline:hover { background: var(--hover); }
-  .sline .err { color: var(--red); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .sline .grow { flex: 1; }
   .note { color: var(--soft); font-size: 12px; }
   .error { margin-top: 10px; color: var(--red); font-size: 13px; cursor: pointer; }
   .error pre { margin: 6px 0 0; padding: 8px 12px; background: var(--red-soft); border-radius: 6px;
@@ -569,7 +508,6 @@
     </span>
     <span class="ends">
       <button class="ibtn" id="archtoggle" hidden title="show archived"></button><button class="ibtn" id="restoreall" hidden title="restore all"></button><button class="ibtn" id="deleteall" hidden title="delete all"></button>
-      <button class="ibtn" id="appmode" title="samples or sets"></button>
       <button class="ibtn" id="mode" title="Files / Runs"></button>
       <button class="ibtn" id="add" data-icon="plus" title="add"></button>
     </span>
@@ -684,24 +622,14 @@ const state = {
   designTool: remembered("designTool", "transcribe"),   // the tool the design view edits
   topOpen: remembered("topbar", "open") !== "closed",   // the top bar, shown or hidden by its fab
   railMode: remembered("railMode", "files"),  // files or runs
-  appMode: remembered("appMode", "work"),     // work (one file at a time) or sets (batches)
-  setEditing: false,                          // in sets, the rail shows the builder (true) or the list of sets
-  setRail: remembered("setRail", "sets"),       // in sets, the rail lists the sets or the open set's batches
-  openBatch: remembered("openBatch", ""),     // the batch in the set's workspace; the newest when none is picked
-  setName: remembered("setName", ""),         // the set that is open
-  sets: [], batches: [], binfo: {},           // saved sets, batches, and each batch's runs by id
-  bset: { temp: 0, ...(JSON.parse(remembered("bset", "null")) || { repeats: 5, reasoning: "low", model: "gpt-6-luna", from: "extract", parallel: 2 }) },
-  setView: remembered("setView", "compact"),  // sets: compact or detailed rows
   logOpen: remembered("logOpen", "no") === "yes",
   logLevels: remembered("logLevels", "error,warn,info").split(",").filter(Boolean),
   logText: remembered("logText", ""),
   logs: [],                                   // events of the batches shown, newest first
-  setFile: remembered("setFile", ""),         // sets: the file whose combined graph is open
   stable: {},                                 // sets: the combined graph per file, with the key it was loaded for
   railConfig: remembered("railConfig", "no") === "yes",  // the right rail shows its settings under the workflow
   designNotes: remembered("designNotes", "open") === "open",  // the design view's right rail: the prompt's notes, open or closed
   wflowOpen: remembered("wflow", "yes") === "yes",       // the right rail shows the tool cards at the top
-  spop: null,                                 // an open sets popup: gear or list
   sweepArmed: false,                          // the sweep button was clicked once
   file: remembered("file", ""),               // the selected file
   selectedRuns: JSON.parse(remembered("selectedRuns", "{}")), // the run picked for each file
@@ -831,7 +759,6 @@ $("dnotesBtn").onclick = () => { state.designNotes = !state.designNotes; remembe
 $("sgear").onclick = () => { state.railConfig = !state.railConfig; remember("railConfig", state.railConfig ? "yes" : "no"); renderAll(); };
 $("wflow").onclick = () => { state.wflowOpen = !state.wflowOpen; remember("wflow", state.wflowOpen ? "yes" : "no"); renderAll(); };
 $("mode").onclick = () => {
-  if (state.appMode === "sets") { keep("setRail", state.setRail === "batches" ? "sets" : "batches"); return drawRuns(); }
   keep("railMode", state.railMode === "files" ? "runs" : "files"); drawRuns();
 };
 $("archtoggle").onclick = () => { state.railArchive = !state.railArchive; drawRuns(); };
@@ -858,12 +785,15 @@ function settingText(tool, c) {
   return `${c.model} · ${c.reasoning}`;
 }
 function keysMissing(model) { return model.startsWith("claude") ? !state.keys.anthropic : !state.keys.openai; }
-function stepRan(key) { return !!state.info && key in state.info.steps; }
+function stepRan(key, info = state.info) { return !!info && key in info.steps; }
+
+// what a tool card shows it for: the run view's open run, or (from the play view) a turn's run, read-only
+const runCardCtx = () => ({ info: state.info, settings: state.settings, tool: state.tool, editing: state.editing, run: state.run, buttons: true });
 
 // the right rail: the workflow (the tool cards and the selected detail) at the top when open; the gear's settings
 // or the log under it, one or the other; the tools are the same in every case
 function renderRail() {
-  const cards = !!state.info && state.appMode !== "sets" && state.main !== "archive";
+  const cards = !!state.info && state.main !== "archive";
   // the tools as icons, for when the rail is closed: each one selects its tool, as its card does
   // the tool that is working pulses in this list
   const working = state.info && state.info.summary.running ? state.info.summary.steps.at(-1) : null;
@@ -1175,7 +1105,7 @@ async function addFiles(files) {
   await Promise.all([loadRuns(), loadStatus()]);
   if (last) await chooseRun(last.file, last.run);
 }
-$("add").onclick = () => (state.appMode === "sets" ? newSet() : $("picker").click());
+$("add").onclick = () => $("picker").click();
 $("picker").onchange = () => { addFiles([...$("picker").files]); $("picker").value = ""; };
 const rail = document.querySelector("aside");
 rail.addEventListener("dragover", (e) => {
@@ -1229,8 +1159,8 @@ function runHead() {
 }
 
 // a step card: its name, the settings it used, and its play and gear buttons
-function card(p, s, failedAt) {
-  const ran = stepRan(p.key);
+function card(p, s, failedAt, ctx = runCardCtx()) {
+  const ran = stepRan(p.key, ctx.info);
   const applicable = p.key === "read" || ran || s.pages > 0;
   const running = s.running && s.steps.at(-1) === p.key;
   // the card shows the settings you have now; a tool that ran with other settings says so
@@ -1238,19 +1168,21 @@ function card(p, s, failedAt) {
   if (p.key === "read") text = s.pages ? `${s.pages} page${s.pages > 1 ? "s" : ""}` : "text";
   else if (!applicable) text = "only for images";
   else {
-    text = settingText(p.key, state.settings[p.key]);
+    text = settingText(p.key, ctx.settings[p.key]);
     if (ran && settingText(p.key, s.settings[p.key]) !== text) text += ` · ran ${settingText(p.key, s.settings[p.key])}`;
   }
   // a model step's call: time · tokens in · tokens out; whole seconds, one decimal under 5 s
-  const call = state.info && state.info.steps[p.key] ? state.info.steps[p.key].call : null;
+  const call = ctx.info && ctx.info.steps[p.key] ? ctx.info.steps[p.key].call : null;
   const stats = call && call.seconds != null
     ? `<span class="stats" title="seconds · tokens in · tokens out">${call.seconds < 5 ? call.seconds.toFixed(1) : Math.round(call.seconds)}s · ${call.input_tokens ?? "—"} · ${call.output_tokens ?? "—"}</span>`
     : "";
-  const canPlay = !!state.run && !s.running && applicable;
+  const canPlay = !!ctx.run && !s.running && applicable;
   const dot = failedAt === p.key ? `<span class="dot"></span>` : "";
-  const flags = `${ran ? (state.tool === p.key ? "on" : "") : "off"} ${state.editing === p.key ? "editing" : ""}`;
+  const flags = `${ran ? (ctx.tool === p.key ? "on" : "") : "off"} ${ctx.editing === p.key ? "editing" : ""}`;
   // while this step runs, the same button stops the run: it stops before the next step (the step in progress finishes first)
-  const play = running
+  // read-only (the play view): no button, only a spinner while the step runs
+  const play = !ctx.buttons ? (running ? `<span class="play running">${icon("loader")}</span>` : "")
+    : running
     ? `<button class="play running stop" data-cancel-run title="stop before the next step">${icon("circle-stop")}</button>`
     : `<button class="play" data-play="${p.key}" title="run from this step" ${canPlay ? "" : "disabled"}>${icon("play")}</button>`;
   return `
@@ -1311,13 +1243,6 @@ function renderAll() {
   const head = $("head"), cards = $("cards"), paneEl = $("pane"), fab = $("fab");
   drawRuns();
   renderRail();
-  if (state.appMode === "sets") {
-    fab.hidden = true;
-    setHTML(head, setsHead()); setHTML(cards, "");
-    if (setHTML(paneEl, setsBody())) postSets();
-    applySplits();
-    return;
-  }
   if (state.main === "archive" && !hasArchived()) keep("main", "run");
   if (state.main === "archive") {
     fab.hidden = false;
@@ -1509,41 +1434,16 @@ async function mainClick(e) {
   if ((el = hit("[data-theme-toggle]"))) return toggleTheme();
   if ((el = hit("[data-sweep]"))) return sweepClick();
   if ((el = hit("[data-digest]"))) return copyDigest(el, el.dataset.digest);
-  if (state.appMode === "sets") {
-    if (state.spop && !hit(".vpop")) { state.spop = null; renderAll(); }
-    if ((el = hit("[data-brun]"))) { const set = currentSet(); return startBatch(set.files); }
-    if ((el = hit("[data-frun]"))) return startBatch([el.dataset.frun]);
-    if ((el = hit("[data-bstep]"))) return setBset("repeats", Math.max(1, Math.min(20, state.bset.repeats + Number(el.dataset.bstep))));
-    if ((el = hit("[data-bset]"))) {
-      const k = el.dataset.bset, v = el.dataset.value;
-      return setBset(k, (k === "parallel" || k === "temp") && v !== "off" ? Number(v) : v);
-    }
-      if ((el = hit("[data-lv]"))) {
-      const name = el.dataset.lv, on = state.logLevels.includes(name);
-      state.logLevels = on ? state.logLevels.filter((x) => x !== name) : [...state.logLevels, name];
-      remember("logLevels", state.logLevels.join(","));
-      return renderAll();
-    }
-    if ((el = hit("[data-bview]"))) { keep("setView", state.setView === "compact" ? "detailed" : "compact"); return renderAll(); }
-    if ((el = hit("[data-openrun]"))) {
-      keep("appMode", "work");
-      return chooseRun(el.dataset.openfile, el.dataset.openrun);
-    }
-    if ((el = hit("[data-selfile]"))) {
-      const file = el.dataset.selfile;
-      keep("setFile", state.setFile === file ? "" : file);
-      state.pick = null; state.sel = null;
-      await loadStable();
-      return renderAll();
-    }
-    // graph buttons, picks and edge taps fall through to the handlers below
+  if ((el = hit("[data-lv]"))) {
+    const name = el.dataset.lv, on = state.logLevels.includes(name);
+    state.logLevels = on ? state.logLevels.filter((x) => x !== name) : [...state.logLevels, name];
+    remember("logLevels", state.logLevels.join(","));
+    return renderAll();
   }
   if ((el = hit("[data-main]"))) { keep("main", el.dataset.main); return renderAll(); }
   if ((el = hit("#fab"))) return emptyArchive();
   if ((el = hit("[data-play]"))) return runFrom(el.dataset.play);
   if ((el = hit("[data-run-here]"))) return runFrom(el.dataset.runHere);
-  if ((el = hit("[data-sedit]"))) { state.setEditing = !state.setEditing; return renderAll(); }
-  if ((el = hit("[data-openbatch]"))) { keep("openBatch", el.dataset.openbatch); keep("setFile", null); await loadBatches(); return renderAll(); }
   if ((el = hit("[data-tool]"))) { keep("tool", el.dataset.tool); keep("editing", null); return renderAll(); }
   if ((el = hit("[data-stab]"))) { keep("settingsTab", el.dataset.stab); return renderAll(); }
   if ((el = hit("[data-part]"))) { keep("promptPart", el.dataset.part); return renderAll(); }
@@ -1713,145 +1613,6 @@ function supportOf(x) {
   return m && Number(m[2]) ? Number(m[1]) / Number(m[2]) : 1;
 }
 
-const currentSet = () => state.sets.find((s) => s.name === state.setName) || null;
-// the batches of the open set, newest first; the batch in view is the one picked, else the newest
-const setBatches = () => { const set = currentSet(); return set ? state.batches.filter((b) => b.set === set.name) : []; };
-const currentBatch = () => setBatches().find((b) => b.id === state.openBatch) || setBatches()[0] || null;
-const batchOf = (file) => { const b = currentBatch(); return b && b.files.includes(file) ? b : null; };
-const entryFor = (file) => {
-  const b = batchOf(file);
-  const info = b && state.binfo[b.id];
-  return info ? info.files[file] || null : null;
-};
-
-async function loadSets() {
-  state.sets = await (await fetch("/api/sets")).json();
-  if (!currentSet() && state.sets.length) keep("setName", state.sets[0].name);
-}
-async function loadBatches() {
-  state.batches = await (await fetch("/api/batches")).json();
-  const need = new Set(currentBatch() ? [currentBatch().id] : []);
-  await Promise.all([...need].filter((id) => !state.binfo[id] || state.binfo[id].running).map(async (id) => {
-    state.binfo[id] = await (await fetch("/api/batches/" + encodeURIComponent(id))).json();
-  }));
-  await loadStable();
-  const ids = currentBatch() ? [currentBatch().id] : [];
-  state.logs = ids.length ? await (await fetch("/api/logs?ids=" + encodeURIComponent(ids.join(",")))).json() : [];
-}
-// the combined graph of the open file: loaded again when another run of it finishes
-async function loadStable() {
-  const file = state.setFile, b = file && batchOf(file), e = file && entryFor(file);
-  if (!b || !e) return;
-  const key = b.id + "|" + e.runs.filter((r) => !r.running).length;
-  if (state.stable[file] && state.stable[file].key === key) return;
-  const res = await fetch(`/api/stable/${encodeURIComponent(b.id)}/${encodeURIComponent(file)}`);
-  if (res.ok) state.stable[file] = { key, data: await res.json() };
-}
-async function saveSet(name, files) {
-  const res = await fetch("/api/sets/" + encodeURIComponent(name), { method: "POST",
-    headers: { "Content-Type": "application/json" }, body: JSON.stringify({ files }) });
-  if (!res.ok) { alert((await res.json()).error); return false; }
-  await loadSets();
-  return true;
-}
-function freeName() {
-  let n = 1;
-  while (state.sets.some((s) => s.name === `set ${n}`)) n++;
-  return `set ${n}`;
-}
-async function moveFile(file, into) {
-  let set = currentSet();
-  if (!set) { set = { name: freeName(), files: [] }; keep("setName", set.name); }
-  const files = set.files.filter((f) => f !== file);
-  if (into) files.push(file);
-  state.spop = null;
-  await saveSet(set.name, files);
-  await loadBatches();
-  renderAll();
-}
-async function renameSet(to) {
-  to = to.trim();
-  const set = currentSet();
-  if (!to || (set && to === set.name) || state.sets.some((s) => s.name === to)) return renderAll();
-  if (!(await saveSet(to, set ? set.files : []))) return renderAll();
-  if (set) await fetch("/api/sets/" + encodeURIComponent(set.name), { method: "DELETE" });
-  keep("setName", to);
-  await loadSets(); await loadBatches();
-  $("runs")._html = null;
-  renderAll();
-}
-async function newSet() {
-  const name = freeName();
-  await saveSet(name, []);
-  keep("setName", name); state.spop = null; state.setEditing = true;
-  await loadBatches(); renderAll();
-}
-async function openSet(name) {
-  keep("setName", name); state.spop = null;
-  await loadBatches(); renderAll();
-}
-async function dropSet(name) {
-  await fetch("/api/sets/" + encodeURIComponent(name), { method: "DELETE" });
-  await loadSets();
-  if (state.setName === name) keep("setName", state.sets.length ? state.sets[0].name : "");
-  state.spop = state.sets.length > 1 ? "list" : null;
-  await loadBatches(); renderAll();
-}
-
-function drawSetBuilder() {
-  const set = currentSet(), inSet = new Set(set ? set.files : []);
-  const word = $("filter").value.toLowerCase();
-  const files = state.samples.filter((n) => !inSet.has(n) && (!word || n.toLowerCase().includes(word)));
-  const list = state.spop === "list" ? `<div class="vpop">${state.sets.map((s) => `<div class="vrow">
-      <button class="vitem ${s.name === state.setName ? "on" : ""}" data-openset="${esc(s.name)}" style="flex:1">${esc(s.name)}</button>
-      <button class="ibtn" data-dropset="${esc(s.name)}" title="delete this set">${icon("x")}</button></div>`).join("")}</div>` : "";
-  setHTML($("runs"), `
-    <div class="scol"><div class="sh"><span class="grow">files</span></div>
-      <div class="slist" data-scroll="sfiles">${files.map((n) => `<div class="swipe" data-swipe="${esc(n)}" data-kind="pick">
-        <div class="behind right">${icon("plus")}</div><div class="face scard" data-mv="${esc(n)}">${esc(n)}</div></div>`).join("")}</div></div>
-    <div class="scol"><div class="sh">
-        <input class="setname" data-setname value="${esc(set ? set.name : "")}" maxlength="40" autocomplete="off" spellcheck="false">
-        <button class="ibtn" data-slist title="sets list" ${state.sets.length > 1 ? "" : "disabled"}>${icon("list")}</button>
-        <button class="ibtn" data-sdone title="done">${icon("check")}</button><button class="ibtn" data-newset>${icon("plus")}</button>${list}</div>
-      <div class="slist" data-scroll="sset">${(set ? set.files : []).map((n) => `<div class="swipe" data-swipe="${esc(n)}" data-kind="unpick">
-        <div class="behind">${icon("x")}</div><div class="face scard" data-unmv="${esc(n)}">${esc(n)}</div></div>`).join("")}</div></div>`);
-}
-
-// the sets rail when not editing: the sets, one row each
-// the open set's batches, newest first: picking one shows its samples in the workspace
-function drawBatchList() {
-  const cur = currentBatch(), word = $("filter").value.toLowerCase();
-  // the filter matches a batch's start time or the name of one of its samples
-  const shown = setBatches().filter((x) => !word || x.started.toLowerCase().includes(word) || x.files.some((f) => f.toLowerCase().includes(word)));
-  setHTML($("runs"), shown.map((x) => {
-    const running = state.binfo[x.id] && state.binfo[x.id].running;
-    return `<button class="brow ${cur && cur.id === x.id ? "on" : ""}" data-openbatch="${esc(x.id)}">`
-      + `<span class="sname">${esc(x.started.replace("T", " "))}</span><span class="snum">${running ? "running" : `${x.files.length} samples`}</span></button>`;
-  }).join(""));
-}
-function drawSetList() {
-  const word = $("filter").value.toLowerCase();
-  // a set row swipes left to delete the set (the same as its X in the builder)
-  setHTML($("runs"), state.sets.filter((s) => !word || s.name.toLowerCase().includes(word)).map((s) =>
-    `<div class="swipe" data-swipe="${esc(s.name)}" data-kind="set"><div class="behind">${icon("x")}</div>`
-    + `<div class="setrow face ${s.name === state.setName ? "on" : ""}" data-openset="${esc(s.name)}"><span class="sname">${esc(s.name)}</span><span class="snum">${s.files.length}</span></div></div>`).join(""));
-}
-
-$("runs").addEventListener("click", (e) => {
-  if (state.appMode !== "sets" || justSwiped) return;  // a swipe on a card is not a click
-  const hit = (sel) => e.target.closest(sel);
-  let el;
-  if ((el = hit("[data-openbatch]"))) { keep("openBatch", el.dataset.openbatch); keep("setFile", null); return loadBatches().then(renderAll); }
-  if ((el = hit("[data-mv]"))) return moveFile(el.dataset.mv, true);
-  if ((el = hit("[data-unmv]"))) return moveFile(el.dataset.unmv, false);
-  if ((el = hit("[data-newset]"))) return newSet();
-  if ((el = hit("[data-sdone]"))) { state.setEditing = false; return renderAll(); }
-  if ((el = hit("[data-openset]"))) return openSet(el.dataset.openset);
-  if ((el = hit("[data-dropset]"))) return dropSet(el.dataset.dropset);
-  if ((el = hit("[data-slist]"))) { state.spop = state.spop === "list" ? null : "list"; return renderAll(); }
-  if (state.spop && !hit(".vpop")) { state.spop = null; renderAll(); }
-});
-$("runs").addEventListener("change", (e) => { if (e.target.matches("[data-setname]")) renameSet(e.target.value); });
 // the notes are edited in the workspace (the pane) or in the design view's right rail
 [$("pane"), $("steps")].forEach((host) => {
   host.addEventListener("focusout", (e) => {
@@ -1863,39 +1624,11 @@ $("runs").addEventListener("change", (e) => { if (e.target.matches("[data-setnam
     if (e.key === "Enter" && e.target.matches("[data-note], [data-newnote], [data-nrename]")) { e.preventDefault(); e.target.blur(); }
   });
 });
-$("runs").addEventListener("keydown", (e) => { if (e.target.matches("[data-setname]") && e.key === "Enter") e.target.blur(); });
-$("appmode").onclick = async () => {
-  keep("appMode", state.appMode === "sets" ? "work" : "sets");
-  state.spop = null;
-  if (state.appMode === "sets") { await loadSets(); await loadBatches(); }
-  renderAll();
-};
-
-// progress and numbers for the file rows
-function setStats() {
-  const set = currentSet();
-  let done = 0, planned = 0, running = false;
-  for (const f of set ? set.files : []) {
-    const e = entryFor(f);
-    if (!e) continue;
-    planned += e.planned;
-    done += e.runs.filter((r) => !r.running).length;
-    if (e.runs.some((r) => r.running) || e.runs.length < e.planned) running = true;
-  }
-  return { done, planned, running };
-}
-const tok = (n) => (n >= 1000 ? (n / 1000).toFixed(1).replace(/\.0$/, "") + "k" : String(n));
-const span = (xs) => {
-  if (!xs.length) return "–";
-  const lo = Math.min(...xs), hi = Math.max(...xs);
-  return lo === hi ? String(lo) : `${lo}–${hi}`;
-};
-
 // the log: filtered by level toggles and by words (every word must match)
-// the events in view: a set's batches in sets mode, else the open run's own log
-const currentLogs = () => (state.appMode === "sets" ? state.logs : state.info ? state.info.log || [] : []);
-// the log can open in sets mode, and for an open run; not in the design view
-const logAvailable = () => state.workview !== "design" && (state.appMode === "sets" || !!state.info);
+// the events in view: the open run's own log
+const currentLogs = () => (state.info ? state.info.log || [] : []);
+// the log can open for an open run; not in the design view
+const logAvailable = () => state.workview !== "design" && !!state.info;
 function logLines() {
   const words = state.logText.toLowerCase().split(/\s+/).filter(Boolean);
   const shown = currentLogs().filter((e) => state.logLevels.includes(e.level) && words.every((w) =>
@@ -1907,9 +1640,9 @@ function logLines() {
 $("blog").onclick = () => { state.logOpen = !state.logOpen; remember("logOpen", state.logOpen ? "yes" : "no"); renderAll(); };
 // the graph's problems: one row per id that is not a node (the edges into it are listed), and ids used twice.
 // Picking a missing id highlights its ghost in the drawing. Not in sets mode: a set has no one graph.
-const problemCount = () => (state.appMode !== "sets" && state.info && state.info.summary ? (state.info.summary.problems || []).length : 0);
+const problemCount = () => (state.info && state.info.summary ? (state.info.summary.problems || []).length : 0);
 function problemsHTML() {
-  const d = state.appMode !== "sets" && state.info && state.info.steps && state.info.steps.extract;
+  const d = state.info && state.info.steps && state.info.steps.extract;
   if (!d || !d.graph) return "";
   const g = d.graph.full, ids = new Set(g.nodes.map((n) => n.id));
   const missing = new Map(), count = new Map();
@@ -1926,7 +1659,7 @@ function problemsHTML() {
 }
 // the messages that need attention: the run's error, the graph's problems, then the errors and warnings
 function pinsHTML() {
-  const s = state.appMode !== "sets" && state.info ? state.info.summary : null;
+  const s = state.info ? state.info.summary : null;
   const items = [];
   if (s && s.error) {
     const at = s.error.indexOf(":");
@@ -1974,109 +1707,15 @@ $("log").addEventListener("input", (e) => {
   setHTML($("llist"), logLines());
 });
 
-// the batch's settings, under the sets' rail when its gear is on: the same rows as a tool's settings
-function batchRows() {
-  const b = state.bset;
-  const rows = [
-    ["model", "model", MODELS.map((m) => [m, m]), b.model],
-    ["reasoning", "reasoning", LEVELS.map((l) => [l, l]), b.reasoning],
-    ["from", "repeat from", [["extract", "extract"], ["read", "everything"]], b.from],
-    ["temp", "temperature", [["off", "off"], [0, "0"], [0.3, "0.3"], [0.7, "0.7"], [1, "1"]], b.temp],
-    ["parallel", "parallel", [1, 2, 3, 4].map((n) => [n, String(n)]), b.parallel],
-  ];
-  return `<div class="cfgs">${rows.map(([key, label, opts, cur]) =>
-    settingRow(`batch.${key}`, label, optionLabel(opts, cur), optionPills(`data-bset="${key}"`, opts, cur))).join("")}</div>`;
-}
 function railConfigHTML() {
   if (!state.railConfig) return "";
-  const body = state.appMode === "sets" ? batchRows()
-    : state.tool && state.settings[state.tool] ? configBody(state.tool) : "";
+  const body = state.tool && state.settings[state.tool] ? configBody(state.tool) : "";
   return body ? `<div class="rconfig">${body}</div>` : "";
-}
-function setsHead() {
-  const set = currentSet(), b = state.bset, stat = setStats();
-  const play = `<button class="ibtn" data-brun title="run the set" ${set && set.files.length && !stat.running ? "" : "disabled"}>${icon(stat.running ? "loader" : "play")}</button>`;
-  const stepper = `<span class="stepper"><button class="ibtn" data-bstep="-1" title="fewer repeats">${icon("minus")}</button><span class="num">${b.repeats}</span><button class="ibtn" data-bstep="1" title="more repeats">${icon("plus")}</button></span>`;
-  const progress = stat.planned ? `<span class="progress">${stat.done} / ${stat.planned}</span>` : "";
-  return `<header><div class="head"><span class="ctrls">${play}${stepper}</span>
-    <div class="hbtns">${progress}
-      <button class="ibtn ${state.setEditing ? "on" : ""}" data-sedit title="edit set">${icon("pencil")}</button>
-      <button class="ibtn" data-digest="set" title="copy the set" ${set ? "" : "disabled"}>${icon("copy")}</button>
-      <button class="ibtn" data-bview title="compact or detailed">${icon(state.setView === "compact" ? "minimize" : "maximize")}</button>
-    </div></div></header>`;
-}
-
-function dotFor(r) {
-  return `<span class="rd ${r.running ? "live" : r.error ? "bad" : "done"}"></span>`;
-}
-function fileRow(file) {
-  const e = entryFor(file), runs = e ? e.runs : [];
-  const queued = e ? Math.max(0, e.planned - runs.length) : 0;
-  const done = runs.filter((r) => !r.running && !r.error && r.nodes != null);
-  const sum = (k) => runs.reduce((a, r) => a + (r[k] || 0), 0);
-  const held = e && e.stable != null ? `stable ${e.stable}% · one-offs ${e.oneoffs} · ` : "";
-  const nums = runs.length ? `${held}nodes ${span(done.map((r) => r.nodes))} · edges ${span(done.map((r) => r.edges))} · ${tok(sum("input_tokens") + sum("output_tokens"))} tok · ${Math.round(sum("seconds"))} s` : "";
-  const dots = runs.map(dotFor).join("") + `<span class="rd q"></span>`.repeat(queued);
-  // where this sample stands in the batch in view: queued, running, failed or done
-  const status = !runs.length ? "queued" : runs.some((r) => r.running) ? "running" : runs.some((r) => r.error) ? "failed" : queued ? "running" : "done";
-  const last = runs[runs.length - 1];
-  let html = `<div class="srow ${state.setFile === file ? "sel" : ""}" data-selfile="${esc(file)}"><span class="sname">${esc(file)}</span><span class="dots">${dots}</span>
-    <span class="st ${status}">${status}</span><span class="snum">${nums}</span><button class="ibtn" data-digest="file:${esc(file)}" ${e ? "" : "disabled"}>${icon("copy")}</button>${last ? `<button class="ibtn" data-openrun="${esc(last.run)}" data-openfile="${esc(file)}" title="open its last run">${icon("file")}</button>` : ""}<button class="ibtn" data-frun="${esc(file)}">${icon("play")}</button></div>`;
-  if (state.setView === "detailed") {
-    html += runs.map((r, i) => `<div class="sline" data-openrun="${esc(r.run)}" data-openfile="${esc(file)}">${dotFor(r)}
-      <span>r${i + 1}</span><span>${esc(r.steps.length ? r.steps[r.steps.length - 1] : "")}</span>
-      <span class="grow">${r.error ? `<span class="err">${esc(r.error.split("\n")[0])}</span>` : ""}</span>
-      <span>${r.nodes != null ? `${r.nodes} nodes · ${r.edges} edges` : ""}</span>
-      <span>${tok(r.input_tokens)} in · ${tok(r.output_tokens)} out</span><span>${Math.round(r.seconds)} s</span></div>`).join("");
-  }
-  return html;
-}
-function setsBody() {
-  const cur = currentBatch();
-  if (!cur) return `<div class="nothing"></div>`;
-  const open = state.setFile && cur.files.includes(state.setFile);
-  return `<div class="stbl" data-scroll="stbl" ${open ? `style="flex:none;max-height:38%"` : ""}>${cur.files.map(fileRow).join("")}</div>`
-    + (open ? stableHTML(state.setFile) : "");
-}
-
-// the open file's runs combined: every item, and how many runs it was in
-function stableHTML(file) {
-  const got = state.stable[file], d = got && got.data;
-  if (!d || !d.runs) return `<div class="nothing"></div>`;
-  const g = d.full;
-  const bar = graphHeader(true);
-  if (state.show === "json") return bar + one(pane("graph", `${d.runs} runs`, pre(rows(d[state.view])), null, null, false, graphSlots()));
-  if (state.show === "panes") return bar + graphPanes(g);
-  return bar + one(pane("graph", `${d.runs} runs`, `${drawnHTML(`data-for="stable|${esc(file)}|${esc(got.key)}" data-mode-ids="${state.showIds}" data-mode-focus="${state.focus}"`)}`, null, null, false, graphSlots()));
-}
-function postSets() {
-  const got = state.setFile && state.stable[state.setFile];
-  if (state.show === "drawn" && got && got.data && got.data.runs && $("graph")) drawGraph(got.data.full);
-}
-
-async function startBatch(files) {
-  const set = currentSet();
-  if (!set) return;
-  const b = state.bset, settings = JSON.parse(JSON.stringify(state.settings));
-  for (const tool of ["transcribe", "extract"]) {
-    settings[tool].model = b.model; settings[tool].reasoning = b.reasoning;
-    settings[tool].temperature = b.temp === "off" ? null : b.temp;
-  }
-  const res = await fetch("/api/batches", { method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ set: set.name, files, settings, repeats: b.repeats, repeat_from: b.from, concurrency: b.parallel }) });
-  const got = await res.json();
-  if (!res.ok) return alert(got.error);
-  keep("openBatch", got.batch);
-  await loadBatches();
-  renderAll();
 }
 /* copying results as text, and sweeping the slate */
 
 function digestUrl(kind) {
-  if (kind === "run") return "/api/digest?run=" + encodeURIComponent(state.run);
-  if (kind === "set") return "/api/digest?set=" + encodeURIComponent(state.setName);
-  const file = kind.slice(5), b = batchOf(file);
-  return b ? `/api/digest?batch=${encodeURIComponent(b.id)}&file=${encodeURIComponent(file)}` : null;
+  return kind === "run" && state.run ? "/api/digest?run=" + encodeURIComponent(state.run) : null;
 }
 async function copyDigest(el, kind) {
   const url = digestUrl(kind);
@@ -2101,36 +1740,27 @@ async function sweepClick() {
   clearTimeout(sweepTimer);
   state.sweepArmed = false;
   await fetch("/api/sweep", { method: "POST" });
-  state.binfo = {}; state.stable = {}; state.logs = []; state.selectedRuns = {}; remember_selected();
+  state.selectedRuns = {}; remember_selected();
   state.run = null; state.info = null;
   await Promise.all([loadRuns(), loadArchive(), loadStatus()]);
-  await loadBatches();
   await syncMain();
-  renderAll();
-}
-
-function setBset(key, value) {
-  state.bset[key] = value;
-  remember("bset", JSON.stringify(state.bset));
   renderAll();
 }
 
 /* start, and keep up with runs, archive, samples and keys */
 
 (async () => {
-  await Promise.all([loadStatus(), loadRuns(), loadArchive(), loadPromptTexts(), loadSets()]);
-  await loadBatches();
+  await Promise.all([loadStatus(), loadRuns(), loadArchive(), loadPromptTexts()]);
   await syncMain();
   renderAll();
 })();
 // every 1.5 seconds: follow a run that is going, and pick up new runs and archived ones
 setInterval(async () => {
   await Promise.all([loadRuns(), loadStatus(), loadArchive()]);
-  if (state.appMode === "sets") await loadBatches();
   await syncMain();
   if (state.info && state.info.summary.running) await loadRun(state.run);
   // a prompt being typed in is not redrawn under the cursor
-  const typing = document.activeElement && document.activeElement.closest && document.activeElement.closest("[data-edit], [data-newname], [data-note], [data-newnote], [data-nrename], [data-rename], [data-setname], .lfilter");
+  const typing = document.activeElement && document.activeElement.closest && document.activeElement.closest("[data-edit], [data-newname], [data-note], [data-newnote], [data-nrename], [data-rename], .lfilter");
   if (!typing) renderAll();
 }, 1500);
 

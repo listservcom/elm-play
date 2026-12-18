@@ -161,3 +161,16 @@ def test_a_service_with_a_bad_level_or_twin_needs_is_refused(roots):
         parts.save_service(parts.Service(name="x", needs=[parts.Need(id="a", ask="?"), parts.Need(id="a", ask="!")]), roots / "games")
     with pytest.raises(ValueError):
         parts.save_game(parts.Game(name="../escape"), roots / "games")
+
+
+def test_clearing_a_round_takes_its_runs_batches_and_verdicts(roots):
+    rid = play(roots)
+    names = [t["run"] for t in round.turns(rid, roots / "rounds")]
+    round.save_verdict(rid, "plain-0.0", names[0], {"holdings/holds": "met"}, root=roots / "rounds")
+    batch_ids = list(round.read(rid, roots / "rounds")["batches"].values())
+    assert round.clear(rid, roots / "rounds") == 4
+    assert not (roots / "rounds" / rid).exists()
+    assert not any((roots / "runs").glob("*"))
+    assert all(not (roots / "batches" / b).exists() for b in batch_ids)
+    with pytest.raises(FileNotFoundError):
+        round.read(rid, roots / "rounds")

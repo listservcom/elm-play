@@ -84,20 +84,3 @@ def test_a_run_can_start_from_an_earlier_run(studio):
         "compress",
         "transcribe",
     ]
-
-
-def test_sets_and_batches_over_the_server_functions(studio, monkeypatch):
-    from play import batch
-
-    monkeypatch.setattr(batch, "SETS", studio / "sets")
-    monkeypatch.setattr(batch, "BATCHES", studio / "batches")
-    batch.write_set("trial", ["bike.txt"])
-    bid = server.start_batch({"set": "trial", "repeats": 2, "settings": {}})
-    for _ in range(200):
-        got = batch.info(bid)
-        if not got["running"]:
-            break
-        time.sleep(0.05)
-    assert not got["running"] and len(got["files"]["bike.txt"]["runs"]) == 2
-    one = server.start_batch({"set": "trial", "files": ["bike.txt"], "repeats": 1})
-    assert one != bid

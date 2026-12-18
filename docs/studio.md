@@ -5,9 +5,9 @@ runs, the sets and batches, and the prompts and settings that make them. This gu
 pieces are, where they live, and the rules every new piece of UI follows. Read it before you add or
 change a component.
 
-Words used here (sample, run, set, batch, tool, step) are defined in [names.md](names.md). The UI
-sometimes shows a friendlier word: "file" for a sample, "runs" for the runs of a file, "sets" and
-"batches". The code keeps the names in names.md.
+Words used here (sample, run, tool, step, game, round, turn) are defined in [names.md](names.md). The UI
+sometimes shows a friendlier word: "file" for a sample, "runs" for the runs of a file, "tries" for turns.
+The code keeps the names in names.md.
 
 ## Files
 
@@ -20,8 +20,8 @@ sometimes shows a friendlier word: "file" for a sample, "runs" for the runs of a
 | `src/play/studio/ui/icons.js` | The icon manifest: lucide icons by name, and the `icon(name)` function. |
 | `src/play/studio/views/graph.js` | The graph drawing (cytoscape) and its menu. |
 | `src/play/studio/views/prompts.js` | The prompt rows, the variant editor, the design view's rails. |
-| `src/play/studio/views/runs.js` | The left rail: the file list, the run list, the sets and the batches. |
-| `src/play/studio/views/play.js` | The play view: its own two rails, the board, the answer keys, the rounds and the verdicts. |
+| `src/play/studio/views/runs.js` | The run view's left rail: the file list and the run list. |
+| `src/play/studio/views/play.js` | The play view: its own two rails, the board, the answer keys, the rounds and the verdicts. Its right rail reuses the run view's tool cards (`card()` in `page.html`, given the turn's run), with tools and player toggled from its header, and the tools as icons when it is closed. |
 | `src/play/studio/ui/play.css` | The play view's styles: need rows, the tally, the sentences, the player sheet. Tokens only. |
 
 Scripts load in this order: `tokens.css`, `shell.css`, `icons.js`, `shell.js`, then the views, then the
@@ -36,8 +36,8 @@ The page is one column: a top bar, then the shell below it.
   run view, the sweep button; then the ellipsis, which hides the bar; then the theme button. The
   ellipsis is a fixed button, so it stays put when the bar slides up. Its position follows the
   controls next to it (`--fab-gap`).
-- **Left rail** (290px). It holds the list: the sample list with its runs, or the sets and their
-  batches. Its header holds the panel toggle, then the mode buttons. It collapses to 52px, showing
+- **Left rail** (290px). It holds the list: the sample list with its runs. Its header holds the panel
+  toggle, then the mode buttons. It collapses to 52px, showing
   only its toggle.
 - **Workspace** (the middle). Its header (36px, `--hdr-h`) holds the title of what is open, its
   tabs, and its controls. Under the header, the sub-bar (`--hdr-h`, as tall as the header) holds the
@@ -50,8 +50,7 @@ The page is one column: a top bar, then the shell below it.
 The **design** view is for changing things: the left rail lists the four tools (read, compress,
 transcribe, extract), the workspace holds each tool's prompt and config, and the right rail holds
 the notes and the runs that used a prompt. The **run** view is a record: it shows what a run actually
-sent and got back, and it can't change anything there. The left rail's mode decides what the run view
-shows: samples mode lists files and their runs; sets mode lists sets and their batches.
+sent and got back, and it can't change anything there. The left rail lists files and their runs. The **play** view runs games: see [game.md](game.md).
 
 ## Sizes and indents
 

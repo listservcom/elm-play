@@ -113,17 +113,10 @@ function runRow(s) {
 }
 
 function drawRuns() {
-  const sets = state.appMode === "sets";
-  $("rail").classList.toggle("sets", sets);
-  $("rail").classList.toggle("building", sets && state.setEditing);
-  $("runs").className = sets ? (state.setEditing ? "sets" : "sets list") : "";
-  setHTML($("appmode"), icon("layers"));
-  $("appmode").classList.toggle("on", sets);
   const filesMode = state.railMode === "files";
-  // the second toggle: files or runs in samples, sets or batches in sets
-  $("mode").title = sets ? "Sets / Batches" : "Files / Runs";
-  setHTML($("mode"), icon(sets ? (state.setRail === "batches" ? "list" : "file") : filesMode ? "file" : "list"));
-  if (sets) return state.setEditing ? drawSetBuilder() : state.setRail === "batches" ? drawBatchList() : drawSetList();
+  // the toggle: files or runs
+  $("mode").title = "Files / Runs";
+  setHTML($("mode"), icon(filesMode ? "file" : "list"));
   const word = $("filter").value.toLowerCase();
   let html;
   if (filesMode && state.railArchive && state.archivedFiles.length) {  // archive: only the files that can be restored or deleted

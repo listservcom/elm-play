@@ -56,8 +56,8 @@ history.
 - **A failed sample stays failed.** The batch carries on; the failed sample can be run again as a new batch.
 - **A batch records the prompt versions that were current when it started**, so a copied digest says which
   version ran.
-- **The batch list lives in the rail.** A set's batches grew the workspace's top, so they moved to the left
-  rail, and picking one shows its samples.
+- **Sets are gone; rounds replaced them.** Batches were run from named sets in the run view. The play view's
+  rounds now start every batch (one per player), so the sets and their rail, routes and digests were removed.
 
 ### Archive, swipe and the sweep
 
@@ -66,8 +66,8 @@ history.
 - **The archive is in the rail.** A toggle in the rail's header shows the archive only when something is
   archived. Long swipes were a problem with wide rows, so the swipe commits at 96px (or 40% of the row if that
   is shorter), or on a quick flick.
-- **The sweep keeps samples, sets and prompts.** It clears runs, the archive, batches and their logs. A run or
-  batch still going is left alone. Starting again then costs only new calls.
+- **The sweep keeps samples, prompts and games.** It clears runs, the archive, batches and their logs, and
+  rounds. A run, batch or round still going is left alone. Starting again then costs only new calls.
 
 ### Logs and messages
 
@@ -126,14 +126,11 @@ These are open as far as the notes and the code show. Check each before you star
   numbers. The tab and the re-read should use the same rule.
 - **Log lines for a batch's runs in the run view.** A sample's log is shown; the runs of a batch are not yet
   listed with their own logs.
-- **Batch status per sample** has been checked only with finished runs. Check queued, running and failed with
-  runs in progress.
 - **Prompt rename collisions with archived names** are untested.
 - **Swipe feel** (the flick speed and the drop arrow) was tuned by eye. Try it on a touch screen and on a trackpad.
 - **Re-read works on the whole sample,** not on single pages, and digests do not yet show that a re-read happened.
 - **The prompt change for `?` marks** (ask for `?` in place, do not guess) was to be saved as a new prompt version.
 - **Browser checks are not in the repo.** Keep them in `tests/` if we want them kept.
-- **Set list popup rows are not swipeable.**
 - **Compress and read in design:** read has no settings, so it has no header. Confirm that is what we want.
 - **Root `AGENTS.md`** moved to `docs/agents.md`; agents that read the root file will not find it unless a
   pointer file is kept at the root.

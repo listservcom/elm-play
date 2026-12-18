@@ -1,7 +1,7 @@
-"""Sets and batches: run a group of samples several times, to see what holds still.
+"""Batches: run some samples several times with one settings choice, to see what holds still.
+A round of a game plays as one batch per player (see play/game/round.py).
 
-    work/sets/<name>.json            a named list of sample names
-    work/batches/<id>/batch.json     one batch: which set, the settings, and the runs it made
+    work/batches/<id>/batch.json     one batch: its name, the settings, and the runs it made
 
 A batch runs every file once in full. The other repeats start from extract and reuse that first
 run's pages and text (repeat_from "extract"), or run the whole pipeline again (repeat_from "read").
@@ -13,7 +13,6 @@ Each batch also writes a log, one JSON line per event, in work/logs/<id>.jsonl:
 """
 
 import json
-import re
 import threading
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -24,9 +23,7 @@ from play import prompts, runs, stability
 from play.ask import ask
 from play.settings import Settings
 
-SETS = Path("work/sets")
 BATCHES = Path("work/batches")
-SET_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9 _.-]{0,39}")
 MAX_REPEATS = 20
 _STOPPED: set[str] = set()  # batches asked to stop: their turns not yet started don't start
 
@@ -42,37 +39,6 @@ def stop(batch_id: str, root: Path | None = None) -> bool:
         for name in entry["runs"]:
             runs.request_cancel(name)
     return True
-
-
-def set_names(root: Path | None = None) -> list[str]:
-    root = SETS if root is None else root
-    return sorted(p.stem for p in root.glob("*.json"))
-
-
-def read_set(name: str, root: Path | None = None) -> list[str]:
-    path = (SETS if root is None else root) / f"{name}.json"
-    if not path.exists():
-        raise FileNotFoundError(f"no set called {name!r}")
-    return json.loads(path.read_text())["files"]
-
-
-def write_set(name: str, files: list[str], root: Path | None = None) -> None:
-    root = SETS if root is None else root
-    if not SET_NAME.fullmatch(name.strip()):
-        raise ValueError(
-            "a set name is 1 to 40 letters, numbers, spaces, dots, dashes or underscores"
-        )
-    seen: list[str] = []
-    for f in files:
-        base = Path(str(f)).name
-        if base and base not in seen:
-            seen.append(base)
-    runs.save(root / f"{name.strip()}.json", {"name": name.strip(), "files": seen})
-
-
-def delete_set(name: str, root: Path | None = None) -> None:
-    read_set(name, root)
-    ((SETS if root is None else root) / f"{name}.json").unlink()
 
 
 _log_lock = threading.Lock()
@@ -106,31 +72,6 @@ def log(
         path.parent.mkdir(parents=True, exist_ok=True)
         with path.open("a") as f:
             f.write(json.dumps(line) + "\n")
-
-
-def read_log(batch_ids: list[str], root: Path | None = None) -> list[dict]:
-    """The events of some batches, newest first."""
-    found = []
-    for batch_id in batch_ids:
-        path = log_path(batch_id, root)
-        if path.exists():
-            for line in path.read_text().splitlines():
-                try:
-                    found.append(json.loads(line) | {"batch": batch_id})
-                except json.JSONDecodeError:
-                    pass  # a line cut short while it was being written
-    found.sort(
-        key=lambda e: e["t"]
-    )  # a stable sort, so events from the same second keep their order
-    return found[::-1]
-
-
-def latest(file: str, root: Path | None = None) -> str | None:
-    """The newest batch that ran this file."""
-    for batch_id in batch_ids(root):
-        if file in read_batch(batch_id, root)["files"]:
-            return batch_id
-    return None
 
 
 def batch_ids(root: Path | None = None) -> list[str]:

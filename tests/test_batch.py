@@ -1,6 +1,6 @@
+import json
 import threading
 import time
-from pathlib import Path
 
 import pytest
 
@@ -100,18 +100,6 @@ def test_no_files_or_missing_files_are_refused(roots):
         begin(roots, ["a.txt"], repeat_from="transcribe")
 
 
-def test_sets_save_read_and_delete(roots):
-    sets = roots / "sets"
-    batch.write_set("first", ["a.txt", "../a.txt", "b.txt"], sets)
-    assert batch.read_set("first", sets) == ["a.txt", "b.txt"]
-    assert batch.set_names(sets) == ["first"]
-    with pytest.raises(ValueError):
-        batch.write_set("../x", [], sets)
-    batch.delete_set("first", sets)
-    assert batch.set_names(sets) == []
-    assert isinstance(Path(sets), Path)
-
-
 def test_info_and_stable_report_what_held_still(roots):
     bid = begin(roots, ["a.txt"], repeats=3)
     got = wait(roots, bid)
@@ -125,10 +113,16 @@ def test_info_and_stable_report_what_held_still(roots):
         batch.stable(bid, "b.txt", roots / "batches")
 
 
+def read_log(bid, root):
+    """A batch's events, newest first, as the log file holds them."""
+    lines = batch.log_path(bid, root / "batches").read_text().splitlines()
+    return [json.loads(line) for line in reversed(lines)]
+
+
 def test_the_log_says_what_each_run_did(roots):
     bid = begin(roots, ["p.jpg"], repeats=2)
     wait(roots, bid)
-    events = batch.read_log([bid], roots / "batches")
+    events = read_log(bid, roots)
     msgs = [(e["level"], e["tool"], e["msg"].split(" ·")[0]) for e in events]
     assert ("info", None, "batch done") in msgs
     steps = {(e["n"], e["tool"]) for e in events if e["tool"] and e["level"] == "info"}
@@ -144,7 +138,7 @@ def test_the_log_says_what_each_run_did(roots):
 def test_a_failed_call_is_an_error_event(roots):
     bid = begin(roots, ["p.jpg"], repeats=1, ask=fake(error="boom\nmore", transcript=""))
     wait(roots, bid)
-    errors = [e for e in batch.read_log([bid], roots / "batches") if e["level"] == "error"]
+    errors = [e for e in read_log(bid, roots) if e["level"] == "error"]
     assert errors and errors[0]["tool"] == "transcribe" and errors[0]["msg"] == "boom"
 
 

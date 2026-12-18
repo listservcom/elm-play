@@ -6,11 +6,23 @@ body[data-view="play"] #rail, body[data-view="play"] #drail, body[data-view="pla
 body[data-view="play"] #prail { display: flex; flex-direction: column; width: 250px; flex: none; background: var(--side); border-right: 1px solid var(--line); overflow-y: auto; }
 body[data-view="play"] #psheet { display: flex; flex-direction: column; width: 290px; flex: none; background: var(--side); border-left: 1px solid var(--line); overflow-y: auto; }
 
+/* the rails scroll as a whole: their header and sections keep their height instead of shrinking */
+#prail > *, #psheet > * { flex-shrink: 0; }
+
 /* closed, a rail keeps only its header row and toggle, at the width the other rails close to */
 body[data-view="play"] #prail.collapsed, body[data-view="play"] #psheet.collapsed { width: 52px; overflow: hidden; }
-#prail.collapsed > :not(.bar), #psheet.collapsed > :not(.bar), #psheet.collapsed .bar .pt { display: none; }
+#prail.collapsed > :not(.bar), #psheet.collapsed > :not(.bar):not(.tool-icons), #psheet.collapsed .bar .ends:first-child { display: none; }
 #psheet.collapsed .bar { justify-content: flex-end; }
-#psheet .bar .pt { font-size: 13px; }
+/* the tools as icons show only when the rail is closed, like the run view's rail */
+#psheet .tool-icons { display: none; }
+#psheet.collapsed .tool-icons { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px 0; }
+/* the right rail's sections stack flush: tools on top, the player below; each takes its content's height */
+#psheet .psec { flex: none; max-height: none; }
+#psheet .psec + .psec { border-top: 1px solid var(--line); }
+/* a quiet × on a round's row: it shows on hover, and asks once more before it clears */
+.prow-p .px { margin-left: auto; border: 0; background: none; color: var(--soft); font: inherit; font-size: 12px; padding: 0 4px; opacity: 0; cursor: pointer; }
+.prow-p:hover .px, .prow-p .px.armed { opacity: 1; }
+.prow-p .px.armed { color: var(--red); }
 
 /* a row in a play rail: a name, and a quiet value on the right */
 .prow-p { display: flex; align-items: baseline; gap: 8px; padding: 7px var(--indent-r) 7px var(--in); color: var(--soft); cursor: pointer; font-size: 13px; }

@@ -29,14 +29,14 @@ any earlier run's output: the steps before it are copied, and only the rest runs
 | --- | --- |
 | `cli.py` | The command line: `play run`, `play runs`, `play show`, `play delete`, `play studio`, `play round`, `play report`. |
 | `runs.py` | One run: the folder, its steps, its summary, its log. Also the archive. |
-| `batch.py` | Sets and batches: running a group of samples several times, with a limit on model calls. |
+| `batch.py` | Batches: running some samples several times, with a limit on model calls. A round plays one per player. |
 | `stability.py` | Compares repeated runs of one sample: which nodes and edges hold still. |
 | `prompts.py` | Named sections for each tool, each with variants (one prompt text each), and the versions a run used. |
 | `settings.py` | The settings for each tool, and how they are stored. |
 | `graph.py` | Nodes and edges, the short and clear key names, and the checks that find problems. |
 | `pages.py` | A sample's pages: one per image, one per sheet of a scanned PDF. |
-| `digest.py` | Short text summaries of a run or set, for pasting into a chat without image bytes. |
-| `sweep.py` | Clears runs, the archive, batches and logs. It keeps samples, sets and prompts. |
+| `digest.py` | A short text summary of a run, for pasting into a chat without image bytes. |
+| `sweep.py` | Clears runs, the archive, batches, logs and rounds. It keeps samples, prompts and games. |
 | `ask/` | Sends a question to a model and returns the answer. `ask/__init__.py` picks the company from the model's name, and `anthropic.py` and `openai.py` each do the sending. |
 | `game/parts.py` | The parts of a game, as files in `games/`: games, services, players, answer keys. |
 | `game/round.py` | A round: one batch per player, the turns, the verdicts, stopping, and which players have played. |
@@ -58,7 +58,6 @@ Everything a run makes goes under `work/`, which git ignores. Delete it to start
 | `work/archive/` | Runs taken off the list. They wait here until restored or deleted for good. |
 | `work/samples/` | Files added in the studio. |
 | `work/archived-samples/` | Files taken off the list, with no run to show. |
-| `work/sets/<name>.json` | A set: its name and the sample names in it. |
 | `work/batches/<id>/batch.json` | A batch: its set, its start, its settings, its samples and their runs. |
 | `work/logs/<id>.jsonl` | A batch's log: the events of the whole batch. |
 | `work/rounds/<id>/` | A round: `round.json` (the game, the players as they played, a batch each), `verdicts/<player>/<run>.json`, and `report.md`. |
@@ -85,10 +84,11 @@ studio shows it.
 The studio reads a run through `/api/runs/<name>`, which returns the summary, each tool's output, and the
 run's log, newest first. The page refreshes on a timer, and it redraws only the parts whose content changed.
 
-## Batches and sets
+## Batches
 
-A **set** is a list of sample names, kept in `work/sets/`. A **batch** is one run of a set: the same
-settings, each sample run a set number of times (the repeats), and its history kept in `work/batches/`.
+A **batch** runs some samples with the same settings, each a number of times (the repeats), and keeps
+its history in `work/batches/`. A round of a game plays one batch per player; the studio starts
+batches only through rounds.
 
 `batch.start` writes the batch and starts `batch.work` in a background thread. `batch.work`:
 
@@ -117,7 +117,7 @@ keys if it has no label; an edge is its two matched ends and its label.
 - **stable**: the share of all distinct items that appeared in at least 80% of the runs.
 - **one-offs**: items seen in exactly one run.
 
-Both need two or more runs. The studio shows them on a set's rows and in its combined graph.
+Both need two or more runs.
 
 ## Prompts
 
@@ -153,20 +153,22 @@ framework and no database. It serves the page at `/`, the files under `/ui/` and
 | Routes | What they do |
 | --- | --- |
 | `GET /api/status`, `/api/runs`, `/api/runs/<name>`, `/api/archive`, `/api/archived-samples` | The state of the runs and the lists. |
-| `GET /api/sets`, `/api/batches`, `/api/batches/<id>`, `/api/logs`, `/api/stable/<file>`, `/api/digest` | Sets, batches, logs, stability and digests. |
+| `GET /api/digest?run=<name>` | A run's digest. |
+| `GET`, `POST /api/play/...` | The play view: see `studio/play_api.py`. |
 | `GET /api/prompts/...` | The prompt sections and variants. |
-| `POST /api/runs`, `/api/batches`, `/api/samples` | Start a run, a batch, or add a sample. |
+| `POST /api/runs`, `/api/samples` | Start a run, or add a sample. |
 | `POST /api/runs/<name>/archive`, `/api/samples/<name>/archive`, `/api/archive/<name>/restore` | Archive and restore. |
 | `POST /api/sweep` | The sweep (see below). |
-| `DELETE /api/archive`, `/api/archived-samples/...`, `/api/sets/...` | Delete for good. |
+| `DELETE /api/archive`, `/api/archived-samples/...` | Delete for good. |
 
 The server does the work and saves it; the page only reads and asks. A long job (a run, a batch) runs in a
 background thread, and the page reads its progress on its timer.
 
 ## Sweep
 
-`sweep.sweep` clears runs, the archive, batches and their logs. It keeps samples, sets and prompts, so
-starting again costs nothing but new calls. A run or batch that is still running is left alone.
+`sweep.sweep` clears runs, the archive, batches and their logs, and rounds. It keeps samples, prompts and
+games, so starting again costs nothing but new calls. A run, batch or round that is still running is left
+alone.
 
 ## Tests
 

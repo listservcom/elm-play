@@ -65,8 +65,8 @@ changes, change it here first, then the code. Agents read this with [agents.md](
 
 ## The sweep
 
-- The sweep clears runs, the archive, batches and their logs.
-- It keeps samples, sets and prompts. Starting again costs only new calls.
+- The sweep clears runs, the archive, batches and their logs, and rounds.
+- It keeps samples, prompts and games. Starting again costs only new calls.
 - It is armed by one press and runs on the second, so it cannot happen by accident.
 - A run or batch that is still going is left alone.
 
