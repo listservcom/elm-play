@@ -59,8 +59,10 @@ function playHead() {
   const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
   const sum = [count(g.services.length, "service"), count(g.samples.length, "sample"), count(g.players.length, "player"), `${g.repeats} ${g.repeats === 1 ? "try" : "tries"}`].join(" · ");
   const busy = P.round && P.round.running;
+  const done = P.round ? P.round.turns.filter((t) => !t.running).length : 0;
+  const busyText = busy ? `playing · ${done} of ${P.round.planned} turns done` : "play a round";
   return `<header><div class="head"><span class="htitle">${pname(g.name)} <span class="when">${sum}</span></span>`
-    + `<div class="hbtns"><button class="pbtn go" data-p="play" ${busy ? "disabled" : ""}>${busy ? "playing…" : "play a round"}</button></div></div></header>`;
+    + `<div class="hbtns"><button class="pbtn go" data-p="play" ${busy ? "disabled" : ""}>${busyText}</button></div></div></header>`;
 }
 
 function playPane() {
@@ -76,6 +78,7 @@ function playBoard() {
   const g = P.data.game;
   let html = `<div class="pgoal">${esc(g.goal)}</div>`;
   if (!P.round) return html + `<div class="pnote">No rounds yet.</div>`;
+  html += playProgress();
   const rows = Object.entries(P.round.tally).sort((a, b) => b[1].points - a[1].points);
   html += `<div class="ph"><span class="pt">tally</span><span class="pv">round ${esc(shortRound(P.roundId))}</span></div>`;
   html += `<table class="ptally"><tr><th>player</th><th class="num">points</th><th class="num">met</th><th class="num">half</th><th class="num">missed</th><th class="num">judged</th><th class="num">tokens in · out</th><th class="num">time</th></tr>`
@@ -88,6 +91,30 @@ function playBoard() {
     html += g.services.map((s) => `<div class="pneed"><span class="q">${esc(s)}</span><span class="a">${mine.services[s] || 0} points</span></div>`).join("");
   }
   return html;
+}
+
+// a turn's steps so far: done, the one going (pulsing), or the one that failed
+const STEPS = ["read", "compress", "transcribe", "extract"];
+function playSteps(t) {
+  const failed = t.error ? (t.error.split(":")[0] || "").trim() : "";
+  return `<span class="psteps">${(t.steps || []).filter((s) => STEPS.includes(s)).map((s, i, all) => {
+    const now = t.running && i === all.length - 1, bad = !t.running && s === failed;
+    return `<span class="pstep ${now ? "now" : ""} ${bad ? "bad" : ""}">${s}</span>`;
+  }).join("")}</span>`;
+}
+
+// the round's progress: every turn, the steps it has reached, its time; a click opens it
+function playProgress() {
+  const turns = P.round.turns, left = Math.max(0, P.round.planned - turns.length);
+  const rowsHTML = turns.map((t) => {
+    const state_ = t.running ? "playing" : t.error ? "failed" : "done";
+    const time = t.running ? "" : `${(t.seconds || 0).toFixed(1)}s`;
+    return `<div class="pturn" data-p="open" data-s="${esc(t.sample)}" data-who="${esc(t.player)}" data-v="${t.n}">`
+      + `<span class="n">${esc(t.sample)} · try ${t.n}</span><span class="who">${pname(t.player)}</span>${playSteps(t)}`
+      + `<span class="st ${state_}">${state_}</span><span class="v">${time}</span></div>`;
+  }).join("");
+  const waiting = left ? `<div class="pturn wait"><span class="n">${left} more turn${left === 1 ? "" : "s"} waiting to start</span></div>` : "";
+  return `<div class="ph"><span class="pt">progress</span><span class="pv">${turns.filter((t) => !t.running).length} of ${P.round.planned} done</span></div>${rowsHTML}${waiting}`;
 }
 
 // answers: a sample's answer key, need by need, editable in place
@@ -121,7 +148,7 @@ function playRound() {
   const turn = playTurns().find((t) => t.n === P.n) || playTurns()[0];
   if (!turn) return `<div class="pnote">No turns for this sample yet.</div>`;
   let left;
-  if (turn.running) left = `<div class="pnote">Still playing.</div>`;
+  if (turn.running) left = `<div class="pnote">${playSteps(turn)}</div>`;
   else if (turn.error && !turn.graph) left = `<div class="pnote">Failed: ${esc(turn.error)}</div>`;
   else if (P.show === "json") left = `<pre class="pjson">${esc(turn.graph ? rows(turn.graph) : "")}</pre>`;
   else left = turn.sentences.map((g) => `<div class="psubj">${esc(g.subject)}</div>`
@@ -205,6 +232,7 @@ async function playClick(e) {
     case "player": P.player = v; P.n = 1; break;
     case "round": P.roundId = v; P.n = 1; await playLoadRound(); break;
     case "try": P.n = Number(v); break;
+    case "open": P.sample = el.dataset.s; P.player = el.dataset.who; P.n = Number(v); P.tab = "rounds"; remember("play:tab", "rounds"); break;
     case "show": P.show = v; break;
     case "service": break;
     case "lrail": remember("play:lrail", $("prail").classList.contains("collapsed") ? "open" : "closed"); break;

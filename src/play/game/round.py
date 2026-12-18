@@ -87,6 +87,17 @@ def running(round_id: str, root: Path = ROUNDS, batches: Path | None = None) -> 
     return False
 
 
+def planned(round_id: str, root: Path = ROUNDS, batches: Path | None = None) -> int:
+    """How many turns the round will have in all: its tries, less any a batch had to skip."""
+    total = 0
+    for batch_id in read(round_id, root)["batches"].values():
+        try:
+            total += sum(f["planned"] for f in batch.info(batch_id, batches)["files"].values())
+        except FileNotFoundError:
+            continue
+    return total
+
+
 def turns(round_id: str, root: Path = ROUNDS, batches: Path | None = None) -> list[dict]:
     """Every turn of a round so far: player, sample, try number, and its run's state."""
     data = read(round_id, root)

@@ -39,6 +39,21 @@ body[data-view="play"] #prail.collapsed, body[data-view="play"] #psheet.collapse
 .ptally td.num, .ptally th.num { text-align: right; }
 .ptally tr.on td { background: var(--accent-soft); }
 
+/* a round's progress: one row per turn, with the steps it has reached */
+.pturn { display: grid; grid-template-columns: minmax(140px, 1fr) 110px 290px 60px 50px; gap: 12px; align-items: center;
+         padding: 6px var(--indent-r) 6px var(--in); border-bottom: 1px solid var(--line); font-size: 13px; cursor: pointer; }
+.pturn:hover { background: var(--hover); }
+.pturn.wait { display: block; color: var(--soft); cursor: default; }
+.pturn .who { color: var(--soft); font-size: 12px; }
+.pturn .v { text-align: right; color: var(--soft); font-size: 12px; font-variant-numeric: tabular-nums; }
+.pturn .st { font-size: 12px; color: var(--soft); }
+.pturn .st.playing { color: var(--accent); }
+.pturn .st.failed { color: var(--red); }
+.psteps { display: inline-flex; gap: 4px; }
+.pstep { border-radius: 99px; background: var(--tile); color: var(--glyph); font-size: 11px; padding: 0 8px; }
+.pstep.now { background: var(--accent-soft); color: var(--accent); animation: tool-pulse 1.6s ease-in-out infinite; }
+.pstep.bad { background: var(--red-soft); color: var(--red); }
+
 /* a need: its question, its answer, and the marks a judge gives it */
 .pneed { display: grid; grid-template-columns: 1fr 1.2fr; gap: 4px 14px; align-items: baseline; padding: 8px var(--indent-r) 8px var(--in); border-bottom: 1px solid var(--line); }
 .pneed .q { color: var(--ink); }

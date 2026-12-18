@@ -6,8 +6,10 @@ from openai import OpenAI
 
 from play.pages import Page
 
-# a call that hangs fails after this many seconds, instead of waiting forever
+# a call that hangs fails after this many seconds, instead of waiting forever,
+# and is tried once more: at most about 6 minutes in all
 TIMEOUT_S = 180
+RETRIES = 1
 
 
 def send(
@@ -41,7 +43,7 @@ def send(
         # when the setting is left out, so say 'none' outright
         kwargs["reasoning"] = {"effort": "none"}
         kwargs["temperature"] = temperature
-    response = OpenAI(timeout=TIMEOUT_S).responses.create(**kwargs)
+    response = OpenAI(timeout=TIMEOUT_S, max_retries=RETRIES).responses.create(**kwargs)
     if response.status != "completed":
         raise RuntimeError(f"the answer was not completed ({response.status})")
     usage = response.usage
