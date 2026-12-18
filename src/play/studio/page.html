@@ -74,6 +74,12 @@
   .bar { display: flex; align-items: center; justify-content: space-between; height: var(--hdr-h); box-sizing: border-box; padding: 0 var(--indent-r) 0 var(--indent-l);
          padding: 0 10px 0 12px; border-bottom: 1px solid var(--line); }
   .bar h1 { font-size: 15px; margin: 0; letter-spacing: .02em; }
+  .kv { border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; text-decoration: underline dotted var(--edge); text-underline-offset: 3px; }
+  .kv:hover { color: var(--accent); }
+  .fchips { padding: 8px var(--in) 0; }
+  .fchip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 10px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); font-size: 12px; }
+  .fx { border: 0; background: none; color: inherit; cursor: pointer; font: inherit; padding: 0 4px; }
+  .fx:hover { color: var(--ink); }
   .ibtn { border: 0; background: none; color: var(--soft); padding: 6px; border-radius: 8px; display: flex; }
   .ibtn:hover { background: var(--hover); color: var(--ink); }
   .ibtn.on { background: none; color: var(--accent); }
@@ -106,9 +112,10 @@
              background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px;
              box-shadow: 0 8px 24px var(--shadow); font-size: 12.5px; }
   .infopop .when { color: var(--soft); font-size: 12px; }
-  .infopop .runstats { display: grid; grid-template-columns: auto 1fr; gap: 6px 18px; margin: 0 0 8px; font-size: 13px; font-variant-numeric: tabular-nums; }
-  .infopop .runstats dt { color: var(--soft); }
-  .infopop .runstats dd { margin: 0; overflow-wrap: anywhere; }
+  .runstats { display: grid; grid-template-columns: auto 1fr; gap: 6px 18px; margin: 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .runstats dt { color: var(--soft); }
+  .runstats dd { margin: 0; overflow-wrap: anywhere; }
+  .rundetail { padding: 12px var(--indent-r) 12px var(--indent-l); border-bottom: 1px solid var(--line); }
   .hstats { flex: 1; text-align: center; color: var(--soft); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
   #stepslist[hidden], #rconfig[hidden], #log[hidden] { display: none; }
   aside#steps.collapsed #rconfig, aside#steps.collapsed #log { display: none; }
@@ -1148,21 +1155,26 @@ function headBar(title, mode, infoHTML = "", failed = false) {
 
 // a time as the cards show it: one decimal under 5 s, whole seconds otherwise
 const timeText = (sec) => `${sec < 5 ? Number(sec).toFixed(1) : Math.round(sec)}s`;
+// the run's stats as a flush detail under the graph's header: when, run, time, tokens in and out, and any reuse
+function runStatsHTML() {
+  if (!state.info) return "";
+  const s = state.info.summary;
+  const hasStats = s.input_tokens != null;
+  const rows = [["when", when(s)], ["run", s.run], ["time", hasStats ? timeText(s.seconds) : null], ["tokens in", s.input_tokens], ["tokens out", s.output_tokens]];
+  return `<dl class="runstats">${rows.filter(([, v]) => v != null).map(([k, v]) => `<dt>${k}</dt><dd>${esc(String(v))}</dd>`).join("")}</dl>
+      ${s.reused_from ? `<div class="reused">Steps ${s.reused.map(esc).join(", ")} reused from run ${esc(s.reused_from)}, with the settings they ran with.</div>` : ""}`;
+}
 function runHead() {
   if (!state.info) return headBar(`<span></span>`, "run");
   const s = state.info.summary;
   const hasStats = s.input_tokens != null;
   // the centre of the header: tokens in · out, and the time
   const stats = hasStats ? `<span class="hstats">tokens: ${s.input_tokens} · ${s.output_tokens}   time: ${timeText(s.seconds)}</span>` : "";
-  const rows = [["when", when(s)], ["run", s.run], ["time", hasStats ? timeText(s.seconds) : null], ["tokens in", s.input_tokens], ["tokens out", s.output_tokens]];
-  const info = `
-      <dl class="runstats">${rows.filter(([, v]) => v != null).map(([k, v]) => `<dt>${k}</dt><dd>${esc(String(v))}</dd>`).join("")}</dl>
-      ${s.reused_from ? `<div class="reused">Steps ${s.reused.map(esc).join(", ")} reused from run ${esc(s.reused_from)}, with the settings they ran with.</div>` : ""}`;
   // the tabs of transcribe and extract sit in this header, after the title; read and compress have none
   const tabsList = TABS[state.tool] || [];
   const tabsHere = tabsList.length ? `<div class="tabs">${tabsList.map((t) => `<button class="tab ${state.tabs[state.tool] === t ? "on" : ""}" data-tab="${t}">${t}</button>`).join("")}</div>` : "";
   // the tabs start at the left edge: the run's buttons on the right need the room that a title slot would take
-  return headBar(`<div class="htitle">${tabsHere || `<span class="hslot"></span>`}</div>${stats}`, "run", info, !!s.error);
+  return headBar(`<div class="htitle">${tabsHere || `<span class="hslot"></span>`}</div>${stats}`, "run");
 }
 
 // a step card: its name, the settings it used, and its play and gear buttons
@@ -1323,7 +1335,7 @@ function stepHTML() {
   if (tool === "read") {
     const name = d.original ? d.original.split("/").pop() : "";
     const out = d.text != null ? pre(d.text) : d.pages && d.pages.length ? images("read", d.pages) : pre("(nothing)");
-    const outTitle = d.text != null ? "Text" : "Files";
+    const outTitle = d.text != null ? "text" : "files";
     if (d.original && name.endsWith(".pdf")) {
       const paper = `<div class="col"><div class="paper" data-pdf="${esc(file("read", name))}"></div></div>`;
       return split("read:original", paper, pane(outTitle, "", out));
@@ -1331,14 +1343,14 @@ function stepHTML() {
     const original = !d.original ? pre("(not saved)")
       : d.original_text != null ? pre(d.original_text)
       : images("read", [name]);
-    return split("read:original", pane("Pages", "", original), pane(outTitle, "", out));
+    return split("read:original", pane("pages", "", original), pane(outTitle, "", out));
   }
   if (tool === "compress") {
     const before = d.sizes.map((x) => x.before), after = d.sizes.map((x) => x.after);
     const kb = (xs) => `${xs.reduce((a, x) => a + x.kb, 0).toFixed(1)} KB`;
     return split("compress:pages",
-      pane("Before", kb(before), images("read", i.steps.read.pages, before)),
-      pane("After", kb(after), images("compress", d.pages, after)));
+      pane("before", kb(before), images("read", i.steps.read.pages, before)),
+      pane("after", kb(after), images("compress", d.pages, after)));
   }
 
   const tab = state.tabs[tool];
@@ -1348,25 +1360,25 @@ function stepHTML() {
     body = promptPanel(tool, true);
   } else if (tab === "call") {
     const sentImages = c.images && c.images.length ? images("compress", c.images) : "";
-    const request = pane("Request", `${(c.images && c.images.length) ? "image+text" : "text"} · ${fmt(c.input_tokens)}`, (json) => json ? pre(JSON.stringify(c.request || {}, null, 2)) : pre(c.text || "") + sentImages, `${tool}:request`, (json) => json ? JSON.stringify(c.request || {}, null, 2) : c.text || "");
+    const request = pane("request", `${(c.images && c.images.length) ? "image+text" : "text"} · ${fmt(c.input_tokens)}`, (json) => json ? pre(JSON.stringify(c.request || {}, null, 2)) : pre(c.text || "") + sentImages, `${tool}:request`, (json) => json ? JSON.stringify(c.request || {}, null, 2) : c.text || "");
     // extract shows only what it sent; transcribe also shows what came back
     body = tool === "extract" ? one(request) : split(`${tool}:call`,
       request,
-      pane("Response", `${fmt(c.input_tokens)} · ${secs(c.seconds)}`,
+      pane("response", `${fmt(c.input_tokens)} · ${secs(c.seconds)}`,
         (json) => json ? pre(JSON.stringify(c.response || { error: c.error }, null, 2))
           : pre(c.error ? "ERROR: " + c.error + "\n\n" + (c.answer || "") : c.answer || ""), `${tool}:response`,
         (json) => json ? JSON.stringify(c.response || { error: c.error }, null, 2)
           : (c.error ? "ERROR: " + c.error + "\n\n" + (c.answer || "") : c.answer || "")));
   } else if (tab === "response") {
-    body = one(pane("Response", "", pre(JSON.stringify(c.response || { error: c.error }, null, 2)), "tab:response",
+    body = one(pane("response", "", pre(JSON.stringify(c.response || { error: c.error }, null, 2)), "tab:response",
       () => JSON.stringify(c.response || { error: c.error }, null, 2), false));
   } else if (tool === "transcribe" && tab === "text") {
     body = split("transcribe:text",
-      pane("Sent", transcribeDecision(i.summary), images("compress", c.images || [])),
-      pane("Text back", `${fmt(c.input_tokens)} · ${secs(c.seconds)}`, pre(d.text ?? "(none: see the call)")));
+      pane("sent", transcribeDecision(i.summary), images("compress", c.images || [])),
+      pane("text back", `${fmt(c.input_tokens)} · ${secs(c.seconds)}`, pre(d.text ?? "(none: see the call)")));
   } else if (tool === "transcribe" && tab === "issues") {
     const issues = (d.text ?? "").split("\n").filter(issueLine).length;
-    body = one(pane("Text", `${issues} line${issues === 1 ? "" : "s"} to check`,
+    body = one(pane("text", `${issues} line${issues === 1 ? "" : "s"} to check`,
       `<pre class="issues">${(d.text ?? "").split("\n").map((l) => (issueLine(l) ? `<span class="hl">${esc(l)}</span>` : esc(l))).join("\n")}</pre>`));
   } else if (tool === "extract") {
     const s = i.summary;
@@ -1375,40 +1387,56 @@ function stepHTML() {
     ];
     notes = lines.length ? `<div class="notes">${lines.join("")}</div>` : "";
     body = !d.graph ? one(`<div class="nothing">No graph: the extract tool did not finish. The call tab shows what came back.</div>`)
-      : state.show === "json" ? one(pane("Graph", "", pre(rows(d.graph[state.view])), null, null, false, graphSlots()))
+      : state.show === "json" ? one(pane("graph", "", pre(rows(d.graph[state.view])), null, null, false, graphSlots()))
       : state.show === "panes" ? graphPanes(d.graph.full)
-      : one(pane("Graph", "", `${drawnHTML(`data-for="${esc(state.run)}" data-mode-ids="${state.showIds}" data-mode-labels="${state.showLabels}" data-mode-focus="${state.focus}"`)}`, null, null, false, graphSlots()));
+      : one(pane("graph", "", `${drawnHTML(`data-for="${esc(state.run)}" data-mode-ids="${state.showIds}" data-mode-labels="${state.showLabels}" data-mode-focus="${state.focus}"`)}`, null, null, false, graphSlots()));
   } else {
     body = one(`<div class="nothing">Nothing to show here.</div>`);
   }
   // the graph has its own header under the tab bar; the other tabs carry their own
   const header = tool === "extract" && tab === "graph" ? graphHeader(!!d.graph) : "";
+  // the info button opens the run's stats as the view itself; the graph's header stays, so the button can close it
+  if (header && state.showInfo && state.info) body = one(pane("details", "", `<div class="rundetail">${runStatsHTML()}</div>`));
   return notes + header + body;
 }
 
 // the panes view: nodes and edges side by side. Clicking an id marks it in both panes (click again to clear)
-function fields(thing, skip) {
+// a value as text; in the edges pane a value is a button that filters the edges to the ones with that key and value
+const kvText = (v) => (typeof v === "string" ? v : JSON.stringify(v));
+const kvBtn = (k, v, clickable) => (clickable ? `<button class="kv" data-kv="${esc(k)}" data-val="${esc(kvText(v))}">${esc(kvText(v))}</button>` : esc(kvText(v)));
+function fields(thing, skip, clickable = false) {
   return Object.entries(thing).filter(([k]) => !skip.includes(k))
-    .map(([k, v]) => `<div class="fld">${k === "label" ? "" : `<span class="what">${esc(k)}:</span> `}${esc(typeof v === "string" ? v : JSON.stringify(v))}</div>`).join("");
+    .map(([k, v]) => `<div class="fld">${k === "label" ? "" : `<span class="what">${esc(k)}:</span> `}${kvBtn(k, v, clickable)}</div>`).join("");
 }
 // compact: one line per item, the label bare and the other keys as key: value
-function inline(thing, skip) {
+function inline(thing, skip, clickable = false) {
   const bits = Object.entries(thing).filter(([k]) => !skip.includes(k))
-    .map(([k, v]) => (k === "label" ? "" : k + ": ") + (typeof v === "string" ? v : JSON.stringify(v)));
-  return bits.length ? `<span class="tx">${esc(bits.join(" · "))}</span>` : "";
+    .map(([k, v]) => (k === "label" ? "" : esc(k + ": ")) + kvBtn(k, v, clickable));
+  return bits.length ? `<span class="tx">${bits.join(" · ")}</span>` : "";
 }
 function graphPanes(g) {
   const tight = state.view === "compact";
-  const pick = state.pick, sel = state.sel || {};
+  const pick = state.pick, sel = state.sel || {}, kv = state.kv || null;
   const ref = (id) => `<button class="ref${pick ? (id === pick ? " on" : " dim") : ""}" data-pick="${esc(id)}">${esc(id)}</button>`;
   const seen = (x) => (x.seen ? `<span class="seen${/^1\//.test(x.seen) && !/^1\/1$/.test(x.seen) ? " one" : ""}">${esc(x.seen)}</span>` : "");
-  const nodes = g.nodes.map((n) => `<div class="item${tight ? " tight" : ""}${sel.kind === "node" && sel.id === n.id ? " sel" : ""}"><div class="eline">${ref(n.id)}${tight ? inline(n, ["id", "seen"]) : ""}${seen(n)}</div>${tight ? "" : fields(n, ["id", "seen"])}</div>`).join("");
-  // with a node picked, only the edges that touch it
-  const shown = pick ? g.edges.filter((e) => e.source === pick || e.target === pick) : g.edges;
-  const edges = shown.map((e) => `<div class="item${tight ? " tight" : ""}${sel.kind === "edge" && sel.id === e.id ? " sel" : ""}"><div class="eline"><button class="eid" data-edge="${esc(e.id)}">${esc(e.id)}</button>${ref(e.source)}<span class="arrow">→</span>${ref(e.target)}${tight ? inline(e, ["id", "source", "target", "seen"]) : ""}${seen(e)}</div>${tight ? "" : fields(e, ["id", "source", "target", "seen"])}</div>`).join("");
+  // one filter at a time: a node (the edges that touch it), an edge (its two ends), or a key and value (the edges that have it)
+  const selEdge = sel.kind === "edge" ? g.edges.find((e) => e.id === sel.id) : null;
+  let edges = g.edges, nodes = g.nodes;
+  if (pick) edges = g.edges.filter((e) => e.source === pick || e.target === pick);
+  else if (kv) edges = g.edges.filter((e) => e[kv.key] !== undefined && kvText(e[kv.key]) === kv.value);
+  if (kv) {
+    const parties = new Set(edges.flatMap((e) => [e.source, e.target]));
+    nodes = g.nodes.filter((n) => parties.has(n.id));
+  } else if (selEdge) nodes = g.nodes.filter((n) => n.id === selEdge.source || n.id === selEdge.target);
+  const chips = pick ? `edges of ${pick}` : kv ? `${kv.key}: ${kv.value}` : selEdge ? `ends of ${selEdge.id}` : "";
+  const chipRow = chips ? `<div class="fchips"><span class="fchip">${esc(chips)}<button class="fx" data-clear-filter title="clear the filter">×</button></span></div>` : "";
+  const nodeRows = nodes.map((n) => `<div class="item${tight ? " tight" : ""}${sel.kind === "node" && sel.id === n.id ? " sel" : ""}"><div class="eline">${ref(n.id)}${tight ? inline(n, ["id", "seen"]) : ""}${seen(n)}</div>${tight ? "" : fields(n, ["id", "seen"])}</div>`).join("");
+  const edgeRows = edges.map((e) => `<div class="item${tight ? " tight" : ""}${sel.kind === "edge" && sel.id === e.id ? " sel" : ""}"><div class="eline"><button class="eid" data-edge="${esc(e.id)}">${esc(e.id)}</button>${ref(e.source)}<span class="arrow">→</span>${ref(e.target)}${tight ? inline(e, ["id", "source", "target", "seen"], true) : ""}${seen(e)}</div>${tight ? "" : fields(e, ["id", "source", "target", "seen"], true)}</div>`).join("");
+  const nodesCount = nodes.length !== g.nodes.length ? `${nodes.length} of ${g.nodes.length}` : String(g.nodes.length);
+  const edgesCount = edges.length !== g.edges.length ? `${edges.length} of ${g.edges.length}` : String(g.edges.length);
   return split("extract:panes",
-    pane("nodes", String(g.nodes.length), `<div class="list" data-scroll="nodes">${nodes || `<div class="nothing">No nodes.</div>`}</div>`),
-    pane("edges", pick ? `${shown.length} of ${g.edges.length}` : String(g.edges.length), `<div class="list" data-scroll="edges">${edges || `<div class="nothing">${pick ? "No edges for this node." : "No edges."}</div>`}</div>`));
+    pane("nodes", nodesCount, `${chipRow}<div class="list" data-scroll="nodes">${nodeRows || `<div class="nothing">No nodes.</div>`}</div>`),
+    pane("edges", edgesCount, `${chipRow}<div class="list" data-scroll="edges">${edgeRows || `<div class="nothing">No edges for this filter.</div>`}</div>`));
 }
 
 // after the pane changes: the drawing, when that is what is shown
@@ -1493,14 +1521,23 @@ async function mainClick(e) {
     state.tabs[state.tool] = el.dataset.tab; remember("tab-" + state.tool, el.dataset.tab); return renderAll();
   }
   if ((el = hit("[data-show]"))) { keep("show", el.dataset.show); return renderAll(); }
+  if ((el = hit("[data-clear-filter]"))) { state.pick = null; state.kv = null; state.sel = null; return renderAll(); }
+  if ((el = hit("[data-kv]"))) { // a value in the edges pane: the edges that have that key and value; picking it again clears
+    const same = state.kv && state.kv.key === el.dataset.kv && state.kv.value === el.dataset.val;
+    state.kv = same ? null : { key: el.dataset.kv, value: el.dataset.val };
+    state.pick = null; state.sel = null;
+    return renderAll();
+  }
   if ((el = hit("[data-pick]"))) {
     state.pick = state.pick === el.dataset.pick ? null : el.dataset.pick;
     state.sel = state.pick ? { kind: "node", id: state.pick } : null;
+    state.kv = null;
     return renderAll();
   }
-  if ((el = hit("[data-edge]"))) {
+  if ((el = hit("[data-edge]"))) { // an edge: the nodes pane narrows to its two ends; picking it again clears
     const id = el.dataset.edge;
     state.sel = state.sel && state.sel.kind === "edge" && state.sel.id === id ? null : { kind: "edge", id };
+    state.pick = null; state.kv = null;
     return renderAll();
   }
   if ((el = hit("[data-toggleview]"))) { keep("view", state.view === "compact" ? "full" : "compact"); return renderAll(); }
@@ -1956,9 +1993,9 @@ function stableHTML(file) {
   if (!d || !d.runs) return `<div class="nothing"></div>`;
   const g = d.full;
   const bar = graphHeader(true);
-  if (state.show === "json") return bar + one(pane("Graph", `${d.runs} runs`, pre(rows(d[state.view])), null, null, false, graphSlots()));
+  if (state.show === "json") return bar + one(pane("graph", `${d.runs} runs`, pre(rows(d[state.view])), null, null, false, graphSlots()));
   if (state.show === "panes") return bar + graphPanes(g);
-  return bar + one(pane("Graph", `${d.runs} runs`, `${drawnHTML(`data-for="stable|${esc(file)}|${esc(got.key)}" data-mode-ids="${state.showIds}" data-mode-labels="${state.showLabels}" data-mode-focus="${state.focus}"`)}`, null, null, false, graphSlots()));
+  return bar + one(pane("graph", `${d.runs} runs`, `${drawnHTML(`data-for="stable|${esc(file)}|${esc(got.key)}" data-mode-ids="${state.showIds}" data-mode-labels="${state.showLabels}" data-mode-focus="${state.focus}"`)}`, null, null, false, graphSlots()));
 }
 function postSets() {
   const got = state.setFile && state.stable[state.setFile];
