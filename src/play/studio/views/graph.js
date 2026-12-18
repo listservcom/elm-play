@@ -145,6 +145,8 @@ function graphStyle() {
       "overlay-opacity": 0, "active-bg-opacity": 0 } },
     { selector: ".dim", style: { "opacity": 0.12 } },
     { selector: ".picked", style: { "background-color": cssVar("--orange"), "line-color": cssVar("--orange"), "target-arrow-color": cssVar("--orange") } },
+    { selector: ".ghost", style: { "background-opacity": 0, "border-width": 1.5, "border-style": "dashed", "border-color": cssVar("--red"), "color": cssVar("--red"), "text-opacity": 1 } },
+    { selector: "edge.ghost", style: { "line-style": "dashed", "line-color": cssVar("--red"), "target-arrow-color": cssVar("--red") } },
     { selector: "edge", style: {
       "label": labelOf, "text-wrap": "wrap", "font-size": LABEL_PX[s.labelSize] - 1, "min-zoomed-font-size": FADE_PX[s.labelFade], "color": cssVar("--soft"), "text-opacity": 0.8,
       "text-rotation": state.rotateLabels ? "autorotate" : 0,
@@ -175,15 +177,19 @@ function drawGraph(g) {
   if (state.rail) g = sampleOf(g);
   if (!window.cytoscape) { $("graph").innerHTML = `<div class="nothing">The drawing library didn't load (no internet?). Switch to json to see the graph.</div>`; return; }
   const ids = new Set(g.nodes.map((n) => n.id));
+  // an edge that points at something that is not a node: that id is drawn as a dashed ghost, so the edge shows
+  const missing = [...new Set(g.edges.flatMap((e) => [e.source, e.target]).filter((id) => !ids.has(id)))];
   const elements = [
     ...g.nodes.map((n) => ({ data: { id: "node:" + n.id, label: shortLabel(n.label ?? n.id), idText: n.id, full: caption(n, []), support: supportOf(n) } })),
-    ...g.edges.filter((e) => ids.has(e.source) && ids.has(e.target)).map((e) => ({
+    ...missing.map((id) => ({ data: { id: "node:" + id, label: shortLabel(id), idText: id, full: "not a node in this graph", support: 1 }, classes: "ghost" })),
+    ...g.edges.map((e) => ({
       data: { id: "edge:" + e.id, source: "node:" + e.source, target: "node:" + e.target, label: shortLabel(e.label), idText: e.id, full: e.label || "(no predicate)", support: supportOf(e) },
+      classes: ids.has(e.source) && ids.has(e.target) ? "" : "ghost",
     })),
   ];
   // where the nodes were last left; a new or changed graph is laid out fresh
   const saved = savedLayout();
-  const placed = saved && g.nodes.every((n) => saved.nodes && saved.nodes[n.id]);
+  const placed = saved && [...g.nodes.map((n) => n.id), ...missing].every((id) => saved.nodes && saved.nodes[id]);
   const layout = placed
     ? { name: "preset", positions: (n) => saved.nodes[n.id().slice(5)], fit: false }
     : { name: "cose", animate: false, fit: false, padding: 40, randomize: true, gravity: 0.2,
@@ -208,8 +214,15 @@ function drawGraph(g) {
     const el = itemOf(state.sel);
     if (el && el.length) el.addClass("picked");
   };
+  // a problem picked in the rail: its ghost and the edges into it stay lit, with their other ends; the rest fade
   const focusOn = () => {
     cy.elements().removeClass("dim");
+    const ghost = state.problem ? cy.getElementById("node:" + state.problem) : null;
+    if (ghost && ghost.length) {
+      const edges = ghost.connectedEdges();
+      cy.elements().not(ghost.union(edges).union(edges.connectedNodes())).addClass("dim");
+      return;
+    }
     const el = itemOf(state.focus ? state.focusAnchor : null);
     if (!el || !el.length) return;
     const near = el.isNode() ? el.closedNeighborhood() : el.union(el.connectedNodes());

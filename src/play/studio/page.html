@@ -213,6 +213,14 @@
   .pin { padding: 3px var(--indent-r) 3px var(--indent-l); font: 12px/1.5 var(--mono); }
   .pin .ptool { color: var(--soft); margin-right: 8px; }
   .pin .pmsg { color: var(--ink); }
+  .probs { border-bottom: 1px solid var(--line); padding: 4px 0; margin-bottom: 4px; }
+  .phead { padding: 3px var(--indent-r) 3px var(--indent-l); font: 11px/1.5 var(--mono); color: var(--soft); }
+  .prow { display: flex; gap: 8px; align-items: baseline; width: 100%; min-width: 0; border: 0; background: none; color: var(--ink); cursor: pointer; text-align: left; padding: 3px var(--indent-r) 3px var(--indent-l); font: 12px/1.5 var(--mono); }
+  .prow:hover { background: var(--hover); }
+  .prow.on { background: var(--accent-soft); }
+  .prow.dup { cursor: default; }
+  .prow .pid { color: var(--red); white-space: nowrap; }
+  .prow .pend { color: var(--soft); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pin.error .pmsg { color: var(--red); }
   .pin.warn .pmsg { color: var(--warn); }
   aside#steps #log { border-top: 0; }
@@ -666,6 +674,7 @@ const state = {
   rotateLabels: remembered("rotateLabels", "yes") === "yes", // drawn: edge labels turn to follow their edge
   rail: false, // drawn: the graph settings rail is open (the drawing then shows a sample)
   set: { nodeSize: remembered("nodeSize", "medium"), nodeColor: remembered("nodeColor", "accent"), labelSize: remembered("labelSize", "medium"), labelFade: remembered("labelFade", "always") },
+  problem: null, // drawn: the missing id picked in the rail; its edges stay lit (not remembered)
   focus: remembered("focus", "no") === "yes", // drawn: dim everything but the selection's neighbours
 };
 function keep(key, value) { state[key] = value; remember(key, value ?? ""); }
@@ -814,7 +823,7 @@ async function loadStatus() {
 async function loadRun(name) {
   const res = await fetch(`/api/runs/${encodeURIComponent(name)}`);
   if (!res.ok) { state.run = null; state.info = null; return false; }
-  state.run = name; state.info = await res.json();
+  state.run = name; state.info = await res.json(); state.problem = null;
   return true;
 }
 
@@ -1313,7 +1322,6 @@ function stepHTML() {
   } else if (tool === "extract") {
     const s = i.summary;
     const lines = [
-      ...s.problems.map((p) => `<div class="warn">Problem: ${esc(p)}</div>`),
       ...(s.extras.length ? [`<div><span class="what">Extras the model added:</span> ${s.extras.map(esc).join(", ")}</div>`] : []),
     ];
     notes = lines.length ? `<div class="notes">${lines.join("")}</div>` : "";
@@ -1747,7 +1755,26 @@ function logLines() {
     <span class="lm">${esc(e.msg)}</span></div>`).join("");
 }
 $("blog").onclick = () => { state.logOpen = !state.logOpen; remember("logOpen", state.logOpen ? "yes" : "no"); renderAll(); };
-// the messages that need attention: the run's error, then its errors and warnings, above the filters
+// the graph's problems: one row per id that is not a node (the edges into it are listed), and ids used twice.
+// Picking a missing id highlights its ghost in the drawing. Not in sets mode: a set has no one graph.
+const problemCount = () => (state.appMode !== "sets" && state.info && state.info.summary ? (state.info.summary.problems || []).length : 0);
+function problemsHTML() {
+  const d = state.appMode !== "sets" && state.info && state.info.steps && state.info.steps.extract;
+  if (!d || !d.graph) return "";
+  const g = d.graph.full, ids = new Set(g.nodes.map((n) => n.id));
+  const missing = new Map(), count = new Map();
+  for (const n of g.nodes) count.set(n.id, (count.get(n.id) || 0) + 1);
+  for (const e of g.edges) {
+    for (const [end, id] of [["source", e.source], ["target", e.target]]) {
+      if (!ids.has(id)) missing.set(id, [...(missing.get(id) || []), `${e.id} ${end}`]);
+    }
+  }
+  const rows = [...missing].map(([id, ends]) => `<button class="prow ${state.problem === id ? "on" : ""}" data-problem="${esc(id)}">
+      <span class="pid">${esc(id)}</span><span class="pend">${esc(ends.join(" · "))}</span></button>`);
+  for (const [id, n] of count) if (n > 1) rows.push(`<div class="prow dup"><span class="pid">${esc(id)}</span><span class="pend">used by ${n} nodes</span></div>`);
+  return rows.length ? `<div class="probs"><div class="phead">problems · ${rows.length}</div>${rows.join("")}</div>` : "";
+}
+// the messages that need attention: the run's error, the graph's problems, then the errors and warnings
 function pinsHTML() {
   const s = state.appMode !== "sets" && state.info ? state.info.summary : null;
   const items = [];
@@ -1755,17 +1782,20 @@ function pinsHTML() {
     const at = s.error.indexOf(":");
     items.push({ level: "error", tool: at > 0 ? s.error.slice(0, at) : "", msg: at > 0 ? s.error.slice(at + 1).trim() : s.error });
   }
+  // the graph's problems are listed above, so their warnings are not repeated here
+  const listed = new Set(s ? s.problems || [] : []);
   for (const e of currentLogs()) {
-    if ((e.level === "error" || e.level === "warn") && !items.some((x) => x.msg === e.msg)) items.push(e);
+    if ((e.level === "error" || (e.level === "warn" && !listed.has(e.msg))) && !items.some((x) => x.msg === e.msg)) items.push(e);
   }
-  return items.map((e) => `<div class="pin ${e.level}"><span class="ptool">${esc(e.tool || "")}</span><span class="pmsg">${esc(e.msg)}</span></div>`).join("");
+  return problemsHTML() + items.map((e) => `<div class="pin ${e.level}"><span class="ptool">${esc(e.tool || "")}</span><span class="pmsg">${esc(e.msg)}</span></div>`).join("");
 }
 function renderLog() {
   const el = $("log"), available = logAvailable(), open = available && state.logOpen;
   const blog = $("blog");
   blog.hidden = !available;
   blog.classList.toggle("on", open);
-  setHTML(blog, icon("scroll-text") + (currentLogs().some((e) => e.level === "error") ? `<span class="edot"></span>` : ""));
+  const attention = currentLogs().some((e) => e.level === "error") || problemCount() > 0;
+  setHTML(blog, icon("scroll-text") + (attention ? `<span class="edot"></span>` : ""));
   // the log takes the rail's place for the step list while it is open
   $("stepslist").hidden = open;
   el.hidden = !open;
@@ -1776,6 +1806,18 @@ function renderLog() {
   setHTML($("pins"), pinsHTML());
   setHTML($("llist"), logLines());
 }
+// picking a problem: the drawing shows the extract graph with that id's ghost lit; picking it again clears it
+$("log").addEventListener("click", (e) => {
+  const row = e.target.closest("[data-problem]");
+  if (!row) return;
+  state.problem = state.problem === row.dataset.problem ? null : row.dataset.problem;
+  keep("tool", "extract");
+  keep("main", "run");
+  if (state.tabs.extract !== "graph") { state.tabs.extract = "graph"; remember("tab-extract", "graph"); }
+  if (state.show !== "drawn") keep("show", "drawn");
+  else if ($("graph") && $("graph")._applyFocus) $("graph")._applyFocus(); // the drawing that is already there
+  renderAll();
+});
 $("log").addEventListener("input", (e) => {
   if (!e.target.matches(".lfilter")) return;
   keep("logText", e.target.value);

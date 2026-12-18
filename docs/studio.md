@@ -167,6 +167,10 @@ redraw.
 - The rails collapse to 52px. A header inside a collapsed rail shows only the toggle, which is
   positioned by its own rule (`aside#rail.collapsed`, `aside#steps.collapsed`).
 - In run view, the right rail's messages take the steps' place while they are open. The workspace
-  header keeps only a dot for a failed run; the messages are in the rail.
+  header keeps only a dot for a failed run or a graph problem; the messages are in the rail.
+- **Graph problems.** The rail's messages list them first, one row per id that is not a node, with the
+  edges that point at it. Picking a row lights that id's dashed red ghost in the drawing with its edges,
+  and fades the rest; picking it again clears it. The drawing shows the ghost too, so the problem is
+  visible without the rail. The problem list is not repeated as warnings in the messages.
 - The design view and the run view share the rails and the workspace. Hide an element in one view
   with `body[data-view="..."]` rules, not with a separate page.
