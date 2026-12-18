@@ -1,0 +1,7 @@
+{
+  "goal": "Starting from nothing, find what each document is about, who is in it, what happened, and when: well enough for reminders, a timeline, a list of what the person holds, and money in and out.",
+  "services": ["reminders", "timeline", "holdings", "money-flow"],
+  "samples": ["passport.jpg", "receipt.jpg"],
+  "players": ["plain-0.0"],
+  "repeats": 3
+}

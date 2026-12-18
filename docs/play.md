@@ -27,7 +27,7 @@ any earlier run's output: the steps before it are copied, and only the rest runs
 
 | Module | What it does |
 | --- | --- |
-| `cli.py` | The command line: `play run`, `play runs`, `play show`, `play delete`, `play studio`. |
+| `cli.py` | The command line: `play run`, `play runs`, `play show`, `play delete`, `play studio`, `play round`, `play report`. |
 | `runs.py` | One run: the folder, its steps, its summary, its log. Also the archive. |
 | `batch.py` | Sets and batches: running a group of samples several times, with a limit on model calls. |
 | `stability.py` | Compares repeated runs of one sample: which nodes and edges hold still. |
@@ -38,7 +38,11 @@ any earlier run's output: the steps before it are copied, and only the rest runs
 | `digest.py` | Short text summaries of a run or set, for pasting into a chat without image bytes. |
 | `sweep.py` | Clears runs, the archive, batches and logs. It keeps samples, sets and prompts. |
 | `ask/` | Sends a question to a model and returns the answer. `ask/__init__.py` picks the company from the model's name, and `anthropic.py` and `openai.py` each do the sending. |
+| `game/parts.py` | The parts of a game, as files in `games/`: games, services, players, answer keys. |
+| `game/round.py` | A round: one batch per player, the turns, and the verdicts. |
+| `game/report.py` | A round in readable form: graphs as sentences, a tally, `report.md`. |
 | `studio/server.py` | The local web server for the studio, with its JSON routes. |
+| `studio/play_api.py` | The play view's routes, under `/api/play/`. |
 | `studio/page.html`, `studio/ui/`, `studio/views/` | The page the studio serves. See [studio.md](studio.md). |
 
 ## Where things are kept
@@ -57,6 +61,8 @@ Everything a run makes goes under `work/`, which git ignores. Delete it to start
 | `work/sets/<name>.json` | A set: its name and the sample names in it. |
 | `work/batches/<id>/batch.json` | A batch: its set, its start, its settings, its samples and their runs. |
 | `work/logs/<id>.jsonl` | A batch's log: the events of the whole batch. |
+| `work/rounds/<id>/` | A round: `round.json` (the game, the players as they played, a batch each), `verdicts/<player>/<run>.json`, and `report.md`. |
+| `games/` | The games, services, players, answer keys and kept findings. In the repo, not in `work/`: see [game.md](game.md). |
 | `prompts/<tool>/<section>/` | The prompt sections, the variants, and the index of each (`index.json`, then one `.md` per variant). These are in the repo, not in `work/`. |
 
 A run's name is its date, time and sample name, so runs sort by time. If the name is taken, it gets `-2`,

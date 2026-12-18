@@ -29,24 +29,31 @@ A **service** is something we might do for the person, like:
 Each service has a short list of **needs**: what it must know to work. The list of services
 grows as ideas come up.
 
-## Distance
+## Playing
 
-The **distance** for a service is how many of its needs the graph can't answer. A service
-only counts where the document is relevant: a passport says nothing about money flow, and
-that's fine. Distance is the whole score. We don't keep other metrics for now.
+What we design is kept in `games/`, in git: the games, the services and their needs, the
+players, and each sample's answer key. What a round makes is kept in `work/rounds/`, which git
+ignores: delete it to start the results fresh. See [play.md](play.md) for every file.
 
-## Moves
-
-A **move** is one change, one run, one look:
-
-1. Change one thing: a prompt line, a setting, or how we read the output. Make it a variant,
+1. **Set up.** A game names its goal, services, samples and players. A player is a named,
+   versioned setup, like `plain-0.0`. To try a change, make the next version, like `plain-0.1`,
    and say why in its note.
-2. Run it. For a new setup, run it 3 times on the same sample: what shows up every time is
-   what the model sees; what changes is noise, or a sign the prompt is unclear.
-3. Score each relevant service's distance, and compare with the last move.
+2. **Play a round.** Every player plays every sample a few times (3 by default), in the studio's
+   play view or with `play round <game>`. What shows up every time is what the model sees; what
+   changes is noise, or a sign the prompt is unclear.
+3. **Judge.** For each turn, mark each need met, half met or missed, and add a note. In the
+   studio that's the rounds tab. A need counts for a sample only where its answer key has an
+   answer, so a passport isn't scored on money.
+4. **Read the report.** `play report` writes `work/rounds/<id>/report.md`: the tally, then each
+   turn's graph as sentences beside the answer key and the verdict. It's written for you or an
+   agent to read.
 
-The next move is the one that closes the most distance, across the most services, for the
-least change.
+A need met is worth 10 points, half met 5. The tally also shows tokens and time, which count:
+lower is better when the results are as good.
+
+**Judges.** A verdict records who judged it: you, a model, or an agent such as Claude. An agent
+can judge a round by reading its report and writing verdict files in the same shape
+(`work/rounds/<id>/verdicts/<player>/<run>.json`), so two judges can be compared.
 
 ## Rules
 
@@ -58,19 +65,21 @@ least change.
 - **General and focused passes.** A general pass uses the same prompt for every document. A
   focused pass asks for what one service needs. The gap between them shows what the general
   pass is missing.
+- **A played version is never changed.** A change is the next version, so every round stays
+  true to what played.
 - **Distill what repeats.** When a pattern shows up across runs and kinds of document, name it
   in [names.md](names.md) and move it into the prompt. A template for one kind of document
   comes late, and only if it earns its place.
 
 ## Samples
 
-Invented samples live in `examples/`. You or Claude can add more, of new kinds, as moves need
+Invented samples live in `examples/`. You or Claude can add more, of new kinds, as rounds need
 them.
 
 ## Log
 
-One line per move: the run, the change, what the distance did.
+One line per round: the players, what changed, what we saw.
 
-| Move | Sample | Change | Result |
+| Round | Sample | Change | Result |
 | --- | --- | --- | --- |
-| 0 | passport | the extract prompt as it is (`0.0`) | reminders 0, form filling 0; holdings and timeline partly (holding and events show only as attributes) |
+| 0 | passport ×3 | the extract prompt as it is (`0.0`) | reminders 0; form filling 0 (the name is one node, not split); holdings mostly (holds in 2 of 3 runs, issued to in the third); timeline partly (dates only as attribute nodes, no events). Stable: the facts and the passport hub. Varies: whether the attribute name is in the node or the edge, the passport number as its own node or part of the passport, predicate wording, date format |

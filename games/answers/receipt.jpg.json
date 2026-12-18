@@ -1,0 +1,23 @@
+{
+  "reminders": {
+    "what": "a receipt from Corner Cycles, ticket 0087",
+    "whose": "Maya R.",
+    "due": "nothing is due"
+  },
+  "timeline": {
+    "happened": "a bike repair: a new front tube and tire repair labor",
+    "when": "Sun 14 Dec 2026, 11:42",
+    "who": "Maya R., the customer; Corner Cycles, the shop",
+    "to": "her blue city bike"
+  },
+  "holdings": {
+    "holds": "a blue city bike",
+    "change": "a new front tube came in; 12.00 cash went out; 14 Dec 2026",
+    "ids": "blue city bike; front tube, 26in"
+  },
+  "money-flow": {
+    "paid": "Maya R. paid Corner Cycles 12.00",
+    "for": "a front tube (6.50) and tire repair labor (5.50)",
+    "how": "cash, on 14 Dec 2026"
+  }
+}

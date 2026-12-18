@@ -1,0 +1,9 @@
+{
+  "about": "show what happened in the person's life, in order",
+  "needs": [
+    {"id": "happened", "ask": "what happened?", "level": "record"},
+    {"id": "when", "ask": "when did each thing happen?", "level": "record"},
+    {"id": "who", "ask": "who took part, and in what role?", "level": "kind"},
+    {"id": "to", "ask": "what was it done to?", "level": "kind"}
+  ]
+}

@@ -54,14 +54,17 @@ prompts/<step>/addons/    pieces to try on top
 src/play/graph.py         nodes and edges
 src/play/pages.py         a page: one image of a sample
 src/play/settings.py      settings, step by step
-src/play/steps/           one file per step
+src/play/tools/           one file per step
 src/play/runs.py          runs: run the steps, save the folder, list, delete
 src/play/studio/          the studio: a small server and one page
 src/play/ask/             asking a model (OpenAI or Anthropic)
 src/play/cli.py           the play command
+src/play/game/            the game: its parts, rounds and reports
+games/                    games, services, players and answer keys
 docs/                     the guides: studio, play, policies, names, the game
 examples/                 invented samples, safe to share
 work/runs/                one folder per run (ignored by git)
+work/rounds/              one folder per round of a game (ignored by git)
 ```
 
 Words are defined in [names.md](docs/names.md). The guides are in [docs/](docs/).

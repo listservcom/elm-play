@@ -1,0 +1,66 @@
+/* the play view: its rails, the need rows, the tally, the sentences. Shared tokens only */
+
+/* the play view's own rails: shown only in the play view; the run's and design's rails are hidden there */
+#prail, #psheet { display: none; }
+body[data-view="play"] #rail, body[data-view="play"] #drail, body[data-view="play"] #steps { display: none !important; }
+body[data-view="play"] #prail { display: flex; flex-direction: column; width: 250px; flex: none; background: var(--side); border-right: 1px solid var(--line); overflow-y: auto; }
+body[data-view="play"] #psheet { display: flex; flex-direction: column; width: 290px; flex: none; background: var(--side); border-left: 1px solid var(--line); overflow-y: auto; }
+
+/* a row in a play rail: a name, and a quiet value on the right */
+.prow-p { display: flex; align-items: baseline; gap: 8px; padding: 7px var(--indent-r) 7px var(--in); color: var(--soft); cursor: pointer; font-size: 13px; }
+.prow-p .n { color: var(--ink); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prow-p .v { margin-left: auto; font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.prow-p:hover { background: var(--hover); }
+.prow-p.on { background: var(--accent-soft); color: var(--ink); }
+.plabel { font-size: 11px; color: var(--soft); padding: 14px var(--in) 4px; }
+.plabel:first-child { padding-top: 10px; }
+
+/* the workspace */
+.pbody-p { flex: 1; min-height: 0; overflow-y: auto; }
+.pgoal { padding: 14px var(--in) 16px; font-size: 15px; line-height: 1.55; max-width: 760px; border-bottom: 1px solid var(--line); }
+.pnote { padding: 14px var(--in); color: var(--soft); font-size: 13px; }
+.pbtn { border: 1px solid var(--line); background: var(--card); border-radius: 99px; padding: 3px 14px; font: inherit; font-size: 12px; color: var(--ink); cursor: pointer; }
+.pbtn.go { background: var(--accent); border-color: var(--accent); color: var(--on-ink); }
+.pbtn:disabled { opacity: .5; cursor: default; }
+.ppills { display: flex; gap: 4px; margin-left: auto; }
+.ppill { border: 0; border-radius: 99px; background: var(--tile); color: var(--glyph); font: inherit; font-size: 12px; padding: 1px 10px; cursor: pointer; }
+.ppill.on { background: var(--accent-soft); color: var(--accent); }
+
+/* the tally: one row per player */
+.ptally { width: 100%; border-collapse: collapse; font-size: 13px; }
+.ptally td, .ptally th { padding: 8px var(--indent-r) 8px var(--in); border-bottom: 1px solid var(--line); text-align: left; font-variant-numeric: tabular-nums; }
+.ptally th { font-weight: 400; color: var(--soft); font-size: 12px; }
+.ptally td.num, .ptally th.num { text-align: right; }
+.ptally tr.on td { background: var(--accent-soft); }
+
+/* a need: its question, its answer, and the marks a judge gives it */
+.pneed { display: grid; grid-template-columns: 1fr 1.2fr; gap: 4px 14px; align-items: baseline; padding: 8px var(--indent-r) 8px var(--in); border-bottom: 1px solid var(--line); }
+.pneed .q { color: var(--ink); }
+.pneed .q .lv { color: var(--soft); font-size: 11px; margin-left: 6px; }
+.pneed .a { color: var(--soft); font-family: var(--font-mono); font-size: 12px; }
+.pneed input.a { border: 0; border-bottom: 1px solid transparent; background: transparent; width: 100%; padding: 2px 0; color: var(--ink); }
+.pneed input.a:hover { border-bottom-color: var(--line); }
+.pneed input.a:focus { outline: 0; border-bottom-color: var(--accent); }
+.pneed input.a::placeholder { color: var(--edge); }
+.pmarks { grid-column: 2; display: flex; gap: 4px; }
+.pmark { border: 0; border-radius: 99px; background: var(--tile); color: var(--glyph); font: inherit; font-size: 12px; padding: 1px 10px; cursor: pointer; }
+.pmark.on.met { background: var(--accent-soft); color: var(--accent); }
+.pmark.on.half { background: var(--warn-soft); color: var(--warn); }
+.pmark.on.missed { background: var(--red-soft); color: var(--red); }
+.pverdict-note { width: calc(100% - 2 * var(--in)); margin: 10px var(--in); border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--ink); font: inherit; font-size: 13px; padding: 6px 8px; resize: vertical; min-height: 54px; }
+
+/* a graph as sentences, grouped by subject */
+.pcols { display: grid; grid-template-columns: 1fr 1fr; }
+.pcols > div + div { border-left: 1px solid var(--line); }
+.psubj { font-size: 11px; color: var(--soft); padding: 12px var(--in) 2px; }
+.psent { padding: 2px var(--in); font-size: 13px; }
+.psent .p { color: var(--soft); }
+.pjson { margin: 0; padding: 12px var(--in); font: 12px/1.55 var(--font-mono); white-space: pre-wrap; }
+
+/* the player sheet */
+.psheet-head { padding: 14px var(--in) 6px; }
+.psheet-head .nm { font-size: 16px; font-weight: 500; }
+.psheet-head .note { color: var(--soft); font-size: 12px; margin-top: 2px; }
+.pkv { display: grid; grid-template-columns: 82px 1fr; gap: 3px 10px; padding: 6px var(--in) 10px; font-size: 12px; }
+.pkv .k { color: var(--soft); }
+.pkv .v { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }

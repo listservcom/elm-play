@@ -21,16 +21,18 @@ sometimes shows a friendlier word: "file" for a sample, "runs" for the runs of a
 | `src/play/studio/views/graph.js` | The graph drawing (cytoscape) and its menu. |
 | `src/play/studio/views/prompts.js` | The prompt rows, the variant editor, the design view's rails. |
 | `src/play/studio/views/runs.js` | The left rail: the file list, the run list, the sets and the batches. |
+| `src/play/studio/views/play.js` | The play view: its own two rails, the board, the answer keys, the rounds and the verdicts. |
+| `src/play/studio/ui/play.css` | The play view's styles: need rows, the tally, the sentences, the player sheet. Tokens only. |
 
 Scripts load in this order: `tokens.css`, `shell.css`, `icons.js`, `shell.js`, then the views, then the
-main script in `page.html`. Nothing is built. The page is served as it is by `server.py`.
+main script in `page.html`, then `views/play.js`, which needs the main script's helpers. Nothing is built. The page is served as it is by `server.py`.
 
 ## The shell
 
 The page is one column: a top bar, then the shell below it.
 
 - **Top bar** (42px, `--bar-h`). On the left: the sample's name (the title slot is absolute, so a long
-  name does not move the tabs). In the middle: the view tabs, **design** and **run**. On the right: in
+  name does not move the tabs). In the middle: the view tabs, **design**, **run** and **play**. On the right: in
   run view, the sweep button; then the ellipsis, which hides the bar; then the theme button. The
   ellipsis is a fixed button, so it stays put when the bar slides up. Its position follows the
   controls next to it (`--fab-gap`).

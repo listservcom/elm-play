@@ -1,0 +1,8 @@
+{
+  "note": "the extract prompt as it is, with nothing added; the baseline",
+  "told": "nothing",
+  "settings": {
+    "transcribe": {"model": "gpt-6-luna", "reasoning": "none", "temperature": 0.0, "base": "plain"},
+    "extract": {"model": "gpt-6-luna", "reasoning": "none", "temperature": 0.0, "base": "graph-this-document", "images": "always"}
+  }
+}

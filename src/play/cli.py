@@ -144,6 +144,35 @@ def prompt(args: argparse.Namespace) -> int:
     return 0
 
 
+def play_round(args: argparse.Namespace) -> int:
+    """Play a round of a game and wait for it: the turns run in the background, in this process."""
+    import time
+
+    from play import batch
+    from play.game import report, round
+    from play.studio.server import find_sample
+
+    rid = round.start(args.game, find_sample)
+    print(f"round {rid} started")
+    for batch_id in round.read(rid)["batches"].values():
+        while batch.read_batch(batch_id).get("running"):
+            time.sleep(2)
+    report.write(rid)
+    print(f"done: work/rounds/{rid}/report.md")
+    return 0
+
+
+def round_report(args: argparse.Namespace) -> int:
+    from play.game import report, round
+
+    ids = round.round_ids()
+    rid = args.round or (ids[0] if ids else None)
+    if not rid:
+        raise FileNotFoundError("no rounds yet")
+    print(report.write(rid))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="play")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -201,6 +230,14 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--save-as-base", metavar="NAME")
     add_settings(p)
     p.set_defaults(go=prompt)
+
+    p = commands.add_parser("round", help="play a round of a game, and write its report")
+    p.add_argument("game", help="a game in games/, like first-look")
+    p.set_defaults(go=play_round)
+
+    p = commands.add_parser("report", help="write and show a round's report (the latest by default)")
+    p.add_argument("round", nargs="?")
+    p.set_defaults(go=round_report)
 
     args = parser.parse_args(argv)
     try:

@@ -1,0 +1,8 @@
+{
+  "about": "tell the person when something is due or runs out",
+  "needs": [
+    {"id": "what", "ask": "what is the document?", "level": "record"},
+    {"id": "whose", "ask": "whose is it?", "level": "record"},
+    {"id": "due", "ask": "what is due or runs out, and when?", "level": "kind"}
+  ]
+}

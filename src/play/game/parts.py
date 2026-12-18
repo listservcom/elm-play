@@ -1,0 +1,112 @@
+"""The parts of a game, as files in games/, kept in git:
+
+    games/<game>.json               a game: goal, services, samples, players, repeats
+    games/services/<service>.json   a service: what it is for, and its needs
+    games/players/<player>.json     a player: settings, and what it is told up front
+    games/answers/<sample>.json     a sample's answer key: service -> need -> answer
+    games/learned.md                findings we keep
+
+A file's name is its name: nothing inside repeats it. A need counts for a sample only where the
+answer key has an answer for it, so a passport is not scored on money.
+"""
+
+import json
+from pathlib import Path
+
+from pydantic import BaseModel
+
+from play.settings import Settings
+
+GAMES = Path("games")
+LEVELS = ("record", "kind", "type")
+
+
+class Need(BaseModel):
+    id: str
+    ask: str
+    level: str = "record"
+
+
+class Service(BaseModel):
+    name: str = ""
+    about: str = ""
+    needs: list[Need] = []
+
+
+class Player(BaseModel):
+    name: str = ""
+    note: str = ""
+    told: str = "nothing"  # what it is told up front: nothing, or a level it is given
+    settings: Settings = Settings()
+
+
+class Game(BaseModel):
+    name: str = ""
+    goal: str = ""
+    services: list[str] = []
+    samples: list[str] = []
+    players: list[str] = []
+    repeats: int = 3
+
+
+Answers = dict[str, dict[str, str]]  # service -> need id -> answer
+
+
+def _read(path: Path) -> dict:
+    if not path.exists():
+        raise FileNotFoundError(f"no file {path}")
+    return json.loads(path.read_text())
+
+
+def _write(path: Path, data: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+
+
+def _clean(name: str) -> str:
+    """A name from the page, safe as a file name: no folders."""
+    name = Path(name).name
+    if not name or name.startswith("."):
+        raise ValueError(f"not a name: {name!r}")
+    return name
+
+
+def game_names(root: Path = GAMES) -> list[str]:
+    return sorted(p.stem for p in root.glob("*.json"))
+
+
+def game(name: str, root: Path = GAMES) -> Game:
+    name = _clean(name)
+    return Game(name=name, **_read(root / f"{name}.json"))
+
+
+def service(name: str, root: Path = GAMES) -> Service:
+    name = _clean(name)
+    return Service(name=name, **_read(root / "services" / f"{name}.json"))
+
+
+def player(name: str, root: Path = GAMES) -> Player:
+    name = _clean(name)
+    return Player(name=name, **_read(root / "players" / f"{name}.json"))
+
+
+def answers(sample: str, root: Path = GAMES) -> Answers:
+    path = root / "answers" / f"{_clean(sample)}.json"
+    return _read(path) if path.exists() else {}
+
+
+def save_answers(sample: str, data: Answers, root: Path = GAMES) -> None:
+    _write(root / "answers" / f"{_clean(sample)}.json", data)
+
+
+def needs_for(g: Game, sample: str, root: Path = GAMES) -> list[tuple[Service, Need, str]]:
+    """The needs that count for one sample in a game: each with its service and its answer."""
+    key = answers(sample, root)
+    found = []
+    for name in g.services:
+        s = service(name, root)
+        for need in s.needs:
+            answer = key.get(name, {}).get(need.id, "")
+            if answer:
+                found.append((s, need, answer))
+    return found

@@ -20,6 +20,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 from play import batch, digest, prompts, runs, sweep
 from play.ask import ask
 from play.settings import Settings
+from play.studio import play_api
 from play.tools.read import IMAGE_FILES, TEXT_FILES
 
 PAGE = Path(__file__).with_name("page.html")
@@ -331,6 +332,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_sample()
             elif self.path.startswith("/api/runs/"):
                 self.send_json(run_info(runs.find(self.run_name())))
+            elif self.path.startswith("/api/play/"):  # the play view: see play_api.py
+                self.send_json(play_api.get(self.path))
             else:
                 self.send_json({"error": "not found"}, 404)
         except (FileNotFoundError, ValueError) as e:
@@ -418,6 +421,8 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path == "/api/samples":
                 name = save_upload(unquote(self.headers.get("X-Filename", "")), data)
                 self.send_json({"sample": name})
+            elif self.path.startswith("/api/play/"):  # the play view: see play_api.py
+                self.send_json(play_api.post(self.path, json.loads(data or b"{}")))
             else:
                 self.send_json({"error": "not found"}, 404)
         except (

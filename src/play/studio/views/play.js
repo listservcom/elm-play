@@ -1,0 +1,241 @@
+// The play view: games, answer keys, rounds and verdicts. See docs/game.md.
+// Its data comes from /api/play/ (play_api.py). It draws the header and workspace, and its own two rails.
+
+const P = {
+  games: [],           // [{name, goal}]
+  data: null,          // the game in view: {game, services, players, answers, rounds}
+  name: remembered("play:game", ""),
+  tab: remembered("play:tab", "board"),   // board | answers | rounds
+  sample: remembered("play:sample", ""),
+  roundId: "",         // the round in view; the newest when a game opens
+  round: null,         // that round: {round, turns, tally}
+  player: "",          // the player in view
+  n: 1,                // which try of the turn in view
+  show: "read",        // read | json
+  loading: false,
+};
+
+async function playLoad(name) {
+  P.loading = true;
+  P.games = await (await fetch("/api/play/games")).json();
+  if (!P.games.some((g) => g.name === name)) name = P.games[0] ? P.games[0].name : "";
+  P.name = name; remember("play:game", name);
+  P.data = name ? await (await fetch(`/api/play/games/${encodeURIComponent(name)}`)).json() : null;
+  const g = P.data && P.data.game;
+  if (g && !g.samples.includes(P.sample)) P.sample = g.samples[0] || "";
+  if (g && !g.players.includes(P.player)) P.player = g.players[0] || "";
+  P.roundId = P.data && P.data.rounds.includes(P.roundId) ? P.roundId : (P.data && P.data.rounds[0]) || "";
+  await playLoadRound();
+  P.loading = false;
+}
+
+async function playLoadRound() {
+  P.round = P.roundId ? await (await fetch(`/api/play/rounds/${encodeURIComponent(P.roundId)}`)).json() : null;
+  // while a round is still playing, look again in a moment
+  clearTimeout(P.timer);
+  if (P.round && P.round.turns.some((t) => t.running) || (P.round && P.round.turns.length < playPlanned())) {
+    P.timer = setTimeout(async () => { if (state.workview === "play") { await playLoadRound(); renderPlay(); } }, 2000);
+  }
+}
+
+// how many turns a round should have: players × samples × tries
+function playPlanned() {
+  const r = P.round.round;
+  return Object.keys(r.players).length * r.samples.length * r.repeats;
+}
+
+function renderPlay() {
+  if (!P.data && !P.loading) { playLoad(P.name).then(renderPlay); }
+  setHTML($("head"), playHead());
+  setHTML($("cards"), "");
+  setHTML($("pane"), playPane());
+  setHTML($("prail"), playRail());
+  setHTML($("psheet"), playSheet());
+}
+
+const pname = (s) => esc(s);
+const shortRound = (id) => id.slice(0, 15).replace(/^(\d{4})-(\d\d)-(\d\d)-(\d\d)(\d\d).*/, "$2-$3 $4:$5");
+
+function playHead() {
+  if (!P.data) return `<header><div class="head"><span></span></div></header>`;
+  const g = P.data.game;
+  const sum = `${g.services.length} services · ${g.samples.length} samples · ${g.players.length} player${g.players.length === 1 ? "" : "s"} · ${g.repeats} tries`;
+  const busy = P.round && P.round.turns.some((t) => t.running);
+  return `<header><div class="head"><span class="htitle">${pname(g.name)} <span class="when">${sum}</span></span>`
+    + `<div class="hbtns"><button class="pbtn go" data-p="play" ${busy ? "disabled" : ""}>${busy ? "playing…" : "play a round"}</button></div></div></header>`;
+}
+
+function playPane() {
+  if (!P.data) return `<div class="pnote">${P.loading ? "" : "No games yet: add one in games/."}</div>`;
+  const tabs = ["board", "answers", "rounds"].map((t) => `<button class="tab ${P.tab === t ? "on" : ""}" data-ptab="${t}">${t}</button>`).join("");
+  const extra = P.tab === "rounds" ? playTurnPicker() : "";
+  const body = P.tab === "answers" ? playAnswers() : P.tab === "rounds" ? playRound() : playBoard();
+  return `<div class="ph"><div class="tabs">${tabs}</div>${extra}</div><div class="pbody-p">${body}</div>`;
+}
+
+// board: the goal, and how each player did in the round in view
+function playBoard() {
+  const g = P.data.game;
+  let html = `<div class="pgoal">${esc(g.goal)}</div>`;
+  if (!P.round) return html + `<div class="pnote">No rounds yet.</div>`;
+  const rows = Object.entries(P.round.tally).sort((a, b) => b[1].points - a[1].points);
+  html += `<div class="ph"><span class="pt">tally</span><span class="pv">round ${esc(shortRound(P.roundId))}</span></div>`;
+  html += `<table class="ptally"><tr><th>player</th><th class="num">points</th><th class="num">met</th><th class="num">half</th><th class="num">missed</th><th class="num">judged</th><th class="num">tokens in · out</th><th class="num">time</th></tr>`
+    + rows.map(([p, t]) => `<tr class="${p === P.player ? "on" : ""}" data-p="player" data-v="${esc(p)}"><td>${pname(p)}</td><td class="num">${t.points}</td><td class="num">${t.met}</td><td class="num">${t.half}</td><td class="num">${t.missed}</td>`
+      + `<td class="num">${t.judged} of ${t.turns}</td><td class="num">${t.input_tokens} · ${t.output_tokens}</td><td class="num">${t.seconds.toFixed(1)}s</td></tr>`).join("")
+    + `</table>`;
+  const mine = P.round.tally[P.player];
+  if (mine) {
+    html += `<div class="ph"><span class="pt">by service</span><span class="pv">${pname(P.player)}</span></div>`;
+    html += g.services.map((s) => `<div class="pneed"><span class="q">${esc(s)}</span><span class="a">${mine.services[s] || 0} points</span></div>`).join("");
+  }
+  return html;
+}
+
+// answers: a sample's answer key, need by need, editable in place
+function playAnswers() {
+  const key = P.data.answers[P.sample] || {};
+  return P.data.game.services.map((s) => {
+    const svc = P.data.services[s];
+    const rows = svc.needs.map((n) => `<div class="pneed"><span class="q">${esc(n.ask)}<span class="lv">${esc(n.level)}</span></span>`
+      + `<input class="a" data-p-answer="${esc(s)}/${esc(n.id)}" value="${esc((key[s] || {})[n.id] || "")}" placeholder="not in this sample"></div>`).join("");
+    return `<div class="ph"><span class="pt">${esc(s)}</span><span class="pv">${esc(svc.about)}</span></div>${rows}`;
+  }).join("");
+}
+
+function playTurns() {
+  return P.round ? P.round.turns.filter((t) => t.sample === P.sample && t.player === P.player) : [];
+}
+
+// the round's picker on the sub-bar: which player, which try, read or json
+function playTurnPicker() {
+  if (!P.round) return "";
+  const players = Object.keys(P.round.round.players);
+  const who = players.length > 1 ? players.map((p) => `<button class="ppill ${p === P.player ? "on" : ""}" data-p="player" data-v="${esc(p)}">${pname(p)}</button>`).join("") : "";
+  const tries = playTurns().map((t) => `<button class="ppill ${t.n === P.n ? "on" : ""}" data-p="try" data-v="${t.n}">try ${t.n}</button>`).join("");
+  const show = ["read", "json"].map((s) => `<button class="ppill ${P.show === s ? "on" : ""}" data-p="show" data-v="${s}">${s}</button>`).join("");
+  return `<div class="ppills">${who}${tries}${show}</div>`;
+}
+
+// rounds: one turn's graph as sentences, beside the answer key, with the marks a judge gives
+function playRound() {
+  if (!P.round) return `<div class="pnote">No rounds yet: play one.</div>`;
+  const turn = playTurns().find((t) => t.n === P.n) || playTurns()[0];
+  if (!turn) return `<div class="pnote">No turns for this sample yet.</div>`;
+  let left;
+  if (turn.running) left = `<div class="pnote">Still playing.</div>`;
+  else if (turn.error && !turn.graph) left = `<div class="pnote">Failed: ${esc(turn.error)}</div>`;
+  else if (P.show === "json") left = `<pre class="pjson">${esc(turn.graph ? rows(turn.graph) : "")}</pre>`;
+  else left = turn.sentences.map((g) => `<div class="psubj">${esc(g.subject)}</div>`
+    + g.lines.map(([p, o]) => `<div class="psent">${esc(g.subject)} <span class="p">${esc(p)}</span> ${esc(o)}</div>`).join("")).join("");
+  const key = P.data.answers[P.sample] || {};
+  const v = turn.verdict || { needs: {}, note: "" };
+  const needs = P.data.game.services.flatMap((s) => P.data.services[s].needs
+    .filter((n) => (key[s] || {})[n.id]).map((n) => ({ key: `${s}/${n.id}`, ask: n.ask, answer: key[s][n.id] })));
+  const right = needs.map((n) => `<div class="pneed"><span class="q">${esc(n.ask)}</span><span class="a">${esc(n.answer)}</span>`
+    + `<span></span><span class="pmarks">${["met", "half", "missed"].map((m) => `<button class="pmark ${m} ${v.needs[n.key] === m ? "on" : ""}" data-p="mark" data-k="${esc(n.key)}" data-v="${m}">${m}</button>`).join("")}</span></div>`).join("")
+    + `<textarea class="pverdict-note" data-p-note placeholder="a note on this turn">${esc(v.note || "")}</textarea>`;
+  const counts = turn.graph ? `${turn.graph.nodes.length} nodes · ${turn.graph.edges.length} edges` : "";
+  return `<div class="pcols"><div><div class="ph"><span class="pt">what came back</span><span class="pv">${counts}</span></div>${left}</div>`
+    + `<div><div class="ph"><span class="pt">answer key</span><span class="pv">${v.judge ? `judged by ${esc(v.judge)}` : "not judged"}</span></div>${right}</div></div>`;
+}
+
+// the left rail: games, then what the tab works on
+function playRail() {
+  const rows = (items, on, act) => items.map(([v, n, val]) => `<div class="prow-p ${v === on ? "on" : ""}" data-p="${act}" data-v="${esc(v)}"><span class="n">${esc(n)}</span><span class="v">${esc(val || "")}</span></div>`).join("");
+  let html = `<div class="bar"><span>games</span></div>` + rows(P.games.map((g) => [g.name, g.name, ""]), P.name, "game");
+  if (!P.data) return html;
+  const g = P.data.game;
+  if (P.tab === "rounds") {
+    html += `<div class="plabel">rounds</div>` + rows(P.data.rounds.map((r) => [r, shortRound(r), ""]), P.roundId, "round");
+  } else if (P.tab === "board") {
+    html += `<div class="plabel">services</div>` + rows(g.services.map((s) => [s, s, `${P.data.services[s].needs.length} needs`]), "", "service");
+    html += `<div class="plabel">players</div>` + rows(g.players.map((p) => [p, p, ""]), P.player, "player");
+  }
+  if (P.tab !== "board") {
+    html += `<div class="plabel">samples</div>` + rows(g.samples.map((s) => {
+      const key = P.data.answers[s] || {};
+      // only the answers this game uses: a sample's key can hold answers for other games' services
+      const answered = g.services.reduce((n, sv) => n + Object.values(key[sv] || {}).filter(Boolean).length, 0);
+      return [s, s, `${answered} answers`];
+    }), P.sample, "sample");
+  }
+  return html;
+}
+
+// the right rail: the player in view, as it played in this round (or as it is now)
+function playSheet() {
+  const p = (P.round && P.round.round.players[P.player]) || (P.data && P.data.players[P.player]);
+  let html = `<div class="bar"><span>player</span></div>`;
+  if (!p) return html;
+  const s = p.settings, t = P.round && P.round.tally[P.player];
+  const step = (x) => `${x.model} · ${x.reasoning} · ${x.base}${x.addon ? " + " + x.addon : ""}`;
+  html += `<div class="psheet-head"><div class="nm">${pname(P.player)}</div><div class="note">${esc(p.note || "")}</div></div>`;
+  html += `<div class="pkv"><span class="k">told</span><span class="v">${esc(p.told)}</span><span class="k">transcribe</span><span class="v">${esc(step(s.transcribe))}</span><span class="k">extract</span><span class="v">${esc(step(s.extract))}</span></div>`;
+  if (t) html += `<div class="plabel">this round</div><div class="pkv"><span class="k">points</span><span class="v">${t.points}</span><span class="k">marks</span><span class="v">${t.met} met · ${t.half} half · ${t.missed} missed</span>`
+    + `<span class="k">judged</span><span class="v">${t.judged} of ${t.turns} turns</span><span class="k">tokens</span><span class="v">${t.input_tokens} in · ${t.output_tokens} out</span><span class="k">time</span><span class="v">${t.seconds.toFixed(1)}s</span></div>`;
+  return html;
+}
+
+// a verdict is saved whole: every mark of the turn in view, and its note
+async function playSaveVerdict(change) {
+  const turn = playTurns().find((t) => t.n === P.n) || playTurns()[0];
+  if (!turn) return;
+  const v = turn.verdict || { needs: {}, note: "" };
+  const next = { needs: { ...v.needs }, note: v.note || "" };
+  change(next);
+  turn.verdict = { ...next, judge: "you" };
+  await fetch(`/api/play/rounds/${encodeURIComponent(P.roundId)}/verdict`, {
+    method: "POST", body: JSON.stringify({ player: P.player, run: turn.run, needs: next.needs, note: next.note }) });
+  await playLoadRound();
+  renderPlay();
+}
+
+async function playClick(e) {
+  if (state.workview !== "play") return;
+  const tab = e.target.closest("[data-ptab]");
+  if (tab) { P.tab = tab.dataset.ptab; remember("play:tab", P.tab); return renderPlay(); }
+  const el = e.target.closest("[data-p]");
+  if (!el) return;
+  const v = el.dataset.v;
+  switch (el.dataset.p) {
+    case "game": await playLoad(v); break;
+    case "sample": P.sample = v; remember("play:sample", v); P.n = 1; break;
+    case "player": P.player = v; P.n = 1; break;
+    case "round": P.roundId = v; P.n = 1; await playLoadRound(); break;
+    case "try": P.n = Number(v); break;
+    case "show": P.show = v; break;
+    case "service": break;
+    case "mark": return playSaveVerdict((x) => { x.needs[el.dataset.k] = x.needs[el.dataset.k] === v ? undefined : v; if (!x.needs[el.dataset.k]) delete x.needs[el.dataset.k]; });
+    case "play": {
+      const r = await (await fetch(`/api/play/games/${encodeURIComponent(P.name)}/round`, { method: "POST" })).json();
+      if (r.error) { alert(r.error); return; }
+      await playLoad(P.name); P.roundId = r.round; await playLoadRound(); P.tab = "rounds"; remember("play:tab", "rounds");
+      break;
+    }
+  }
+  renderPlay();
+}
+
+async function playChange(e) {
+  if (state.workview !== "play") return;
+  const a = e.target.closest("[data-p-answer]");
+  if (a) {
+    const [s, n] = a.dataset.pAnswer.split("/");
+    const key = P.data.answers[P.sample] = P.data.answers[P.sample] || {};
+    key[s] = key[s] || {};
+    if (a.value.trim()) key[s][n] = a.value.trim(); else delete key[s][n];
+    await fetch(`/api/play/answers/${encodeURIComponent(P.sample)}`, { method: "POST", body: JSON.stringify({ answers: key }) });
+    $("prail")._html = null; setHTML($("prail"), playRail());
+    return;
+  }
+  if (e.target.closest("[data-p-note]")) playSaveVerdict((x) => { x.note = e.target.value; });
+}
+
+["main", "prail", "psheet"].forEach((id) => {
+  $(id).addEventListener("click", playClick);
+  $(id).addEventListener("change", playChange);
+});
+
+// the page may already be in the play view when this file loads
+if (state.workview === "play") renderAll();

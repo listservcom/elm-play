@@ -1,0 +1,8 @@
+{
+  "about": "follow money in and out of the person's life",
+  "needs": [
+    {"id": "paid", "ask": "who paid whom, and how much?", "level": "kind"},
+    {"id": "for", "ask": "what was it for?", "level": "kind"},
+    {"id": "how", "ask": "how was it paid, and when?", "level": "type"}
+  ]
+}

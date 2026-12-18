@@ -1,0 +1,19 @@
+{
+  "reminders": {
+    "what": "a United States passport, number 082838561",
+    "whose": "Rachel Davis",
+    "due": "it expires on 12 Jan 2031"
+  },
+  "timeline": {
+    "happened": "Rachel Davis was born; the passport was issued",
+    "when": "born 4 Apr 1990; issued 12 Jan 2021",
+    "who": "Rachel Davis, the bearer; the Department of State, the issuer",
+    "to": "the passport was issued to Rachel Davis"
+  },
+  "holdings": {
+    "holds": "a United States passport",
+    "change": "received the passport on 12 Jan 2021",
+    "ids": "passport number 082838561"
+  },
+  "money-flow": {}
+}

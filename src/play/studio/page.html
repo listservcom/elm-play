@@ -8,6 +8,7 @@
 <script src="/ui/cytoscape-fcose.js"></script>
 <link rel="stylesheet" href="/ui/tokens.css">
 <link rel="stylesheet" href="/ui/shell.css">
+<link rel="stylesheet" href="/ui/play.css">
 <style>
   * { box-sizing: border-box; scrollbar-width: none; }
   *::-webkit-scrollbar { display: none; }
@@ -555,7 +556,7 @@
 <body>
 <header id="topbar">
   <div class="topbar-row"><div class="toptitle" id="toptitle"></div>
-    <div class="tabs"><button class="tab" data-view-switch="design">design</button><button class="tab" data-view-switch="run">run</button></div>
+    <div class="tabs"><button class="tab" data-view-switch="design">design</button><button class="tab" data-view-switch="run">run</button><button class="tab" data-view-switch="play">play</button></div>
     <div class="controls"><span data-sweep-slot></span><span data-theme-slot></span></div>
   </div>
 </header>
@@ -581,6 +582,7 @@
   <div class="bar"><span class="ends"><button class="ibtn" id="dpanel" data-icon="panel" title="hide or show tools"></button></span></div>
   <div id="toolslist"></div>
 </aside>
+<aside id="prail"></aside>
 <main id="main">
   <div id="head"></div>
   <div id="cards"></div>
@@ -607,6 +609,7 @@
     <div class="pbody" id="log"><div class="pins" id="pins"></div><div class="lbar" id="lbar"></div><div class="llist" id="llist" data-scroll="log"></div></div>
   </section>
 </aside>
+<aside id="psheet"></aside>
 </div>
 <div id="viewer" class="viewer" hidden><div class="vframe" id="vframe"></div></div>
 
@@ -1296,6 +1299,7 @@ function renderAll() {
   if (window.tipCheck) window.tipCheck();
   drawTop();
   if (state.workview === "design") return renderDesign();
+  if (state.workview === "play") return window.renderPlay && renderPlay(); // views/play.js, which loads last
   const head = $("head"), cards = $("cards"), paneEl = $("pane"), fab = $("fab");
   drawRuns();
   renderRail();
@@ -2153,5 +2157,6 @@ setInterval(async () => {
   window.addEventListener("scroll", hide, true);
 })();
 </script>
+<script src="/views/play.js"></script>
 </body>
 </html>

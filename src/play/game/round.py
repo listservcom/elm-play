@@ -1,0 +1,106 @@
+"""A round: every player of a game plays every sample a few times. Kept in work/rounds/:
+
+    work/rounds/<id>/round.json                  the game, the players as they played, a batch each
+    work/rounds/<id>/verdicts/<player>/<run>.json  a judge's verdict on one turn
+    work/rounds/<id>/report.md                    the round in readable form (see report.py)
+
+Each player plays as one batch, so a turn is an ordinary run in work/runs/ and every view of a
+run works on it. The round only keeps names; how far it got is read from the batches.
+"""
+
+import json
+from collections.abc import Callable
+from datetime import datetime
+from pathlib import Path
+
+from play import batch, runs
+from play.ask import ask
+from play.game import parts
+
+ROUNDS = Path("work/rounds")
+MARKS = ("met", "half", "missed")
+
+
+def start(
+    game_name: str,
+    find_sample: Callable[[str], Path],
+    ask_fn=ask,
+    root: Path = ROUNDS,
+    games: Path = parts.GAMES,
+    batches: Path | None = None,
+) -> str:
+    """Start a round in the background and return its id."""
+    g = parts.game(game_name, games)
+    if not g.players:
+        raise ValueError("the game has no players")
+    if not g.samples:
+        raise ValueError("the game has no samples")
+    for sample in g.samples:  # refuse a missing sample before anything starts
+        find_sample(sample)
+    players = {name: parts.player(name, games) for name in g.players}
+    folder = root / f"{datetime.now().strftime('%Y-%m-%d-%H%M%S')}-{g.name}"
+    folder.mkdir(parents=True)
+    data = {
+        "id": folder.name,
+        "game": g.name,
+        "started": datetime.now().isoformat(timespec="seconds"),
+        "samples": g.samples,
+        "repeats": g.repeats,
+        # the players as they were when they played: a later edit does not change this round
+        "players": {name: p.model_dump(mode="json") for name, p in players.items()},
+        "batches": {},
+    }
+    for name, p in players.items():
+        data["batches"][name] = batch.start(
+            name, g.samples, p.settings, g.repeats, "extract", 2, find_sample, ask_fn, batches
+        )
+    runs.save(folder / "round.json", data)
+    return folder.name
+
+
+def round_ids(root: Path = ROUNDS) -> list[str]:
+    return sorted((p.parent.name for p in root.glob("*/round.json")), reverse=True)
+
+
+def read(round_id: str, root: Path = ROUNDS) -> dict:
+    path = root / Path(round_id).name / "round.json"
+    if not path.exists():
+        raise FileNotFoundError(f"no round called {round_id!r}")
+    return json.loads(path.read_text())
+
+
+def turns(round_id: str, root: Path = ROUNDS, batches: Path | None = None) -> list[dict]:
+    """Every turn of a round so far: player, sample, try number, and its run's state."""
+    data = read(round_id, root)
+    found = []
+    for player, batch_id in data["batches"].items():
+        try:
+            info = batch.info(batch_id, batches)
+        except FileNotFoundError:
+            continue  # the batch was swept away
+        for sample, entry in info["files"].items():
+            for n, r in enumerate(entry["runs"], 1):
+                found.append({"player": player, "sample": sample, "n": n, **r})
+    return found
+
+
+def save_verdict(
+    round_id: str, player: str, run: str, needs: dict[str, str], note: str = "",
+    judge: str = "you", root: Path = ROUNDS,
+) -> None:
+    """Save a judge's verdict on one turn: each need ("service/need") met, half or missed."""
+    for key, mark in needs.items():
+        if mark not in MARKS:
+            raise ValueError(f"{key}: mark it {', '.join(MARKS)}")
+    read(round_id, root)  # the round must exist
+    path = root / Path(round_id).name / "verdicts" / Path(player).name / f"{Path(run).name}.json"
+    runs.save(path, {"judge": judge, "needs": needs, "note": note})
+
+
+def verdicts(round_id: str, root: Path = ROUNDS) -> dict[tuple[str, str], dict]:
+    """The verdicts of a round so far, by (player, run)."""
+    folder = root / Path(round_id).name / "verdicts"
+    return {
+        (path.parent.name, path.stem): json.loads(path.read_text())
+        for path in folder.glob("*/*.json")
+    }

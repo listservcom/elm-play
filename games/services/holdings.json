@@ -1,0 +1,8 @@
+{
+  "about": "keep a list of what the person owns or holds, coming in and going out",
+  "needs": [
+    {"id": "holds", "ask": "what does the person hold or own?", "level": "record"},
+    {"id": "change", "ask": "what came in or went out, and when?", "level": "kind"},
+    {"id": "ids", "ask": "what identifies each thing (a number, a model, a description)?", "level": "type"}
+  ]
+}

@@ -1,0 +1,102 @@
+import json
+import time
+
+import pytest
+
+from play import batch, runs
+from play.game import parts, report, round
+from tests.fakes import fake
+
+
+@pytest.fixture
+def roots(tmp_path, monkeypatch):
+    monkeypatch.setattr(runs, "RUNS", tmp_path / "runs")
+    monkeypatch.setattr(batch, "BATCHES", tmp_path / "batches")
+    samples = tmp_path / "samples"
+    samples.mkdir()
+    (samples / "a.txt").write_text("Maya lent Sam a bike.")
+    (samples / "b.txt").write_text("Sam paid Maya 5.")
+    games = tmp_path / "games"
+
+    def put(path, data):
+        (games / path).parent.mkdir(parents=True, exist_ok=True)
+        (games / path).write_text(json.dumps(data))
+
+    put("trial.json", {"goal": "who lent what", "services": ["holdings"],
+                       "samples": ["a.txt", "b.txt"], "players": ["plain-0.0"], "repeats": 2})
+    put("services/holdings.json", {"about": "what they hold", "needs": [
+        {"id": "holds", "ask": "what do they hold?"}, {"id": "ids", "ask": "what is it?", "level": "type"}]})
+    put("players/plain-0.0.json", {"note": "the baseline"})
+    put("answers/a.txt.json", {"holdings": {"holds": "Sam holds a bike", "ids": ""}})
+    return tmp_path
+
+
+def find_sample(root):
+    def find(name):
+        path = root / "samples" / name
+        if not path.is_file():
+            raise ValueError(f"no sample called {name!r}")
+        return path
+
+    return find
+
+
+def play(roots):
+    rid = round.start("trial", find_sample(roots), fake(), roots / "rounds", roots / "games")
+    for batch_id in round.read(rid, roots / "rounds")["batches"].values():
+        for _ in range(400):
+            if not batch.read_batch(batch_id)["running"]:
+                break
+            time.sleep(0.05)
+    return rid
+
+
+def test_only_needs_with_an_answer_count(roots):
+    g = parts.game("trial", roots / "games")
+    assert [n.id for _, n, _ in parts.needs_for(g, "a.txt", roots / "games")] == ["holds"]
+    assert parts.needs_for(g, "b.txt", roots / "games") == []
+
+
+def test_a_round_plays_every_sample_for_every_player(roots):
+    rid = play(roots)
+    turns = round.turns(rid, roots / "rounds")
+    assert len(turns) == 4  # 2 samples × 2 tries
+    assert {t["player"] for t in turns} == {"plain-0.0"}
+    assert all(not t["running"] for t in turns)
+    # the player is kept as it played
+    assert round.read(rid, roots / "rounds")["players"]["plain-0.0"]["note"] == "the baseline"
+
+
+def test_a_missing_sample_is_refused_before_anything_starts(roots):
+    (roots / "samples" / "b.txt").unlink()
+    with pytest.raises(ValueError):
+        round.start("trial", find_sample(roots), fake(), roots / "rounds", roots / "games")
+    assert not (roots / "rounds").exists()
+
+
+def test_verdicts_add_up_in_the_tally_and_the_report(roots):
+    rid = play(roots)
+    first = next(t for t in round.turns(rid, roots / "rounds") if t["sample"] == "a.txt")
+    round.save_verdict(rid, "plain-0.0", first["run"], {"holdings/holds": "half"}, "close", root=roots / "rounds")
+    t = report.tally(rid, roots / "rounds", roots / "games")["plain-0.0"]
+    assert (t["points"], t["half"], t["judged"], t["turns"]) == (5, 1, 1, 4)
+    text = report.write(rid, roots / "rounds", roots / "games")
+    assert "Verdict (you): holdings/holds half" in text and "Note: close" in text
+    assert (roots / "rounds" / rid / "report.md").exists()
+
+
+def test_a_bad_mark_is_refused(roots):
+    rid = play(roots)
+    with pytest.raises(ValueError):
+        round.save_verdict(rid, "plain-0.0", "x", {"holdings/holds": "great"}, root=roots / "rounds")
+
+
+def test_sentences_read_any_graph():
+    from play.graph import read_graph
+
+    g = read_graph('{"nodes": [{"id": "n1", "l": "Maya"}, {"id": "n2", "l": "bike"}, {"id": "n3", "l": "alone"}],'
+                   ' "edges": [{"id": "e1", "s": "n1", "t": "n2", "l": "lent"}]}')
+    assert report.sentences(g) == [
+        {"subject": "Maya", "lines": [("lent", "bike")]},
+        {"subject": "alone", "lines": []},
+    ]
