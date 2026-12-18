@@ -112,14 +112,14 @@ const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyV
 const SETTINGS = [
   { key: "layout", label: "layout", options: [["spaced", "spaced"], ["compact", "compact"], ["rings", "rings"]] },
   { key: "nodeSize", label: "node size", options: [["small", "small"], ["medium", "medium"], ["large", "large"]] },
-  { key: "nodeColor", label: "node colour", options: [["accent", "accent"], ["orange", "orange"], ["green", "green"], ["red", "red"]] },
+  { key: "nodeColor", label: "node colour", options: [["accent", "accent"], ["green", "green"], ["red", "red"]] },
   { key: "labelSize", label: "label size", options: [["small", "small"], ["medium", "medium"], ["large", "large"]] },
   { key: "labelFade", label: "label fade", options: [["always", "always"], ["zoomed", "zoomed out"], ["far", "far out"]] },
 ];
 const NODE_PX = { small: 10, medium: 16, large: 22 };
 const LABEL_PX = { small: 9, medium: 10, large: 12 };
 const FADE_PX = { always: 0, zoomed: 8, far: 12 }; // a label hides when its drawn size is below this
-const NODE_COLOUR = { accent: "--accent", orange: "--orange", green: "--green", red: "--red" };
+const NODE_COLOUR = { accent: "--accent", green: "--green", red: "--red" };
 
 function graphStyle() {
   const s = state.set;
@@ -130,7 +130,7 @@ function graphStyle() {
       "label": labelOf, "text-wrap": "wrap", "text-max-width": 150, "font-size": LABEL_PX[s.labelSize],
       "min-zoomed-font-size": FADE_PX[s.labelFade],
       "text-valign": "bottom", "text-margin-y": 5, "color": cssVar("--soft"), "text-opacity": 0.8,
-      "background-color": cssVar(NODE_COLOUR[s.nodeColor]), "width": NODE_PX[s.nodeSize], "height": NODE_PX[s.nodeSize], "opacity": "mapData(support, 0, 1, 0.3, 1)",
+      "background-color": cssVar(NODE_COLOUR[s.nodeColor] || "--accent"), "width": NODE_PX[s.nodeSize], "height": NODE_PX[s.nodeSize], "opacity": "mapData(support, 0, 1, 0.3, 1)",
       "overlay-opacity": 0, "active-bg-opacity": 0 } },
     { selector: ".dim", style: { "opacity": 0.12 } },
     { selector: ".ghost", style: { "background-opacity": 0, "border-width": 1.5, "border-style": "dashed", "border-color": cssVar("--red"), "color": cssVar("--red"), "text-opacity": 1 } },
@@ -142,9 +142,8 @@ function graphStyle() {
       "target-arrow-shape": "triangle", "curve-style": "bezier", "opacity": "mapData(support, 0, 1, 0.3, 1)",
       "overlay-opacity": 0, "active-bg-opacity": 0 } },
     // the selected item and the ghosts come after the general rules, so their colours win over the edge defaults
-    // a selected node keeps its own colour and gets a ring in the ink colour, so it shows whatever the node colour is
-    { selector: "node.picked", style: { "border-width": 3, "border-style": "solid", "border-color": cssVar("--ink"), "border-opacity": 1 } },
-    // a selected edge turns orange
+    // orange is the highlight: a selected node and a selected edge both turn orange
+    { selector: "node.picked", style: { "background-color": cssVar("--orange") } },
     { selector: "edge.picked", style: { "line-color": cssVar("--orange"), "target-arrow-color": cssVar("--orange") } },
     { selector: "edge.ghost", style: { "line-style": "dashed", "line-color": cssVar("--red"), "target-arrow-color": cssVar("--red") } },
   ];

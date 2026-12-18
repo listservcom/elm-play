@@ -38,5 +38,9 @@ in code yet. When a word changes, change it here first.
 | doc | a file in `docs/` that says how things are now: the studio, the backend, the policies, the words |
 | set | a named group of samples, kept in `work/sets/` |
 | batch | one run of a set: its samples, one settings choice, its history kept in `work/batches/` |
+| service | something we might do for the person, like reminders or money flow; see [game.md](game.md) |
+| need | one thing a service must know to work |
+| distance | how many of a service's needs a graph can't answer |
+| move | one change, one run, one look, in the game |
 | log | the saved events of a run or batch: what started, each call, anything wrong |
 | batch limit | how many model calls a batch may have in flight at once, across all its samples |

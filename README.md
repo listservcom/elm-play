@@ -59,7 +59,7 @@ src/play/runs.py          runs: run the steps, save the folder, list, delete
 src/play/studio/          the studio: a small server and one page
 src/play/ask/             asking a model (OpenAI or Anthropic)
 src/play/cli.py           the play command
-docs/                     the guides: studio, play, policies, names
+docs/                     the guides: studio, play, policies, names, the game
 examples/                 invented samples, safe to share
 work/runs/                one folder per run (ignored by git)
 ```
