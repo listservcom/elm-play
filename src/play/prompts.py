@@ -5,7 +5,7 @@
 
 A variant has a stable id, which references use, and a name, unique within its section, which people and
 file names use. Renaming changes the name and the file, never the id. Old versions from before this layout
-live under prompts/<tool>/_archive/ and are not read. See notes/55-prompt-layout.md.
+live under prompts/<tool>/_archive/ and are not read. See docs/play.md (Prompts).
 """
 
 import json

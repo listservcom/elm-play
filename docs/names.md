@@ -22,7 +22,7 @@ in code yet. When a word changes, change it here first.
 | section | a named part of a prompt's storage: `prompts/<step>/<section>/`, with an index and one file per variant |
 | variant | one prompt text in a section: a file `<name>.md`, listed in the section's `index.json` |
 | variant id | a stable id for a variant (`v_` plus hex), kept when the variant is renamed; references use it |
-| variant note | free text about a variant, kept in its index entry (not a `note` in `notes/`) |
+| variant note | free text about a variant, kept in its index entry |
 | prompts used | the variant id and name of each base and add-on a run used, per step: `prompts_used` in `summary.json` |
 | base | the stable part of a prompt: the `base` section |
 | add-on | the one small piece on top of a base, chosen per run (or none): a variant in the `addon` section |
@@ -35,7 +35,7 @@ in code yet. When a word changes, change it here first.
 | problem | something in a graph that looks wrong, like an edge to a missing node |
 | work | the folder for everything runs make; git ignores it; delete it to start fresh |
 | studio | the page in your browser for looking at runs (`play studio`) |
-| note | what we tried and saw at a stage, in `notes/` |
+| doc | a file in `docs/` that says how things are now: the studio, the backend, the policies, the words |
 | set | a named group of samples, kept in `work/sets/` |
 | batch | one run of a set: its samples, one settings choice, its history kept in `work/batches/` |
 | log | the saved events of a run or batch: what started, each call, anything wrong |

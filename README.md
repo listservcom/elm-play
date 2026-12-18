@@ -59,9 +59,9 @@ src/play/runs.py          runs: run the steps, save the folder, list, delete
 src/play/studio/          the studio: a small server and one page
 src/play/ask/             asking a model (OpenAI or Anthropic)
 src/play/cli.py           the play command
-notes/                    one note per stage: what we tried and saw
+docs/                     the guides: studio, play, policies, names
 examples/                 invented samples, safe to share
 work/runs/                one folder per run (ignored by git)
 ```
 
-Words are defined in [NAMES.md](NAMES.md). Stages are in [notes/](notes/).
+Words are defined in [names.md](docs/names.md). The guides are in [docs/](docs/).
