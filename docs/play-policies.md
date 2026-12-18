@@ -35,8 +35,8 @@ changes, change it here first, then the code. Agents read this with [agents.md](
   when a module, a file or a route changes.
 - This file holds the decisions. Add a rule here when a decision should shape later work.
 - [names.md](names.md) holds the words.
-- The numbered files in this folder are the history of the project, stage by stage. Do not add new
-  numbered files. Put what changed into the doc it belongs to.
+- [notes.md](notes.md) keeps the decisions, lessons and open items from the project's history. Put a new
+  decision into the policies or the guide it belongs to, and an open item into notes.md.
 
 ## Runs and their records
 

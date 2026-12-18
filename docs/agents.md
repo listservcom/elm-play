@@ -15,7 +15,7 @@ most.
 - Add only what a sample needs now. No security, migrations or edge cases.
 - Plain language in code, comments, docs and messages.
 - Keys come from the environment. Everything a run makes goes in `work/`, which git ignores.
-- Do not add a numbered note in `docs/`. Update the doc the change belongs to: `studio.md` for the UI,
+- Do not add a new note file. Update the doc the change belongs to: `studio.md` for the UI,
   `play.md` for the backend, `play-policies.md` for a rule that later work should follow, `names.md`
   for a word.
 - When a change replaces something a doc describes, update the doc in the same change.
