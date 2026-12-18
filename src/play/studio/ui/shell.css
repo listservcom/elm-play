@@ -4,8 +4,9 @@
 .wshell { position: relative; display: flex; flex: 1; min-width: 0; min-height: 0; container-type: inline-size; }
 .wmain { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .wrail { width: 0; flex: none; min-height: 0; overflow: hidden; background: var(--side);
-         border-left: 1px solid var(--line); transition: width .22s ease; }
-.wshell[data-rail="open"] > .wrail { width: var(--rail-w); }
+         transition: width .22s ease; }
+/* the rail's line is drawn only while it is open: a closed rail leaves no line at the shell's edge */
+.wshell[data-rail="open"] > .wrail { width: var(--rail-w); border-left: 1px solid var(--line); }
 .wrail-inner { width: var(--rail-w); height: 100%; display: flex; flex-direction: column; min-height: 0; }
 /* the rail's own title row: the same height and indents as a pane header */
 .rail-head { display: flex; align-items: center; justify-content: space-between; flex: none; height: var(--hdr-h);

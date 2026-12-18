@@ -83,7 +83,8 @@ function promptPanel(tool, detail = false) {
   ].filter(Boolean).join("");
   const bar = `<div class="ptabs"><div class="tabs">${tabs}${edited}</div><div class="controls">${controls}</div></div>`;
   // the notes rail belongs to the base or add-on in view, so it is not offered on full
-  const shell = (main) => workShellHTML({ main, rail: notesRailHTML(tool), open: state.notesRail && onVariant });
+  // the notes are in the right rail now, so the prompt's own work shell has no rail
+  const shell = (main) => workShellHTML({ main, rail: "", open: false });
   if (part === "full") {
     // unsaved edits are not sent, so the full prompt says so rather than showing them
     const c = state.settings[tool];
