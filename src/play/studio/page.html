@@ -41,7 +41,11 @@
   body[data-view="design"] #drail { display: flex; width: 290px; flex: none; flex-direction: column; background: var(--side); }
   body[data-view="design"] #drail.collapsed { width: 52px; }
   body[data-view="design"] #drail .bar { padding: 0 10px 0 12px; }
-  body[data-view="design"] #drail.collapsed #toolslist { display: none; }
+  /* the tools show as their cards when the design rail is open, and as their icons when it is closed */
+  #toolslist .tool-icons { display: none; }
+  body[data-view="design"] #drail.collapsed #toolslist .tool-cards { display: none; }
+  body[data-view="design"] #drail.collapsed #toolslist .tool-icons { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px 0; }
+  #toolslist .tool-icons .ico.on { color: var(--accent); }
   body[data-view="design"] #rail { display: none !important; }
   body[data-view="design"] #sgear { display: none; }
   /* the design view keeps the right rail as part of the shell: it holds the prompt's notes, or an empty note.
@@ -86,9 +90,9 @@
   .kv { border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; text-decoration: underline dotted var(--edge); text-underline-offset: 3px; }
   .kv:hover { color: var(--accent); }
   .fchips { padding: 8px var(--in) 0; }
-  .fchip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 10px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); font-size: 12px; }
-  .fx { border: 0; background: none; color: inherit; cursor: pointer; font: inherit; padding: 0 4px; }
-  .fx:hover { color: var(--ink); }
+  /* the filter chip is the control that clears the filter: a click on it clears */
+  .fchip { display: inline-flex; align-items: center; border: 0; cursor: pointer; font: inherit; padding: 2px 10px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); font-size: 12px; }
+  .fchip:hover { color: var(--ink); }
   .ibtn { border: 0; background: none; color: var(--soft); padding: 6px; border-radius: 8px; display: flex; }
   .ibtn:hover { background: var(--hover); color: var(--ink); }
   .ibtn.on { background: none; color: var(--accent); }
@@ -752,16 +756,17 @@ $("topbar").addEventListener("click", (e) => {
 
 /* the rail can be hidden to give the run more room */
 // the design view: the tools in the left rail, and the chosen tool's settings in the workspace
+const TOOL_ICONS = { read: "file-text", compress: "minimize-2", transcribe: "scan-text", extract: "waypoints" };
 function renderDesign() {
   const tool = state.designTool, p = TOOLS.find((x) => x.key === tool);
   $("fab").hidden = true;
   // the tools as the workflow's cards: the setting each one uses now, and the selected tool marked
-  setHTML($("toolslist"), TOOLS.map((t) => {
+  setHTML($("toolslist"), `<div class="tool-cards">${TOOLS.map((t) => {
     const text = t.key === "read" ? "text" : state.settings[t.key] ? settingText(t.key, state.settings[t.key]) : "";
     return `<div class="full-row" data-design-tool="${t.key}"><div class="tool full ${t.key === tool ? "on" : ""}">`
       + `<div class="n">tool ${t.n}</div><div class="t">${t.t} <span class="d">(${t.d})</span></div>`
       + `<div class="v"><span class="vs">${esc(text)}</span></div></div></div>`;
-  }).join(""));
+  }).join("")}</div><div class="tool-icons">${TOOLS.map((t) => iconButton(TOOL_ICONS[t.key], "m", `data-design-tool="${t.key}" title="${esc(t.t)}"`, t.key === tool ? "on" : "")).join("")}</div>`);
   // transcribe and extract have a prompt; the prompt and config tabs sit in the header
   const hasPrompt = tool === "transcribe" || tool === "extract";
   const tabs = hasPrompt
@@ -1442,7 +1447,7 @@ function graphPanes(g) {
     nodes = g.nodes.filter((n) => parties.has(n.id));
   } else if (selEdge) nodes = g.nodes.filter((n) => n.id === selEdge.source || n.id === selEdge.target);
   const chips = pick ? `edges of ${pick}` : kv ? `${kv.key}: ${kv.value}` : selEdge ? `ends of ${selEdge.id}` : "";
-  const chipRow = chips ? `<div class="fchips"><span class="fchip">${esc(chips)}<button class="fx" data-clear-filter title="clear the filter">×</button></span></div>` : "";
+  const chipRow = chips ? `<div class="fchips"><button class="fchip" data-clear-filter title="clear the filter">${esc(chips)}</button></div>` : "";
   const nodeRows = nodes.map((n) => `<div class="item${tight ? " tight" : ""}${sel.kind === "node" && sel.id === n.id ? " sel" : ""}"><div class="eline">${ref(n.id)}${tight ? inline(n, ["id", "seen"]) : ""}${seen(n)}</div>${tight ? "" : fields(n, ["id", "seen"])}</div>`).join("");
   const edgeRows = edges.map((e) => `<div class="item${tight ? " tight" : ""}${sel.kind === "edge" && sel.id === e.id ? " sel" : ""}"><div class="eline"><button class="eid" data-edge="${esc(e.id)}">${esc(e.id)}</button>${ref(e.source)}<span class="arrow">→</span>${ref(e.target)}${tight ? inline(e, ["id", "source", "target", "seen"], true) : ""}${seen(e)}</div>${tight ? "" : fields(e, ["id", "source", "target", "seen"], true)}</div>`).join("");
   const nodesCount = nodes.length !== g.nodes.length ? `${nodes.length} of ${g.nodes.length}` : String(g.nodes.length);

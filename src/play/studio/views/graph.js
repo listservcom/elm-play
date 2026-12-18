@@ -4,7 +4,7 @@
 // the graph's views: json, drawn, panes (one slot each, ghosts keep the places when the graph is not shown)
 function graphModes(on) {
   const ghost = `<span class="slot ghost"></span>`;
-  const modes = [["json", "braces", "json"], ["panes", "columns", "panes"], ["drawn", "network", "graph"]];
+  const modes = [["json", "braces", "json"], ["panes", "columns", "panes"], ["drawn", "graph-star", "graph"]];
   return on ? modes.map(([m, ic, tip]) => `<button class="slot ${state.show === m ? "on" : ""}" data-show="${m}" title="${tip}">${icon(ic)}</button>`).join("") : ghost.repeat(3);
 }
 
