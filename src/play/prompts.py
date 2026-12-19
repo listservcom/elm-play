@@ -9,12 +9,14 @@ live under prompts/<tool>/_archive/ and are not read. See docs/play.md (Prompts)
 """
 
 import json
+import logging
 import re
 import secrets
 from datetime import UTC, datetime
 from pathlib import Path
 
 PROMPTS = Path("prompts")
+log = logging.getLogger("play.prompts")
 
 
 def _root(root: Path | None) -> Path:
@@ -58,9 +60,46 @@ def folders(tool: str, root: Path | None = None) -> list[str]:
 
 
 def index(tool: str, section: str, root: Path | None = None) -> dict[str, dict]:
+    """The section's variants by id. The .md files are the source of truth: see _sync."""
     root = _root(root)
     path = _dir(tool, section, root) / "index.json"
-    return json.loads(path.read_text()) if path.exists() else {}
+    idx = json.loads(path.read_text()) if path.exists() else {}
+    return _sync(tool, section, idx, root)
+
+
+def _sync(tool: str, section: str, idx: dict, root: Path) -> dict:
+    """Make the index match the folder. A .md with no entry gets one: a new id, its file name as the name, and
+    its modification time as created_at, set once (so the oldest base stays the oldest). An entry whose file is
+    gone is dropped, with a warning, rather than failing. Nothing else in the index changes."""
+    d = _dir(tool, section, root)
+    if not d.is_dir():
+        return idx
+    changed = False
+    on_disk = {path.name: path for path in d.glob("*.md")}
+    for vid in list(idx):
+        if idx[vid]["file"] not in on_disk:
+            log.warning("%s/%s: %s (%s) has no file %s, so it is dropped from the index",
+                        tool, section, idx[vid]["name"], vid, idx[vid]["file"])
+            del idx[vid]
+            changed = True
+    listed = {e["file"] for e in idx.values()}
+    for file, path in sorted(on_disk.items()):
+        if file in listed:
+            continue
+        try:
+            name = _check_name(path.stem)
+        except ValueError:
+            log.warning("%s/%s: %s has a name that can't be used, so it is not read", tool, section, file)
+            continue
+        if any(e["name"].casefold() == name.casefold() for e in idx.values()):
+            log.warning("%s/%s: %s has the same name as another variant, so it is not read", tool, section, file)
+            continue
+        stamp = datetime.fromtimestamp(path.stat().st_mtime, UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+        idx[_new_id(idx)] = {"name": name, "file": file, "notes": "", "created_at": stamp, "updated_at": stamp}
+        changed = True
+    if changed:
+        _save_index(tool, section, idx, root)
+    return idx
 
 
 def _save_index(tool: str, section: str, data: dict, root: Path) -> None:
@@ -251,7 +290,8 @@ def check(tool: str, root: Path | None = None) -> list[str]:
             problems.append(f"{tool}/{folder} is a folder but not a section of {tool}")
     for section in folders(tool, root):
         d = _dir(tool, section, root)
-        idx = index(tool, section, root)
+        raw = d / "index.json"  # as written, before index() brings it into line with the folder
+        idx = json.loads(raw.read_text()) if raw.exists() else {}
         listed = {e["file"] for e in idx.values()}
         for vid, e in idx.items():
             if not (d / e["file"]).exists():
