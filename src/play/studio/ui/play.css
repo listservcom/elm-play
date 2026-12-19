@@ -52,7 +52,11 @@ textarea.pgoal.pedit { min-height: 64px; }
 .psheet-head input.note { font-size: 12px; color: var(--soft); margin-top: 2px; padding: 2px 0; }
 .padd .n { color: var(--soft); }
 .pnew { width: 100%; border: 0; border-bottom: 1px solid var(--accent); background: transparent; font: inherit; font-size: 13px; color: var(--ink); padding: 1px 0; outline: 0; }
-.psetup { display: grid; grid-template-columns: 82px 1fr; gap: 10px; align-items: baseline; padding: 7px var(--indent-r) 7px var(--in); border-bottom: 1px solid var(--line); font-size: 13px; }
+/* the setup rows keep their room with margins and gaps, not padding: each chip sits clear of the rule above and below */
+.psetup { display: grid; grid-template-columns: 82px 1fr; column-gap: 10px; align-items: baseline; border-bottom: 1px solid var(--line); font-size: 13px; }
+.psetup > * { margin-block: 7px; }
+.psetup > .k { margin-left: var(--in); }
+.psetup > .pills { margin-right: var(--indent-r); }
 .psetup .k { color: var(--soft); font-size: 12px; }
 .psetup .pills { display: flex; flex-wrap: wrap; gap: 4px; }
 .pnum { width: 64px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--ink); font: inherit; font-size: 12px; padding: 2px 6px; }
@@ -102,8 +106,6 @@ textarea.pgoal.pedit { min-height: 64px; }
 .pverdict-note { width: calc(100% - 2 * var(--in)); margin: 10px var(--in); border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--ink); font: inherit; font-size: 13px; padding: 6px 8px; resize: vertical; min-height: 54px; }
 
 /* a graph as sentences, grouped by subject */
-.pcols { display: grid; grid-template-columns: 1fr 1fr; }
-.pcols > div + div { border-left: 1px solid var(--line); }
 .psubj { font-size: 11px; color: var(--soft); padding: 12px var(--in) 2px; }
 .psent { padding: 2px var(--in); font-size: 13px; }
 .psent .p { color: var(--soft); }
@@ -142,21 +144,22 @@ textarea.pgoal.pedit { min-height: 64px; }
 
 /* the rounds view: two columns, each with its header fixed and its body scrolling with no bar showing */
 .pbody-p.fill { overflow: hidden; display: flex; flex-direction: column; }
-.pbody-p.fill .pcols { flex: 1; min-height: 0; }
-.pcol { display: flex; flex-direction: column; min-height: 0; }
-.pcol + .pcol { border-left: 1px solid var(--line); }
+.pbody-p.fill .body[data-split] { flex: 1; min-height: 0; }
+.pcol { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .pcol > .ph { flex: none; }
 .pscroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; }
 .pscroll::-webkit-scrollbar { display: none; }
 
 /* the answer key: a full-width row per need (question, right answer, what the judge says is missing),
    and at its right a rail of three dots, met, half, missed from the top; the mark given is filled */
-.pq { display: grid; grid-template-columns: 1fr auto; gap: 16px; align-items: start; padding: 12px var(--indent-r) 12px var(--in); border-bottom: 1px solid var(--line); }
+.pq { display: grid; grid-template-columns: 1fr auto; gap: 16px; align-items: start; padding: 12px var(--indent-r) 12px var(--in); border-bottom: 1px solid color-mix(in srgb, var(--line), var(--edge)); }
 .pqtext { display: grid; gap: 4px; min-width: 0; }
 .pq .q { color: var(--ink); font-size: 13px; }
 .pq .a { color: var(--soft); font-size: 13px; }
-.pq .pmiss { color: var(--ink); font-size: 12px; padding-left: 10px; border-left: 2px solid var(--line); }
-.pdots { display: flex; flex-direction: column; gap: 6px; padding: 2px 4px; }
+.pjudge { margin-top: 6px; padding: 6px 10px; border-radius: 6px; background: var(--hover); color: var(--ink); font-size: 12px; font-style: italic; line-height: 1.5; }
+.pjudge-note { margin: 14px var(--in); }
+.pfilter { display: flex; gap: 6px; align-items: center; }
+.pdots { display: flex; flex-direction: row; justify-content: flex-end; gap: 6px; padding: 2px 0; margin-top: 1px; }
 .pdot { width: 12px; height: 12px; border-radius: 50%; padding: 0; border: 1px solid var(--edge); background: transparent; cursor: pointer; }
 .pdot:hover { border-color: var(--ink); }
 .pdot.ro { cursor: default; }
@@ -193,3 +196,7 @@ textarea.pgoal.pedit { min-height: 64px; }
 .pkind.flips { background: var(--warn-soft); color: var(--warn); }
 .ppromote { border-bottom: 1px solid var(--line); background: var(--hover); }
 .ppromote .psetup { border-bottom: 0; }
+
+/* a judge's delete: quiet until it is armed, then red */
+.pdeljudge { margin: 14px var(--in); }
+.ppill.armed { color: var(--red); }

@@ -15,6 +15,7 @@ const P = {
   lib: { services: [], players: [], samples: [], played: [] },  // what a game can use
   service: "",         // the service open in the board's editor
   adding: "",          // game | service | player: a new one being named in the rail
+  keyFilter: ["met", "half", "missed"],  // the answer key's marks in view: a header dot is filled while its marks show
   judge: remembered("play:judge", "you"),  // whose verdicts and scores are in view: you, or a model judge
   turnInfo: null,      // the run of the turn in view, as the run view reads a run: for the tool cards
   clearArmed: "",      // a round whose × was pressed once: the second press clears it
@@ -87,6 +88,7 @@ function renderPlay() {
     const turn = playTurn();
     if (turn && turn.full) drawGraph(turn.full);
   }
+  applySplits();
   // the rails open and close like the other views' rails, and remember it
   $("prail").classList.toggle("collapsed", remembered("play:lrail", "open") !== "open");
   $("psheet").classList.toggle("collapsed", remembered("play:rrail", "open") !== "open");
@@ -338,7 +340,9 @@ function playTurnPicker() {
   const who = players.length > 1 ? players.map((p) => `<button class="ppill ${p === P.player ? "on" : ""}" data-p="player" data-v="${esc(p)}">${pname(p)}</button>`).join("") : "";
   const judges = `<span class="psep"></span>${playJudgePills()}`;
   const tries = playTurns().map((t) => `<button class="ppill ${t.n === P.n ? "on" : ""}" data-p="try" data-v="${t.n}">try ${t.n}</button>`).join("");
-  const show = ["read", "graph", "json"].map((s) => `<button class="ppill ${P.show === s ? "on" : ""}" data-p="show" data-v="${s}">${s}</button>`).join("");
+  // the same icons the rest of the studio uses for these: the file for read, the drawn graph, and braces for json
+  const showIcons = { read: "text-align-justify", graph: "graph-star", json: "braces" };
+  const show = Object.entries(showIcons).map(([s, ic]) => `<button class="slot ${P.show === s ? "on" : ""}" data-p="show" data-v="${s}" title="${s}" aria-label="${s}">${icon(ic)}</button>`).join("");
   return `<div class="ppills">${who}${tries}${show}${judges}</div>`;
 }
 
@@ -361,22 +365,24 @@ function playRound() {
     .filter((n) => (key[s] || {})[n.id]).map((n) => ({ key: `${s}/${n.id}`, ask: n.ask, answer: key[s][n.id] })));
   // one full-width row per need: the question, the right answer, the judge's word on what is missing;
   // the marks are a rail of dots at the right, met, half, missed from the top
-  const right = needs.map((n) => {
+  const shown = needs.filter((n) => P.keyFilter.length === 3 || P.keyFilter.includes(v.needs[n.key]));
+  const right = shown.map((n) => {
     const mark = v.needs[n.key];
     const missing = mark && mark !== "met" && (v.missing || {})[n.key];
     const dots = ["met", "half", "missed"].map((m) => mine
       ? `<button class="pdot ${m} ${mark === m ? "on" : ""}" data-p="mark" data-k="${esc(n.key)}" data-v="${m}" title="${m}" aria-label="${m}"></button>`
       : `<span class="pdot ro ${m} ${mark === m ? "on" : ""}" title="${m}"></span>`).join("");
     return `<div class="pq"><div class="pqtext"><div class="q">${esc(n.ask)}</div><div class="a">${esc(n.answer)}</div>`
-      + (missing ? `<div class="pmiss">${esc(missing)}</div>` : "") + `</div><div class="pdots">${dots}</div></div>`;
+      + (missing ? `<div class="pjudge">${esc(missing)}</div>` : "") + `</div><div class="pdots">${dots}</div></div>`;
   }).join("")
     + (mine ? `<textarea class="pverdict-note" data-p-note placeholder="a note on this turn">${esc(v.note || "")}</textarea>`
-      : `<div class="pnote">${esc(v.note || "")}</div>`);
+      : `<div class="pjudge pjudge-note">${esc(v.note || "")}</div>`);
   const counts = turn.graph ? `${turn.graph.nodes.length} nodes · ${turn.graph.edges.length} edges` : "";
-  return `<div class="pcols">`
-    + `<div class="pcol"><div class="ph"><span class="pt">what came back</span><span class="pv">${counts}</span></div><div class="pscroll">${left}</div></div>`
-    + `<div class="pcol"><div class="ph"><span class="pt">answer key</span><span class="pv">${playJudgeState(v)}</span></div><div class="pscroll">${right}</div></div>`
-    + `</div>`;
+  // the two columns are the studio's split: the same sash, and the width is remembered
+  const filter = ["met", "half", "missed"].map((m) => `<button class="pdot ${m} ${P.keyFilter.includes(m) ? "on" : ""}" data-p="keyfilter" data-v="${m}" title="show ${m}" aria-label="show ${m}"></button>`).join("");
+  return split("play:rounds",
+    `<div class="pcol"><div class="ph"><span class="pt">what came back</span><span class="pv">${counts}</span></div><div class="pscroll">${left}</div></div>`,
+    `<div class="pcol"><div class="ph"><span class="pt">answer key</span><span class="pfilter">${filter}</span><span class="pv">${playJudgeState(v)}</span></div><div class="pscroll">${right}</div></div>`);
 }
 
 // beside the answer key: who judged this turn, and for a model judge, a button to judge the round
@@ -414,12 +420,15 @@ function playRail() {
     html += `<div class="plabel">players</div>` + rows(P.lib.players.map((p) => [p, p, P.lib.played.includes(p) ? "played" : ""]), P.player, "player") + adder("player");
   }
   if (P.tab === "answers" || P.tab === "rounds") {
-    html += `<div class="plabel">samples</div>` + rows(g.samples.map((s) => {
+    // each sample has a × to take it out of the game; its answers stay, and the board's pills add it back
+    html += `<div class="plabel">samples</div>` + g.samples.map((s) => {
       const key = P.data.answers[s] || {};
       // only the answers this game uses: a sample's key can hold answers for other games' services
       const answered = g.services.reduce((n, sv) => n + Object.values(key[sv] || {}).filter(Boolean).length, 0);
-      return [s, s, `${answered} answers`];
-    }), P.sample, "sample");
+      return `<div class="prow-p ${s === P.sample ? "on" : ""}" data-p="sample" data-v="${esc(s)}">`
+        + `<span class="n">${esc(s)}</span><span class="v">${answered} answers</span>`
+        + `<button class="px" data-p="dropsample" data-v="${esc(s)}" title="take this sample out of the game (its answers stay)" aria-label="take ${esc(s)} out of the game">×</button></div>`;
+    }).join("");
   }
   return html;
 }
@@ -518,6 +527,9 @@ function playJudgeSheet() {
       + settingRow("judge.reasoning", "reasoning", j.reasoning, optionPills(pick("reasoning", "text"), LEVELS.map((l) => [l, l]), j.reasoning))
       + settingRow("judge.temperature", "temperature", optionLabel(tempOpts, temp), optionPills(pick("temperature", "temp"), tempOpts, temp), why ? ` <span class="note">not sent</span>` : "")
       + `</div>` + (why ? `<div class="pnote">${esc(why)}.</div>` : "");
+    // a judge that has not judged can be deleted: the first press arms it, the second, within 4 seconds, deletes
+    const armed = P.clearArmed === "judge:" + name;
+    html += `<div class="pdeljudge"><button class="ppill ${armed ? "armed" : ""}" data-p="deljudge" data-v="${esc(name)}">${armed ? "delete judge?" : "delete judge"}</button></div>`;
   }
   // what its calls cost: this turn's, then the whole round's
   const turn = P.tab === "rounds" ? playTurn() : null;
@@ -620,6 +632,7 @@ async function playClick(e) {
     case "service": await playOpenService(v); P.tab = "board"; break;
     case "closeservice": P.service = ""; break;
     case "add": P.adding = v; renderPlay(); { const i = $("prail").querySelector("[data-p-new]"); if (i) i.focus(); } return;
+    case "dropsample": return playSaveGame((g) => { g.samples = g.samples.filter((x) => x !== v); });
     case "pick": return playSaveGame((g) => { const k = el.dataset.k; g[k] = g[k].includes(v) ? g[k].filter((x) => x !== v) : [...g[k], v]; });
     case "addneed": return playSaveService((s) => {
       const taken = new Set(s.needs.map((n) => n.id));
@@ -667,6 +680,20 @@ async function playClick(e) {
       P.judge = r.judge; remember("play:judge", r.judge);
       return playSaveGame((g) => { g.judge = r.judge; });
     }
+    case "deljudge": {
+      if (P.clearArmed !== "judge:" + v) {
+        P.clearArmed = "judge:" + v; clearTimeout(P.clearTimer);
+        P.clearTimer = setTimeout(() => { P.clearArmed = ""; renderPlay(); }, 4000);
+        break;
+      }
+      P.clearArmed = "";
+      const r = await post(`/api/play/judges/${enc(v)}/delete`);
+      if (r.error) { alert(r.error); break; }
+      // the game no longer has a model judge: the verdicts that were made stay with the judge they came from
+      if (P.judge === v) { P.judge = "you"; remember("play:judge", "you"); }
+      await playLoad(P.name);
+      break;
+    }
     case "clear": {
       if (P.clearArmed !== v) {  // the first press arms it; the second, within 4 seconds, clears
         P.clearArmed = v; clearTimeout(P.clearTimer);
@@ -682,6 +709,13 @@ async function playClick(e) {
     }
     case "lrail": remember("play:lrail", $("prail").classList.contains("collapsed") ? "open" : "closed"); break;
     case "rrail": remember("play:rrail", $("psheet").classList.contains("collapsed") ? "open" : "closed"); break;
+    case "keyfilter": {
+      // a header dot is filled while its marks show; the last filled dot stays on, so the key never empties
+      const on = P.keyFilter.includes(v);
+      if (on && P.keyFilter.length === 1) return;
+      P.keyFilter = on ? P.keyFilter.filter((m) => m !== v) : [...P.keyFilter, v];
+      break;
+    }
     case "mark": return playSaveVerdict((x) => { x.needs[el.dataset.k] = x.needs[el.dataset.k] === v ? undefined : v; if (!x.needs[el.dataset.k]) delete x.needs[el.dataset.k]; });
     case "stop":
       await fetch(`/api/play/rounds/${encodeURIComponent(P.roundId)}/stop`, { method: "POST" });
@@ -732,6 +766,7 @@ async function playCreate(kind, name) {
   const body = kind === "game" ? { game: { goal: "", services: [], samples: [], players: [], repeats: 3 } }
     : kind === "service" ? { service: { about: "", needs: [] } }
     : { player: { note: "", told: "nothing", settings: structuredClone(state.settings) } };
+  if (kind === "player") body.create = true;  // the server refuses a name that is taken
   const r = await post(`/api/play/${kind}s/${enc(name)}`, body);
   if (r.error) { alert(r.error); return renderPlay(); }
   if (kind === "game") await playLoad(name);

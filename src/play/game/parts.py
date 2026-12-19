@@ -129,12 +129,37 @@ def judge(name: str, root: Path = GAMES) -> Judge:
                  prompt=prompt.read_text().strip() if prompt.exists() else "")
 
 
-def save_judge(j: Judge, judged: bool, root: Path = GAMES) -> None:
+def _same_judge(a: Judge, b: Judge) -> bool:
+    return (a.model, a.reasoning, a.temperature, a.prompt) == (b.model, b.reasoning, b.temperature, b.prompt)
+
+
+def save_judge(j: Judge, judged: bool, root: Path = GAMES, create: bool = False) -> None:
     """Save a judge's settings (its prompt stays in <judge>.md). One that has judged is never changed: make the
-    next version instead, so every verdict stays true to who gave it."""
+    next version instead, so every verdict stays true to who gave it. A new judge needs a free name, and no
+    judge may take another's settings and prompt."""
     if judged:
         raise ValueError(f"{j.name} has judged, so it can't change: make a new version")
-    _write(root / "judges" / f"{new_name(j.name)}.json", j.model_dump(mode="json", exclude={"name", "prompt"}))
+    name = new_name(j.name)
+    if create and (root / "judges" / f"{name}.json").exists():
+        raise ValueError(f"there is already a judge called {name}")
+    for other in judge_names(root):
+        if other != name and _same_judge(judge(other, root), j):
+            raise ValueError(f"{other} already has these settings and prompt: change one, or make a version")
+    _write(root / "judges" / f"{name}.json", j.model_dump(mode="json", exclude={"name", "prompt"}))
+
+
+def delete_judge(name: str, judged: bool, root: Path = GAMES) -> None:
+    """Delete a judge's settings and prompt. One that has judged stays: its verdicts name it. A game that used
+    it is left with no model judge (you judge)."""
+    name = _clean(name)
+    if judged:
+        raise ValueError(f"{name} has judged, so it stays: its verdicts name it")
+    for g in game_names(root):
+        gm = game(g, root)
+        if gm.judge == name:
+            save_game(gm.model_copy(update={"judge": ""}), root)
+    for ext in (".json", ".md"):
+        (root / "judges" / f"{name}{ext}").unlink(missing_ok=True)
 
 
 def next_judge(name: str, root: Path = GAMES) -> str:
@@ -148,7 +173,8 @@ def next_judge(name: str, root: Path = GAMES) -> str:
         new = f"{stem}{sep}{major}.{minor}"
         if new not in taken:
             break
-    save_judge(old.model_copy(update={"name": new}), False, root)
+    # a copy on purpose: it may match the judge it came from, until it is changed
+    _write(root / "judges" / f"{new}.json", old.model_dump(mode="json", exclude={"name", "prompt"}))
     (root / "judges" / f"{new}.md").write_text(old.prompt + "\n")
     return new
 
@@ -180,10 +206,27 @@ def save_service(s: Service, root: Path = GAMES) -> None:
     _write(root / "services" / f"{new_name(s.name)}.json", s.model_dump(exclude={"name"}))
 
 
-def save_player(p: Player, played: bool, root: Path = GAMES) -> None:
-    """Save a player. One that has played in a round is never changed: make the next version instead."""
+def _same_player(a: Player, b: Player) -> bool:
+    return a.told == b.told and a.settings.model_dump() == b.settings.model_dump()
+
+
+def save_player(p: Player, played: bool, root: Path = GAMES, create: bool = False) -> None:
+    """Save a player. One that has played in a round is never changed: make the next version instead. A new
+    player needs a free name, and no player may take another's settings: the same configuration twice is one
+    player, kept once."""
     if played:
         raise ValueError(f"{p.name} has played, so it can't change: make a new version")
+    name = new_name(p.name)
+    if create and (root / "players" / f"{name}.json").exists():
+        raise ValueError(f"there is already a player called {name}")
+    for other in player_names(root):
+        if other != name and _same_player(player(other, root), p):
+            raise ValueError(f"{other} already has these settings: change one, or make a version")
+    _write(root / "players" / f"{name}.json", p.model_dump(mode="json", exclude={"name"}))
+
+
+def copy_player(p: Player, root: Path = GAMES) -> None:
+    """Write a player's next version: a copy on purpose, so it may match the one it came from."""
     _write(root / "players" / f"{new_name(p.name)}.json", p.model_dump(mode="json", exclude={"name"}))
 
 

@@ -220,16 +220,18 @@
 
   /* the primaries: natural pigments, the same in light and dark. Marks use them: met, half, missed */
   :root {
-    --green: #2E8B57;   /* sea green */
-    --yellow: #FADA5E;  /* naples yellow */
-    --red: #C8102E;     /* cadmium red */
-    --blue: #0047AB;    /* cobalt */
+    --green: #006e1f;
+    --yellow: #D2B447;
+    --red: #B8142F;
+    --blue: #0047AB;
   }
 
   /* layout: the indents and fixed heights every view uses */
   :root {
     --indent-l: 14px;   /* left indent of a bar or header */
     --indent-r: 8px;   /* right indent of a bar or header */
+    --in: 18px;         /* the indent of content: a row, a card, a body's text */
+    --mono: var(--font-mono);
     --bar-h: 42px;      /* top bars */
     --hdr-h: 36px;      /* top headers: the rails' and the workspace's, which line up */
     --hdr-ctl: calc(var(--hdr-h) - 8px);  /* a button in a top header: 4px clear above and below */

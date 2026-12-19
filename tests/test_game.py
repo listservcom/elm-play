@@ -140,6 +140,26 @@ def test_a_stopped_round_starts_no_more_turns(roots):
     assert round.stop(rid, roots / "rounds") is False  # nothing left to stop
 
 
+def test_a_new_player_or_judge_cannot_take_a_name_or_settings_already_in_use(roots):
+    games = roots / "games"
+    parts.save_player(parts.Player(name="a-0.0", told="record"), False, games, create=True)
+    with pytest.raises(ValueError, match="already a player called a-0.0"):
+        parts.save_player(parts.Player(name="a-0.0", note="x"), False, games, create=True)
+    # the same settings under another name is the same player: refused, and the first one stays
+    with pytest.raises(ValueError, match="a-0.0 already has these settings"):
+        parts.save_player(parts.Player(name="b-0.0", told="record"), False, games, create=True)
+    assert "b-0.0" not in parts.player_names(games) and "a-0.0" in parts.player_names(games)
+    (games / "judges").mkdir(exist_ok=True)
+    (games / "judges" / "j-0.0.json").write_text('{"model": "gpt-6-luna"}')
+    (games / "judges" / "j-0.0.md").write_text("Judge it.")
+    with pytest.raises(ValueError, match="already has these settings"):
+        parts.save_judge(parts.Judge(name="k-0.0", model="gpt-6-luna", prompt="Judge it."), False, games, create=True)
+    with pytest.raises(ValueError, match="already a judge called j-0.0"):
+        parts.save_judge(parts.judge("j-0.0", games), False, games, create=True)
+    parts.save_judge(parts.Judge(name="k-0.0", model="gpt-6-luna", prompt="Keep it."), False, games, create=True)
+    assert parts.judge_names(games) == ["j-0.0", "k-0.0"]
+
+
 def test_a_player_that_has_played_cannot_change_but_gets_a_next_version(roots):
     play(roots)
     games = roots / "games"
@@ -149,7 +169,7 @@ def test_a_player_that_has_played_cannot_change_but_gets_a_next_version(roots):
         parts.save_player(p, played=True, root=games)
     name = parts.next_version("plain-0.0", games)
     assert name == "plain-0.1"
-    parts.save_player(p.model_copy(update={"name": name, "note": "next"}), played=False, root=games)
+    parts.copy_player(p.model_copy(update={"name": name, "note": "next"}), root=games)
     assert parts.player("plain-0.1", games).note == "next"
     assert parts.next_version("plain-0.0", games) == "plain-0.2"
 
@@ -249,6 +269,22 @@ def test_a_judge_sends_its_temperature_and_the_verdict_records_what_went(roots):
     v = next(iter(round.verdicts(rid, "j-0.0", roots / "rounds").values()))
     assert v["call"]["model"] == "gpt-6-luna" and v["call"]["asked_temperature"] == 0.3
     assert {"input_tokens", "output_tokens", "seconds", "temperature"} <= set(v["call"])
+
+
+def test_a_judge_can_be_deleted_unless_it_has_judged(roots):
+    games = roots / "games"
+    (games / "judges").mkdir()
+    (games / "judges" / "j-0.0.json").write_text('{"model": "gpt-6-luna"}')
+    (games / "judges" / "j-0.0.md").write_text("Judge it.")
+    (games / "judges" / "k-0.0.json").write_text('{"model": "gpt-6-luna"}')
+    (games / "judges" / "k-0.0.md").write_text("Keep it.")
+    parts.save_game(parts.Game(name="g", goal="g", services=[], samples=[], players=[], judge="j-0.0"), games)
+    with pytest.raises(ValueError, match="stays"):
+        parts.delete_judge("k-0.0", True, games)
+    parts.delete_judge("j-0.0", False, games)
+    assert parts.judge_names(games) == ["k-0.0"]
+    assert not (games / "judges" / "j-0.0.md").exists()
+    assert parts.game(next(iter(parts.game_names(games))), games).judge == ""
 
 
 def test_a_judge_that_has_judged_is_versioned_not_changed(roots):

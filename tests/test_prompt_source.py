@@ -51,11 +51,11 @@ def test_an_entry_whose_file_is_gone_is_dropped_not_an_error(own_prompts, caplog
 
     d = own_prompts / "extract" / "base"
     idx = json.loads((d / "index.json").read_text())
-    idx["v_gone00"] = {"name": "graph-this-document", "file": "graph-this-document.md", "notes": "",
+    idx["v_gone00"] = {"name": "old-prompt", "file": "old-prompt.md", "notes": "",
                        "created_at": "2020-01-01T00:00:00Z", "updated_at": "2020-01-01T00:00:00Z"}
     (d / "index.json").write_text(json.dumps(idx))
     names = [v["name"] for v in prompts.variants("extract", "base", own_prompts)]
-    assert "graph-this-document" not in names and "0.0" in names
+    assert "old-prompt" not in names and "0.0" in names
     assert "v_gone00" not in json.loads((d / "index.json").read_text())
-    assert "graph-this-document" in caplog.text
+    assert "old-prompt" in caplog.text
     assert prompts.default_base("extract", own_prompts) == "0.0"

@@ -17,6 +17,7 @@
     POST /api/play/answers/<sample>         save a sample's answer key
     POST /api/play/judges/<judge>           save a judge's settings, if it has not judged yet: {judge}
     POST /api/play/judges/<judge>/version   copy a judge to its next version: {"judge": new name}
+    POST /api/play/judges/<judge>/delete    delete a judge, if it has not judged
     GET  /api/play/games/<game>/learned/<judge>  the need-by-player grid, the findings noticed in that judge's verdicts, and those kept
     POST /api/play/learned/keep             keep a finding in games/learned.md: {text}
     POST /api/play/learned/drop             take a kept finding out: {text}
@@ -72,12 +73,13 @@ def post(path: str, body: dict) -> object:
         parts.save_service(parts.Service(**(body.get("service") or {}) | {"name": p[1]}))
         return {"saved": p[1]}
     if len(p) == 2 and p[0] == "players":
-        parts.save_player(parts.Player(**(body.get("player") or {}) | {"name": p[1]}), p[1] in round.played())
+        parts.save_player(parts.Player(**(body.get("player") or {}) | {"name": p[1]}), p[1] in round.played(),
+                          create=bool(body.get("create")))
         return {"saved": p[1]}
     if len(p) == 3 and p[0] == "players" and p[2] == "version":
         old = parts.player(p[1])
         name = parts.next_version(p[1])
-        parts.save_player(old.model_copy(update={"name": name}), False)
+        parts.copy_player(old.model_copy(update={"name": name}))
         return {"player": name}
     if len(p) == 3 and p[0] == "rounds" and p[2] == "clear":
         return {"cleared": round.clear(p[1])}
@@ -97,6 +99,9 @@ def post(path: str, body: dict) -> object:
         return {"saved": p[1]}
     if len(p) == 3 and p[0] == "judges" and p[2] == "version":
         return {"judge": parts.next_judge(p[1])}
+    if len(p) == 3 and p[0] == "judges" and p[2] == "delete":
+        parts.delete_judge(p[1], p[1] in round.judged())
+        return {"deleted": p[1]}
     if len(p) == 2 and p[0] == "answers":
         parts.save_answers(p[1], body.get("answers", {}))
         return {"saved": True}
