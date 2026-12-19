@@ -30,7 +30,9 @@ body[data-view="play"] #prail.collapsed, body[data-view="play"] #psheet.collapse
 .prow-p .v { margin-left: auto; font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .prow-p:hover { background: var(--hover); }
 .prow-p.on { background: var(--accent-soft); color: var(--ink); }
-.plabel { font-size: 11px; color: var(--soft); padding: 14px var(--in) 4px; }
+.plabel { display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: var(--soft); padding: 14px var(--indent-r) 4px var(--in); }
+.pplus { border: 0; background: none; color: var(--soft); font: inherit; font-size: 16px; line-height: 1; cursor: pointer; padding: 0 4px; }
+.pplus:hover { color: var(--ink); }
 .plabel:first-child { padding-top: 10px; }
 
 /* the workspace */
@@ -42,7 +44,8 @@ body[data-view="play"] #prail.collapsed, body[data-view="play"] #psheet.collapse
 .pbtn:disabled { opacity: .5; cursor: default; }
 .ppills { display: flex; gap: 4px; margin-left: auto; }
 .ppill { border: 0; border-radius: 99px; background: var(--tile); color: var(--glyph); font: inherit; font-size: 12px; padding: 1px 10px; cursor: pointer; }
-.ppill.on { background: var(--accent-soft); color: var(--accent); }
+/* a selected chip is filled in the ink colour, so it can't be mistaken for an open one */
+.ppill.on { background: var(--accent); color: var(--paper); }
 
 /* editing in place: quiet fields that look like text until you work in them */
 .pedit { display: block; width: 100%; border: 0; background: transparent; font: inherit; color: inherit; resize: vertical; }
@@ -84,8 +87,14 @@ textarea.pgoal.pedit { min-height: 64px; }
 .pturn .st { font-size: 12px; color: var(--soft); }
 .pturn .st.playing { color: var(--accent); }
 .pturn .st.failed { color: var(--red); }
-.psteps { display: inline-flex; gap: 4px; }
-.pstep { border-radius: 99px; background: var(--tile); color: var(--glyph); font-size: 11px; padding: 0 8px; }
+/* the steps a turn has reached read as a trail, not as buttons: reached steps are quiet text, the one running is ink */
+.pstep { color: var(--soft); font-size: 12px; }
+.pstep.now { color: var(--ink); }
+.pstep.bad { color: var(--red); }
+.parrow { color: var(--edge); font-size: 12px; margin: 0 4px; }
+.psteps { display: inline-flex; align-items: baseline; }
+.pthead { color: var(--soft); font-size: 11px; cursor: default; }
+.pthead:hover { background: none; }
 .pstep.now { background: var(--accent-soft); color: var(--accent); animation: tool-pulse 1.6s ease-in-out infinite; }
 .pstep.bad { background: var(--red-soft); color: var(--red); }
 

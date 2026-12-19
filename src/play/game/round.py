@@ -22,6 +22,23 @@ ROUNDS = Path("work/rounds")
 MARKS = ("met", "half", "missed")
 
 
+def _settled(p: parts.Player) -> parts.Player:
+    """A player whose base or add-on names a prompt that is no longer in prompts/ runs the oldest base instead, as
+    a player with no base does, and the add-on is left out. The round records what each player ran."""
+    s = p.settings.model_copy(deep=True)
+    for tool in ("transcribe", "extract"):
+        st = getattr(s, tool)
+        try:
+            prompts.compose(tool, st.base, None)
+        except FileNotFoundError:
+            st.base = prompts.default_base(tool)
+        try:
+            prompts.compose(tool, st.base, st.addon)
+        except FileNotFoundError:
+            st.addon = None
+    return p.model_copy(update={"settings": s})
+
+
 def start(
     game_name: str,
     find_sample: Callable[[str], Path],
@@ -38,14 +55,14 @@ def start(
         raise ValueError("the game has no samples")
     for sample in g.samples:  # refuse a missing sample before anything starts
         find_sample(sample)
-    players = {name: parts.player(name, games) for name in g.players}
-    for name, p in players.items():  # refuse a prompt that is gone before anything starts
+    players = {name: _settled(parts.player(name, games)) for name in g.players}
+    for name, p in players.items():  # a prompt that is still missing after settling is a broken prompts folder
         for tool in ("transcribe", "extract"):
             s = getattr(p.settings, tool)
             try:
                 prompts.compose(tool, s.base, s.addon)
             except FileNotFoundError as e:
-                raise ValueError(f"player {name}: {e}. Fix games/players/{name}.json") from None
+                raise ValueError(f"player {name}: {e}") from None
     folder = root / f"{datetime.now().strftime('%Y-%m-%d-%H%M%S')}-{g.name}"
     folder.mkdir(parents=True)
     data = {

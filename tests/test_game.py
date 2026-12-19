@@ -3,7 +3,7 @@ import time
 
 import pytest
 
-from play import batch, runs
+from play import batch, prompts, runs
 from play.game import judge, parts, report, round, score
 from tests.fakes import fake
 
@@ -102,11 +102,12 @@ def test_sentences_read_any_graph():
     ]
 
 
-def test_a_player_with_a_missing_prompt_is_refused_before_anything_starts(roots):
+def test_a_player_with_a_missing_prompt_runs_the_oldest_base_and_the_round_says_so(roots):
     (roots / "games" / "players" / "plain-0.0.json").write_text(json.dumps({"settings": {"extract": {"base": "gone"}}}))
-    with pytest.raises(ValueError, match="player plain-0.0: .*gone"):
-        round.start("trial", find_sample(roots), fake(), roots / "rounds", roots / "games")
-    assert not (roots / "rounds").exists()
+    rid = round.start("trial", find_sample(roots), fake(), roots / "rounds", roots / "games")
+    recorded = json.loads((roots / "rounds" / rid / "round.json").read_text())
+    base = recorded["players"]["plain-0.0"]["settings"]["extract"]["base"]
+    assert base == prompts.default_base("extract") and base != "gone"
 
 
 def test_a_finished_round_is_not_running(roots):

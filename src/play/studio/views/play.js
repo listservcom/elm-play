@@ -244,7 +244,8 @@ function playWeights() {
 // the game's setup: what it plays with, picked from what there is
 function playSetup() {
   const g = P.data.game;
-  const pick = (kind, all, mine) => all.map((x) => `<button class="ppill ${mine.includes(x) ? "on" : ""}" data-p="pick" data-k="${kind}" data-v="${esc(x)}">${esc(x)}</button>`).join("");
+  // every name the game holds gets a chip, even one the library no longer lists: it can always be taken out
+  const pick = (kind, all, mine) => [...new Set([...all, ...mine])].map((x) => `<button class="ppill ${mine.includes(x) ? "on" : ""}" data-p="pick" data-k="${kind}" data-v="${esc(x)}">${esc(x)}</button>`).join("");
   const row = (label, pills) => `<div class="psetup"><span class="k">${label}</span><span class="pills">${pills}</span></div>`;
   return `<div class="ph"><span class="pt">setup</span><span class="pv">click to add or take out</span></div>`
     + row("services", pick("services", P.lib.services, g.services))
@@ -297,7 +298,7 @@ function playSteps(t) {
   return `<span class="psteps">${(t.steps || []).filter((s) => STEPS.includes(s)).map((s, i, all) => {
     const now = t.running && i === all.length - 1, bad = !t.running && s === failed;
     return `<span class="pstep ${now ? "now" : ""} ${bad ? "bad" : ""}">${s}</span>`;
-  }).join("")}</span>`;
+  }).join('<span class="parrow">›</span>')}</span>`;
 }
 
 // the round's progress: every turn, the steps it has reached, its time; a click opens it
@@ -311,7 +312,8 @@ function playProgress() {
       + `<span class="st ${state_}">${state_}</span><span class="v">${time}</span></div>`;
   }).join("");
   const waiting = left ? `<div class="pturn wait"><span class="n">${left} more turn${left === 1 ? "" : "s"} waiting to start</span></div>` : "";
-  return `<div class="ph"><span class="pt">progress</span><span class="pv">${turns.filter((t) => !t.running).length} of ${P.round.planned} done</span></div>${rowsHTML}${waiting}`;
+  const head = `<div class="pturn pthead"><span>sample · try</span><span>player</span><span>steps reached</span><span>state</span><span class="v">time</span></div>`;
+  return `<div class="ph"><span class="pt">this round</span><span class="pv">${turns.filter((t) => !t.running).length} of ${P.round.planned} turns finished</span></div>${head}${rowsHTML}${waiting}`;
 }
 
 // answers: a sample's answer key, need by need, editable in place
@@ -405,19 +407,20 @@ function playRail() {
   const rows = (items, on, act) => items.map(([v, n, val]) => `<div class="prow-p ${v === on ? "on" : ""}" data-p="${act}" data-v="${esc(v)}"><span class="n">${esc(n)}</span><span class="v">${esc(val || "")}</span></div>`).join("");
   // the toggle sits at the left of the header, like the run view's list
   // a quiet "+ new" row, or, while naming one, an input in its place
-  const adder = (kind) => P.adding === kind
-    ? `<div class="prow-p"><input class="pnew" data-p-new="${kind}" placeholder="${kind === "player" ? "a name like events-0.0" : "a name"}" autofocus></div>`
-    : `<div class="prow-p padd" data-p="add" data-v="${kind}"><span class="n">+ new ${kind}</span></div>`;
+  const adding = (kind) => P.adding === kind
+    ? `<div class="prow-p"><input class="pnew" data-p-new="${kind}" placeholder="${kind === "player" ? "a name like events-0.0" : "a name"}" autofocus></div>` : "";
+  // a section's label, with a quiet + at the right to add one
+  const label = (text, kind) => `<div class="plabel"><span>${text}</span><button class="pplus" data-p="add" data-v="${kind}" title="new ${kind}" aria-label="new ${kind}">+</button></div>`;
   let html = `<div class="bar"><span class="ends"><button class="ibtn" data-p="lrail" title="hide or show the list">${icon("panel")}</button></span></div>`
-    + `<div class="plabel">games</div>` + rows(P.games.map((g) => [g.name, g.name, ""]), P.name, "game") + adder("game");
+    + label("games", "game") + adding("game") + rows(P.games.map((g) => [g.name, g.name, ""]), P.name, "game");
   if (!P.data) return html;
   const g = P.data.game;
   if (P.tab === "rounds") {
     html += `<div class="plabel">rounds</div>` + P.data.rounds.map((r) => `<div class="prow-p ${r === P.roundId ? "on" : ""}" data-p="round" data-v="${esc(r)}">`
       + `<span class="n">${esc(shortRound(r))}</span><button class="px ${P.clearArmed === r ? "armed" : ""}" data-p="clear" data-v="${esc(r)}" title="${P.clearArmed === r ? "press again to clear its tries" : "clear this round and its tries"}">${P.clearArmed === r ? "clear?" : "×"}</button></div>`).join("");
   } else if (P.tab === "board") {
-    html += `<div class="plabel">services</div>` + rows(P.lib.services.map((s) => [s, s, g.services.includes(s) ? "in game" : ""]), P.service, "service") + adder("service");
-    html += `<div class="plabel">players</div>` + rows(P.lib.players.map((p) => [p, p, P.lib.played.includes(p) ? "played" : ""]), P.player, "player") + adder("player");
+    html += label("services", "service") + adding("service") + rows(P.lib.services.map((s) => [s, s, g.services.includes(s) ? "in game" : ""]), P.service, "service");
+    html += label("players", "player") + adding("player") + rows(P.lib.players.map((p) => [p, p, P.lib.played.includes(p) ? "played" : ""]), P.player, "player");
   }
   if (P.tab === "answers" || P.tab === "rounds") {
     // each sample has a × to take it out of the game; its answers stay, and the board's pills add it back
