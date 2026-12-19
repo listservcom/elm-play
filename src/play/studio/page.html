@@ -92,13 +92,13 @@
   .rsec.fill { flex: 1 1 auto; max-height: none; }
   #stepslist { display: flex; flex-direction: column; }
   .rsteps { flex: none; }
-  .rdetail { flex: 1; min-height: 0; padding: 8px var(--in); }
+  .rdetail { flex: 1; min-height: 0; padding: 8px var(--indent-l); }
   .bar { display: flex; align-items: center; justify-content: space-between; height: var(--hdr-h); box-sizing: border-box; padding: 0 var(--indent-r) 0 var(--indent-l);
          padding: 0 10px 0 12px; border-bottom: 1px solid var(--line); }
   .bar h1 { font-size: 15px; margin: 0; letter-spacing: .02em; }
   .kv { border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; text-decoration: underline dotted var(--edge); text-underline-offset: 3px; }
   .kv:hover { color: var(--accent); }
-  .fchips { padding: 8px var(--in) 0; }
+  .fchips { padding: 8px var(--indent-l) 0; }
   /* the filter chip is the control that clears the filter: a click on it clears */
   .fchip { display: inline-flex; align-items: center; border: 0; cursor: pointer; font: inherit; padding: 2px 10px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); font-size: 12px; }
   .fchip:hover { color: var(--ink); }
@@ -130,7 +130,7 @@
   .ibtn { position: relative; }
   .ibtn .dot { position: absolute; top: 5px; right: 5px; margin: 0; width: 6px; height: 6px; }
   #head header { position: relative; }
-  .infopop { position: absolute; right: var(--in); top: calc(100% - 4px); z-index: 5; width: min(540px, 80vw);
+  .infopop { position: absolute; right: var(--indent-l); top: calc(100% - 4px); z-index: 5; width: min(540px, 80vw);
              background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px;
              box-shadow: 0 8px 24px var(--shadow); font-size: 12.5px; }
   .infopop .when { color: var(--soft); font-size: 12px; }
@@ -191,7 +191,7 @@
             border: 1px solid var(--line); overflow: auto; }
   .vframe img { display: block; width: 100%; max-width: 760px; height: auto; margin: 0 auto; }
   /* pages: as wide as the column allows, up to 760px; height follows the page's proportions */
-  .pdfpages { max-width: 760px; margin: 0 auto; padding: 14px var(--in) 30px; box-sizing: border-box;
+  .pdfpages { max-width: 760px; margin: 0 auto; padding: 14px var(--indent-l) 30px; box-sizing: border-box;
               display: flex; flex-direction: column; gap: 14px; }
   .pdfpages canvas { display: block; width: 100%; height: auto; border: 1px solid var(--line); background: var(--card); }
   .vframe pre { margin: 0; padding: 16px; font: 13px/1.6 var(--mono); white-space: pre-wrap; }
@@ -213,7 +213,7 @@
   .run:hover .x { opacity: 1; }
   .run .x:hover { color: var(--ink); background: var(--card); }
   .run .x:disabled { opacity: 0; }
-  .empty, .nothing { color: var(--soft); padding: 18px var(--in); }
+  .empty, .nothing { color: var(--soft); padding: 18px var(--indent-l); }
   aside.collapsed { width: 52px; }
   /* collapsed: the header stays a row with the same padding, so the toggle does not move;
      only the icons after it go */
@@ -275,7 +275,7 @@
   .lbar .ibtn.lv-error.on { color: var(--red); }
   .lbar .ibtn.lv-warn.on { color: var(--warn); }
   .llist { flex: 1; min-height: 0; overflow-y: auto; font: 12px/1.55 var(--mono); padding: 4px 0 10px; }
-  .ll { display: flex; gap: 14px; padding: 1px var(--in); white-space: nowrap; }
+  .ll { display: flex; gap: 14px; padding: 1px var(--indent-l); white-space: nowrap; }
   .ll .lt { color: var(--soft); }
   .ll .lw { width: 130px; flex: none; overflow: hidden; text-overflow: ellipsis; color: var(--soft); }
   .ll .ls { width: 74px; flex: none; color: var(--soft); }
@@ -299,7 +299,7 @@
 
   /* the steps: four cards in one flush row */
   .steps { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid var(--line); }
-  .tool { position: relative; padding: 10px 14px 10px var(--in); border-right: 1px solid var(--line);
+  .tool { position: relative; padding: 10px 14px 10px var(--indent-l); border-right: 1px solid var(--line);
           box-shadow: inset 0 -2px 0 transparent; cursor: pointer; }
   .tool:last-child { border-right: 0; }
   .tool:hover { background: var(--hover); }
@@ -355,7 +355,7 @@
   .ph .pslot { width: var(--sub-ctl); height: var(--sub-ctl); flex: none; }
   .pbody { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   .issues .hl { background: var(--warn-soft); border-radius: 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
-  .col pre { margin: 0; padding: 14px var(--in) 30px; font: 12.5px/1.55 var(--mono); white-space: pre-wrap;
+  .col pre { margin: 0; padding: 14px var(--indent-l) 30px; font: 12.5px/1.55 var(--mono); white-space: pre-wrap;
              overflow: auto; flex: 1; }
   #graph { flex: 1; min-height: 0; position: relative; }
   .gtip { position: absolute; z-index: 2; pointer-events: none; transform: translate(-50%, -100%);
@@ -366,9 +366,9 @@
   .gmenu button { display: block; border: 0; background: transparent; color: var(--ink); font: 12px var(--mono); padding: 4px 8px; border-radius: 4px; cursor: pointer; }
   .gmenu button:hover { background: var(--tile-hover); }
   .list { flex: 1; min-height: 0; overflow-y: auto; }
-  .item { padding: 12px var(--in); border-bottom: 1px solid var(--line); font-size: 13px; line-height: 1.5; }
+  .item { padding: 12px var(--indent-l); border-bottom: 1px solid var(--line); font-size: 13px; line-height: 1.5; }
   .item .fld { color: var(--soft); font-size: 12px; white-space: pre-wrap; word-break: break-word; }
-  .item.tight { padding: 5px var(--in); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .item.tight { padding: 5px var(--indent-l); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .item.tight .eline { display: inline-flex; flex-wrap: nowrap; }
   .item.tight .tx { color: var(--soft); font-size: 12px; margin-left: 6px; }
   .item.tight .seen { margin-left: 8px; }
@@ -385,7 +385,7 @@
   .ref { border: 0; background: none; padding: 0; font: inherit; color: var(--ink); cursor: pointer; }
   .ref.dim { color: var(--soft); }
   .ref.on { color: var(--ink); font-weight: 600; }
-  .imgs { overflow: auto; flex: 1; padding: 14px var(--in) 30px; display: flex; flex-direction: column; gap: 18px; }
+  .imgs { overflow: auto; flex: 1; padding: 14px var(--indent-l) 30px; display: flex; flex-direction: column; gap: 18px; }
   .pbody pre + .imgs { flex: none; padding-top: 0; }
   figure { margin: 0 auto; width: 100%; max-width: 760px; }
   figure img { display: block; width: 100%; max-width: 760px; height: auto; border: 1px solid var(--line); background: var(--side); }
@@ -415,7 +415,7 @@
     .wshell[data-rail="open"] > .wrail .wrail-inner { width: 100%; }
   }
   .nrow { padding: 8px 0; border-bottom: 1px solid var(--line); }
-  .nname { padding: 0 var(--in); font-weight: 500; font-size: 13px; }
+  .nname { padding: 0 var(--indent-l); font-weight: 500; font-size: 13px; }
   .nlabel { color: var(--soft); font-weight: 400; font-size: 12px; margin-right: 8px; }
   .editor.flush { padding-top: 0; }
   .editor.flush .ptabs { top: 0; }
@@ -426,7 +426,7 @@
   .nnote { font-size: 12px; line-height: 1.4; color: var(--ink); white-space: pre-wrap; padding: 6px var(--indent-r) 6px var(--indent-l); border-bottom: 1px solid var(--line); outline: none; }
   .nnote:focus { background: var(--hover); }
   .nlist .empty { padding: 6px var(--indent-r) 6px var(--indent-l); font-size: 12px; color: var(--soft); }
-  .vpop { position: absolute; left: var(--in); top: 100%; z-index: 6; margin-top: 4px; min-width: 220px;
+  .vpop { position: absolute; left: var(--indent-l); top: 100%; z-index: 6; margin-top: 4px; min-width: 220px;
           display: flex; flex-direction: column; gap: 2px; padding: 6px; background: var(--card);
           border: 1px solid var(--line); border-radius: 8px; }
   .vitem { text-align: left; border: 0; background: none; color: var(--ink); font: inherit; padding: 7px 10px; border-radius: 6px; }
@@ -487,7 +487,7 @@
   .fab[hidden] { display: none; }
   .fab .ic { width: 22px; height: 22px; }
   .full-row { border-bottom: 1px solid var(--line); }
-  .full-row .tool.full { position: relative; padding: 12px 52px 12px var(--in); min-height: 82px; cursor: pointer; }
+  .full-row .tool.full { position: relative; padding: 12px 52px 12px var(--indent-l); min-height: 82px; cursor: pointer; }
   .full-row .tool.full .n { color: var(--soft); font-size: 12px; }
   .full-row .tool.full .t { font-weight: 500; }
   .full-row .tool.full .t .d { color: var(--soft); font-weight: 400; font-size: 12px; }

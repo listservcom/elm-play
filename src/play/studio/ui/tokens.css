@@ -230,7 +230,6 @@
   :root {
     --indent-l: 14px;   /* left indent of a bar or header */
     --indent-r: 8px;   /* right indent of a bar or header */
-    --in: 18px;         /* the indent of content: a row, a card, a body's text */
     --mono: var(--font-mono);
     --bar-h: 42px;      /* top bars */
     --hdr-h: 36px;      /* top headers: the rails' and the workspace's, which line up */
