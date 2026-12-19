@@ -71,6 +71,11 @@ def played(root: Path = ROUNDS) -> set[str]:
     return {name for rid in round_ids(root) for name in read(rid, root).get("players", {})}
 
 
+def judged(root: Path = ROUNDS) -> set[str]:
+    """The model judges that have judged in any round: they don't change any more."""
+    return {p.name for p in root.glob("*/verdicts/*") if p.is_dir() and p.name != "you"}
+
+
 def round_ids(root: Path = ROUNDS) -> list[str]:
     return sorted((p.parent.name for p in root.glob("*/round.json")), reverse=True)
 
@@ -154,7 +159,7 @@ def turns(round_id: str, root: Path = ROUNDS, batches: Path | None = None) -> li
 def save_verdict(
     round_id: str, player: str, run: str, needs: dict[str, str], note: str = "",
     judge: str = "you", root: Path = ROUNDS, used: list[str] | None = None,
-    missing: dict[str, str] | None = None,
+    missing: dict[str, str] | None = None, call: dict | None = None,
 ) -> None:
     """Save a judge's verdict on one turn: each need ("service/need") met, half or missed, a note, and
     (from a model judge) the ids of the nodes and edges it used, and what each need short of met is missing.
@@ -169,6 +174,8 @@ def save_verdict(
         data["used"] = used
     if missing:
         data["missing"] = missing
+    if call:  # a model judge's call: model, reasoning, the temperature really sent, tokens and seconds
+        data["call"] = call
     runs.save(folder / f"{Path(run).name}.json", data)
 
 

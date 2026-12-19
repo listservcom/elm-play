@@ -77,16 +77,21 @@ view's. Use the header's indents for a bar or header, and `--in` for a list row.
 
 ## Colours and theme
 
-Every colour is a token. The light theme is the `:root` block, the dark theme the
-`:root[data-theme="dark"]` block, both in `tokens.css`.
+Every colour is a token, in `tokens.css`. There are three palettes, each in light and dark:
+**charcoal** (the default), **cobalt atelier** and **indigo and mustard**. A palette is set by
+`data-palette` on the root, and light or dark by `data-theme`. Each palette block sets every colour
+the studio reads, so no palette leans on another. The top bar's palette button picks one; the choice
+is remembered. Add a colour to all six blocks (three palettes, each light and dark) or it won't
+change with the palette.
 
 - `--paper` is the page background, `--card` the raised surfaces, `--side` the rails, `--hover` the
   soft hover background.
 - `--ink` is the main text (a warm charcoal in light, not black), `--soft` the secondary text,
   `--line` the borders and dividers.
-- `--accent` (teal) marks what is selected or active. `--accent-soft` is the background for a
+- `--accent` marks what is selected or active. `--accent-soft` is the background for a
   selected chip or row.
-- `--red` and `--warn` mark problems; `--green` marks done.
+- The primaries are shared by every palette and both themes: `--green` (met, done), `--yellow`
+  (half), `--red` (missed, failed), `--blue` (playing). `--warn` is the text for a warning.
 - `--tile`, `--tile-hover` and `--tile-press` are the backgrounds of a pressed or hovered tile.
 - `--shadow` and `--scrim` are for popups and the overlay behind them.
 

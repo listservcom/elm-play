@@ -15,6 +15,8 @@
     POST /api/play/rounds/<id>/clear        clear a round: its runs, batches, verdicts and report
     GET  /api/play/rounds/<id>/report       the round's report.md, written fresh
     POST /api/play/answers/<sample>         save a sample's answer key
+    POST /api/play/judges/<judge>           save a judge's settings, if it has not judged yet: {judge}
+    POST /api/play/judges/<judge>/version   copy a judge to its next version: {"judge": new name}
     GET  /api/play/games/<game>/learned/<judge>  the need-by-player grid, the findings noticed in that judge's verdicts, and those kept
     POST /api/play/learned/keep             keep a finding in games/learned.md: {text}
     POST /api/play/learned/drop             take a kept finding out: {text}
@@ -88,6 +90,13 @@ def post(path: str, body: dict) -> object:
     if p == ["learned", "promote"]:
         return learned.promote(body.get("finding", ""), body.get("line", ""), body.get("name", ""),
                                body.get("player", ""), server.sample_names())
+    if len(p) == 2 and p[0] == "judges":
+        old = parts.judge(p[1])
+        parts.save_judge(old.model_copy(update=body.get("judge") or {}).model_copy(update={"name": p[1]}),
+                         p[1] in round.judged())
+        return {"saved": p[1]}
+    if len(p) == 3 and p[0] == "judges" and p[2] == "version":
+        return {"judge": parts.next_judge(p[1])}
     if len(p) == 2 and p[0] == "answers":
         parts.save_answers(p[1], body.get("answers", {}))
         return {"saved": True}
@@ -103,6 +112,8 @@ def game(name: str) -> dict:
     judges = ["you"] + ([g.judge] if g.judge else [])
     return {
         "judges": parts.judge_names(),
+        "judge_settings": {j: parts.judge(j).model_dump(mode="json", exclude={"prompt"}) for j in parts.judge_names()},
+        "judged": sorted(round.judged()),
         "leaderboard": {j: score.leaderboard(name, j) for j in judges},
         "game": g.model_dump(),
         "services": services,

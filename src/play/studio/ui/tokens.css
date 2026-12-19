@@ -1,25 +1,229 @@
 /* colours, fonts, indents and fixed sizes: one place for the studio's look, used by every view */
+  /* the palettes: each sets every colour the studio reads, in light and in dark. Charcoal is the default.
+     The page picks one with data-palette on the root and light or dark with data-theme (see page.html). */
   :root {
-    --paper: #f7f5f0; --card: #fdfcf9; --ink: #2f2c28; --soft: #77716a; --line: #e4dfd6;
-    --accent: #2f6f62; --accent-soft: #e3efeb; --red: #c2413a; --red-soft: #fbeceb;
-    --orange: #d9822b; --green: #3f9a5a;
-    --side: #fbfaf7; --hover: #f1eee7; --warn: #9a6a2c; --edge: #b8b2a8; --on-ink: #f7f5f0;
-    --tile: #ebe7de; --tile-hover: #ddd7ca; --tile-press: #cfc8ba; --glyph: #4d4942; --warn-soft: #f6ecd8;
-    --tipbg: rgba(253, 252, 249, .6);
-    --shadow: rgba(47, 44, 40, .12); --shadow-strong: rgba(47, 44, 40, .18); --scrim: rgba(20, 19, 17, .42);
-    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-    --in: 18px;
+    --paper: #F7F7F5;
+    --card: #FCFCFB;
+    --ink: #232427;
+    --soft: #707276;
+    --line: #E4E4E1;
+    --accent: #232427;
+    --accent-soft: #EAEAE7;
+    --red-soft: #F7E4E7;
+    --orange: #C49A26;
+    --side: #F2F2F0;
+    --hover: #EDEDEA;
+    --warn: #8F6A12;
+    --warn-soft: #F5ECCB;
+    --edge: #B9B9B4;
+    --on-ink: #F7F7F5;
+    --tile: #E9E9E6;
+    --tile-hover: #DEDED9;
+    --tile-press: #D0D0CB;
+    --glyph: #4A4B4F;
+    --tipbg: rgba(252, 252, 251, .6);
+    --shadow: rgba(35, 36, 39, .12);
+    --shadow-strong: rgba(35, 36, 39, .18);
+    --scrim: rgba(20, 20, 22, .42);
     color-scheme: light;
   }
+
+  :root[data-palette="charcoal"] {
+    --paper: #F7F7F5;
+    --card: #FCFCFB;
+    --ink: #232427;
+    --soft: #707276;
+    --line: #E4E4E1;
+    --accent: #232427;
+    --accent-soft: #EAEAE7;
+    --red-soft: #F7E4E7;
+    --orange: #C49A26;
+    --side: #F2F2F0;
+    --hover: #EDEDEA;
+    --warn: #8F6A12;
+    --warn-soft: #F5ECCB;
+    --edge: #B9B9B4;
+    --on-ink: #F7F7F5;
+    --tile: #E9E9E6;
+    --tile-hover: #DEDED9;
+    --tile-press: #D0D0CB;
+    --glyph: #4A4B4F;
+    --tipbg: rgba(252, 252, 251, .6);
+    --shadow: rgba(35, 36, 39, .12);
+    --shadow-strong: rgba(35, 36, 39, .18);
+    --scrim: rgba(20, 20, 22, .42);
+    color-scheme: light;
+  }
+
+  :root[data-palette="cobalt"] {
+    --paper: #F6F6F3;
+    --card: #FBFBF9;
+    --ink: #26282C;
+    --soft: #6B6E75;
+    --line: #E2E2DE;
+    --accent: #1E4FA3;
+    --accent-soft: #E9ECF2;
+    --red-soft: #FBE9EB;
+    --orange: #C49A26;
+    --side: #F1F1EE;
+    --hover: #EBEBE7;
+    --warn: #8F6A12;
+    --warn-soft: #F5ECCB;
+    --edge: #BDBDB8;
+    --on-ink: #FBFBF9;
+    --tile: #E8E8E4;
+    --tile-hover: #DBDBD6;
+    --tile-press: #CDCDC7;
+    --glyph: #4B4D53;
+    --tipbg: rgba(251, 251, 249, .6);
+    --shadow: rgba(38, 40, 44, .12);
+    --shadow-strong: rgba(38, 40, 44, .18);
+    --scrim: rgba(20, 20, 22, .42);
+    color-scheme: light;
+  }
+
+  :root[data-palette="indigo"] {
+    --paper: #F5F5F1;
+    --card: #FAFAF7;
+    --ink: #2A2A2D;
+    --soft: #6F6F72;
+    --line: #E1E0DA;
+    --accent: #2F3E73;
+    --accent-soft: #E5E8F2;
+    --red-soft: #FBE9EB;
+    --orange: #C49A26;
+    --side: #EFEFEA;
+    --hover: #EAEAE4;
+    --warn: #8A6A14;
+    --warn-soft: #F3E8C4;
+    --edge: #BDBCB5;
+    --on-ink: #FAFAF7;
+    --tile: #E8E7E1;
+    --tile-hover: #DCDBD4;
+    --tile-press: #CECDC5;
+    --glyph: #4A4A4E;
+    --tipbg: rgba(250, 250, 247, .6);
+    --shadow: rgba(42, 42, 45, .12);
+    --shadow-strong: rgba(42, 42, 45, .18);
+    --scrim: rgba(20, 20, 22, .42);
+    color-scheme: light;
+  }
+
   :root[data-theme="dark"] {
-    --paper: #1b1a18; --card: #22201d; --ink: #e6e1d8; --soft: #9a948b; --line: #35322d;
-    --accent: #6fb3a3; --accent-soft: #23352f; --red: #e57068; --red-soft: #3a2422;
-    --orange: #e8973f; --green: #5fb878;
-    --side: #1f1e1b; --hover: #2a2824; --warn: #d6a564; --edge: #5c5750; --on-ink: #1b1a18;
-    --tile: #302d28; --tile-hover: #3c3931; --tile-press: #48443c; --glyph: #d9d4cb; --warn-soft: #3a3024;
-    --tipbg: rgba(34, 32, 29, .6);
-    --shadow: rgba(0, 0, 0, .35); --shadow-strong: rgba(0, 0, 0, .45); --scrim: rgba(0, 0, 0, .6);
+    --paper: #161719;
+    --card: #1B1C1F;
+    --ink: #ECECE9;
+    --soft: #9B9DA1;
+    --line: #2A2B2F;
+    --accent: #ECECE9;
+    --accent-soft: #24252A;
+    --red-soft: #3A2226;
+    --orange: #D9B24A;
+    --side: #131416;
+    --hover: #1F2024;
+    --warn: #D9B24A;
+    --warn-soft: #3A3220;
+    --edge: #4A4C52;
+    --on-ink: #161719;
+    --tile: #2A2B30;
+    --tile-hover: #34353B;
+    --tile-press: #3E3F46;
+    --glyph: #D5D6D8;
+    --tipbg: rgba(27, 28, 31, .6);
+    --shadow: rgba(0, 0, 0, .35);
+    --shadow-strong: rgba(0, 0, 0, .45);
+    --scrim: rgba(0, 0, 0, .6);
     color-scheme: dark;
+  }
+
+  :root[data-palette="charcoal"][data-theme="dark"] {
+    --paper: #161719;
+    --card: #1B1C1F;
+    --ink: #ECECE9;
+    --soft: #9B9DA1;
+    --line: #2A2B2F;
+    --accent: #ECECE9;
+    --accent-soft: #24252A;
+    --red-soft: #3A2226;
+    --orange: #D9B24A;
+    --side: #131416;
+    --hover: #1F2024;
+    --warn: #D9B24A;
+    --warn-soft: #3A3220;
+    --edge: #4A4C52;
+    --on-ink: #161719;
+    --tile: #2A2B30;
+    --tile-hover: #34353B;
+    --tile-press: #3E3F46;
+    --glyph: #D5D6D8;
+    --tipbg: rgba(27, 28, 31, .6);
+    --shadow: rgba(0, 0, 0, .35);
+    --shadow-strong: rgba(0, 0, 0, .45);
+    --scrim: rgba(0, 0, 0, .6);
+    color-scheme: dark;
+  }
+
+  :root[data-palette="cobalt"][data-theme="dark"] {
+    --paper: #17181B;
+    --card: #1C1D21;
+    --ink: #E7E7E4;
+    --soft: #9A9CA2;
+    --line: #2A2C31;
+    --accent: #6F96DA;
+    --accent-soft: #22283A;
+    --red-soft: #3A2224;
+    --orange: #D9B24A;
+    --side: #141518;
+    --hover: #212228;
+    --warn: #D9B24A;
+    --warn-soft: #332C18;
+    --edge: #4A4D54;
+    --on-ink: #111214;
+    --tile: #2A2C33;
+    --tile-hover: #34363E;
+    --tile-press: #3E4149;
+    --glyph: #D5D7DC;
+    --tipbg: rgba(28, 29, 33, .6);
+    --shadow: rgba(0, 0, 0, .35);
+    --shadow-strong: rgba(0, 0, 0, .45);
+    --scrim: rgba(0, 0, 0, .6);
+    color-scheme: dark;
+  }
+
+  :root[data-palette="indigo"][data-theme="dark"] {
+    --paper: #18181A;
+    --card: #1E1E21;
+    --ink: #E8E7E3;
+    --soft: #9C9B98;
+    --line: #2C2C2F;
+    --accent: #8A9BD6;
+    --accent-soft: #252A3D;
+    --red-soft: #3A2224;
+    --orange: #D9B24A;
+    --side: #151517;
+    --hover: #222226;
+    --warn: #D9B24A;
+    --warn-soft: #3A3020;
+    --edge: #4B4B4F;
+    --on-ink: #141416;
+    --tile: #2D2D31;
+    --tile-hover: #37373C;
+    --tile-press: #424248;
+    --glyph: #D6D5D1;
+    --tipbg: rgba(30, 30, 33, .6);
+    --shadow: rgba(0, 0, 0, .35);
+    --shadow-strong: rgba(0, 0, 0, .45);
+    --scrim: rgba(0, 0, 0, .6);
+    color-scheme: dark;
+  }
+
+
+  /* the primaries: natural pigments, the same in light and dark. Marks use them: met, half, missed */
+  :root {
+    --green: #2E8B57;   /* sea green */
+    --yellow: #FADA5E;  /* naples yellow */
+    --red: #C8102E;     /* cadmium red */
+    --blue: #0047AB;    /* cobalt */
   }
 
   /* layout: the indents and fixed heights every view uses */

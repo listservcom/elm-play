@@ -149,12 +149,22 @@ textarea.pgoal.pedit { min-height: 64px; }
 .pscroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; }
 .pscroll::-webkit-scrollbar { display: none; }
 
-/* the answer key: a row per need, its question, its answer, then the marks */
-.pq { display: grid; gap: 5px; padding: 10px var(--indent-r) 10px var(--in); border-bottom: 1px solid var(--line); }
+/* the answer key: a full-width row per need (question, right answer, what the judge says is missing),
+   and at its right a rail of three dots, met, half, missed from the top; the mark given is filled */
+.pq { display: grid; grid-template-columns: 1fr auto; gap: 16px; align-items: start; padding: 12px var(--indent-r) 12px var(--in); border-bottom: 1px solid var(--line); }
+.pqtext { display: grid; gap: 4px; min-width: 0; }
 .pq .q { color: var(--ink); font-size: 13px; }
-.pq .a { color: var(--soft); font-family: var(--font-mono); font-size: 12px; }
-.pq .pmarks { display: flex; gap: 4px; }
-.pq .pmiss { color: var(--warn); font-size: 12px; }
+.pq .a { color: var(--soft); font-size: 13px; }
+.pq .pmiss { color: var(--ink); font-size: 12px; padding-left: 10px; border-left: 2px solid var(--line); }
+.pdots { display: flex; flex-direction: column; gap: 6px; padding: 2px 4px; }
+.pdot { width: 12px; height: 12px; border-radius: 50%; padding: 0; border: 1px solid var(--edge); background: transparent; cursor: pointer; }
+.pdot:hover { border-color: var(--ink); }
+.pdot.ro { cursor: default; }
+.pdot.ro:hover { border-color: var(--edge); }
+.pdot.on { border-color: transparent; }
+.pdot.met.on { background: var(--green); }
+.pdot.half.on { background: var(--yellow); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .12); }
+.pdot.missed.on { background: var(--red); }
 
 /* learned: the need-by-player grid; each try is a square, so a flip shows as mixed colour */
 .ltable { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -165,9 +175,9 @@ textarea.pgoal.pedit { min-height: 64px; }
 .mstrip { display: inline-flex; gap: 3px; padding: 3px 4px; border-radius: 5px; }
 .mstrip.flip { box-shadow: inset 0 0 0 1px var(--warn); }
 .mk { display: inline-block; width: 11px; height: 11px; border-radius: 3px; }
-.mk.met { background: var(--accent); }
-.mk.half { background: var(--warn); }
-.mk.missed { background: var(--red-soft); box-shadow: inset 0 0 0 1px var(--red); }
+.mk.met { background: var(--green); }
+.mk.half { background: var(--yellow); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .12); }
+.mk.missed { background: var(--red); }
 .lkey { display: flex; gap: 14px; padding: 10px var(--in); color: var(--soft); font-size: 12px; }
 .lkey span { display: inline-flex; align-items: center; gap: 6px; }
 .tab .cnt { color: var(--soft); font-size: 11px; margin-left: 2px; }

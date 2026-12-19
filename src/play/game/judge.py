@@ -61,14 +61,17 @@ def judge_turn(round_id: str, t: dict, j: parts.Judge, g: parts.Game, ask_fn=ask
         round.save_verdict(round_id, t["player"], t["run"], dict.fromkeys(keys, "missed"),
                            "no graph came back", j.name, rounds, used=[])
         return ""
-    call = ask_fn(j.model, j.prompt, question(needs, graph), j.reasoning, [], json=True, temperature=0)
+    call = ask_fn(j.model, j.prompt, question(needs, graph), j.reasoning, [], json=True, temperature=j.temperature)
     if call.error:
         return call.error.splitlines()[0]
     try:
         marks, used, note, missing = read_answer(call.answer, keys)
     except (json.JSONDecodeError, AttributeError) as e:
         return f"the judge's answer was not JSON: {e}"
-    round.save_verdict(round_id, t["player"], t["run"], marks, note, j.name, rounds, used=used, missing=missing)
+    sent = {"model": call.model, "reasoning": call.reasoning, "temperature": call.request.get("temperature"),
+            "asked_temperature": j.temperature, "input_tokens": call.input_tokens,
+            "output_tokens": call.output_tokens, "seconds": call.seconds}
+    round.save_verdict(round_id, t["player"], t["run"], marks, note, j.name, rounds, used=used, missing=missing, call=sent)
     return ""
 
 

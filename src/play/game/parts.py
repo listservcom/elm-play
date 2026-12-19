@@ -64,6 +64,8 @@ class Judge(BaseModel):
     note: str = ""
     model: str = "gpt-6-luna"
     reasoning: str = "low"
+    # asked for; only sent where the model takes it (see play.ask.applied_temperature), and each verdict records what was sent
+    temperature: float | None = 0
     prompt: str = ""  # from <judge>.md, beside the settings
 
 
@@ -125,6 +127,30 @@ def judge(name: str, root: Path = GAMES) -> Judge:
     prompt = root / "judges" / f"{name}.md"
     return Judge(name=name, **_read(root / "judges" / f"{name}.json"),
                  prompt=prompt.read_text().strip() if prompt.exists() else "")
+
+
+def save_judge(j: Judge, judged: bool, root: Path = GAMES) -> None:
+    """Save a judge's settings (its prompt stays in <judge>.md). One that has judged is never changed: make the
+    next version instead, so every verdict stays true to who gave it."""
+    if judged:
+        raise ValueError(f"{j.name} has judged, so it can't change: make a new version")
+    _write(root / "judges" / f"{new_name(j.name)}.json", j.model_dump(mode="json", exclude={"name", "prompt"}))
+
+
+def next_judge(name: str, root: Path = GAMES) -> str:
+    """Copy a judge, settings and prompt, to its next free version, and return the new name."""
+    old = judge(name, root)
+    taken = set(judge_names(root))
+    m = re.fullmatch(r"(.*?)([-_]?)(\d+)\.(\d+)", name)
+    stem, sep, major, minor = (m.group(1), m.group(2), int(m.group(3)), int(m.group(4))) if m else (name, "-", 0, 0)
+    while True:
+        minor += 1
+        new = f"{stem}{sep}{major}.{minor}"
+        if new not in taken:
+            break
+    save_judge(old.model_copy(update={"name": new}), False, root)
+    (root / "judges" / f"{new}.md").write_text(old.prompt + "\n")
+    return new
 
 
 def answers(sample: str, root: Path = GAMES) -> Answers:

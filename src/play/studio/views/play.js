@@ -359,15 +359,16 @@ function playRound() {
   const v = (turn.verdicts || {})[P.judge] || { needs: {}, note: "" };
   const needs = P.data.game.services.flatMap((s) => P.data.services[s].needs
     .filter((n) => (key[s] || {})[n.id]).map((n) => ({ key: `${s}/${n.id}`, ask: n.ask, answer: key[s][n.id] })));
-  // one row per need: the question, the answer, the three marks; a model judge's note on what is missing
+  // one full-width row per need: the question, the right answer, the judge's word on what is missing;
+  // the marks are a rail of dots at the right, met, half, missed from the top
   const right = needs.map((n) => {
     const mark = v.needs[n.key];
-    const missing = !mine && mark && mark !== "met" && (v.missing || {})[n.key];
-    return `<div class="pq"><div class="q">${esc(n.ask)}</div><div class="a">${esc(n.answer)}</div>`
-      + `<div class="pmarks">${["met", "half", "missed"].map((m) => mine
-        ? `<button class="pmark ${m} ${mark === m ? "on" : ""}" data-p="mark" data-k="${esc(n.key)}" data-v="${m}">${m}</button>`
-        : `<span class="pmark ro ${m} ${mark === m ? "on" : ""}">${m}</span>`).join("")}</div>`
-      + (missing ? `<div class="pmiss">missing: ${esc(missing)}</div>` : "") + `</div>`;
+    const missing = mark && mark !== "met" && (v.missing || {})[n.key];
+    const dots = ["met", "half", "missed"].map((m) => mine
+      ? `<button class="pdot ${m} ${mark === m ? "on" : ""}" data-p="mark" data-k="${esc(n.key)}" data-v="${m}" title="${m}" aria-label="${m}"></button>`
+      : `<span class="pdot ro ${m} ${mark === m ? "on" : ""}" title="${m}"></span>`).join("");
+    return `<div class="pq"><div class="pqtext"><div class="q">${esc(n.ask)}</div><div class="a">${esc(n.answer)}</div>`
+      + (missing ? `<div class="pmiss">${esc(missing)}</div>` : "") + `</div><div class="pdots">${dots}</div></div>`;
   }).join("")
     + (mine ? `<textarea class="pverdict-note" data-p-note placeholder="a note on this turn">${esc(v.note || "")}</textarea>`
       : `<div class="pnote">${esc(v.note || "")}</div>`);
@@ -426,9 +427,11 @@ function playRail() {
 // the right rail: the player in view, as it played in this round (or as it is now)
 function playSheet() {
   const tools = remembered("play:tools", "open") === "open", stats = remembered("play:stats", "open") === "open";
+  const judging = remembered("play:judgesheet", "open") === "open";
   // the header: the tools and the player each toggle their own section; the rail's toggle sits at the right
   const head = `<div class="bar"><span class="ends"><button class="ibtn ${tools ? "on" : ""}" data-p="tools" title="tools">${icon("workflow")}</button>`
-    + `<button class="ibtn ${stats ? "on" : ""}" data-p="stats" title="player">${icon("user")}</button></span>`
+    + `<button class="ibtn ${stats ? "on" : ""}" data-p="stats" title="player">${icon("user")}</button>`
+    + `<button class="ibtn ${judging ? "on" : ""}" data-p="judgesheet" title="judge">${icon("gavel")}</button></span>`
     + `<span class="ends"><button class="ibtn" data-p="rrail" title="hide or show the rail">${icon("panel-right")}</button></span></div>`;
   // closed, the rail shows the tools as icons; the one working pulses
   const s = P.turnInfo && P.turnInfo.summary;
@@ -437,6 +440,7 @@ function playSheet() {
   let html = head + iconsHTML;
   if (tools) html += `<section class="col rsec psec"><div class="ph"><span class="pt">tools</span><span class="pv">${s ? esc(playTurnLabel()) : ""}</span></div><div class="pbody">${playCards()}</div></section>`;
   if (stats) html += `<section class="col rsec psec"><div class="ph"><span class="pt">player</span></div><div class="pbody">${playPlayer()}</div></section>`;
+  if (judging) html += `<section class="col rsec psec"><div class="ph"><span class="pt">judge</span><span class="pv">${esc(playJudgeName() || "")}</span></div><div class="pbody">${playJudgeSheet()}</div></section>`;
   return html;
 }
 
@@ -475,6 +479,76 @@ function playPlayer() {
       + `<span class="k">judged</span><span class="v">${t.judged} of ${t.turns} turns</span><span class="k">tokens</span><span class="v">${t.input_tokens} in · ${t.output_tokens} out</span><span class="k">time</span><span class="v">${t.seconds.toFixed(1)}s</span></div>`;
   }
   return html;
+}
+
+// the model judge in view: the one picked above the scores, else the game's own
+function playJudgeName() {
+  return P.judge !== "you" ? P.judge : (P.data && P.data.game.judge) || "";
+}
+
+// why a judge's temperature would not go with its call (the same rule as play.ask.applied_temperature)
+function tempNotSent(j) {
+  if (j.temperature === null || j.temperature === undefined) return "";
+  if (j.model.startsWith("claude")) return "not sent: Claude models keep their default";
+  if (j.reasoning !== "none") return "not sent: OpenAI takes it only with reasoning none";
+  return "";
+}
+
+// the right rail's judge: its settings (the standard settings rows), then its calls for this turn and round
+function playJudgeSheet() {
+  const name = playJudgeName();
+  if (!name) return `<div class="pnote">This game has no model judge: pick one in the board's setup.</div>`;
+  const j = (P.data.judge_settings || {})[name];
+  if (!j) return `<div class="pnote">No judge called ${esc(name)} in games/judges/.</div>`;
+  const locked = (P.data.judged || []).includes(name);
+  const temp = j.temperature === null ? "off" : j.temperature;
+  const tempOpts = [["off", "off"], [0, "0"], [0.3, "0.3"], [0.7, "0.7"], [1, "1"]];
+  const why = tempNotSent(j);
+  let html = "";
+  if (locked) {
+    html += `<div class="pkv"><span class="k">model</span><span class="v">${esc(j.model)}</span>`
+      + `<span class="k">reasoning</span><span class="v">${esc(j.reasoning)}</span>`
+      + `<span class="k">temperature</span><span class="v">${esc(String(temp))}${why ? ` <span class="pv">· ${esc(why)}</span>` : ""}</span></div>`
+      + `<div class="pnote">This judge has judged, so it stays as it is. <button class="ppill" data-p="jversion">new version</button></div>`;
+  } else {
+    const models = (MODELS.includes(j.model) ? MODELS : [...MODELS, j.model]).map((m) => [m, m]);
+    const pick = (k, kind) => `data-jset="${k}" data-kind="${kind}"`;
+    html += `<div class="cfgs">`
+      + settingRow("judge.model", "model", j.model, optionPills(pick("model", "text"), models, j.model), keysMissing(j.model) ? ` <span class="warn">key not set</span>` : "")
+      + settingRow("judge.reasoning", "reasoning", j.reasoning, optionPills(pick("reasoning", "text"), LEVELS.map((l) => [l, l]), j.reasoning))
+      + settingRow("judge.temperature", "temperature", optionLabel(tempOpts, temp), optionPills(pick("temperature", "temp"), tempOpts, temp), why ? ` <span class="note">not sent</span>` : "")
+      + `</div>` + (why ? `<div class="pnote">${esc(why)}.</div>` : "");
+  }
+  // what its calls cost: this turn's, then the whole round's
+  const turn = P.tab === "rounds" ? playTurn() : null;
+  const c = turn && ((turn.verdicts || {})[name] || {}).call;
+  const sent = (x) => (x.temperature === null || x.temperature === undefined ? "not sent" : String(x.temperature));
+  if (c) {
+    html += `<div class="plabel">this turn's call</div><div class="pkv">`
+      + `<span class="k">model</span><span class="v">${esc(c.model)} · ${esc(c.reasoning)}</span>`
+      + `<span class="k">temperature</span><span class="v">${esc(sent(c))}</span>`
+      + `<span class="k">tokens</span><span class="v">${c.input_tokens ?? "–"} in · ${c.output_tokens ?? "–"} out</span>`
+      + `<span class="k">time</span><span class="v">${(c.seconds || 0).toFixed(1)}s</span></div>`;
+  }
+  const calls = P.round ? P.round.turns.map((t) => ((t.verdicts || {})[name] || {}).call).filter(Boolean) : [];
+  if (calls.length) {
+    const sum = (k) => calls.reduce((n, x) => n + (x[k] || 0), 0);
+    html += `<div class="plabel">this round</div><div class="pkv">`
+      + `<span class="k">calls</span><span class="v">${calls.length}</span>`
+      + `<span class="k">tokens</span><span class="v">${sum("input_tokens")} in · ${sum("output_tokens")} out</span>`
+      + `<span class="k">time</span><span class="v">${sum("seconds").toFixed(1)}s</span></div>`;
+  }
+  return html;
+}
+
+async function playSaveJudge(change) {
+  const name = playJudgeName();
+  const j = { ...P.data.judge_settings[name] };
+  change(j);
+  const r = await post(`/api/play/judges/${enc(name)}`, { judge: j });
+  if (r.error) return alert(r.error);
+  await playRefreshGame();
+  renderPlay();
 }
 
 // a player's settings as quiet selects: told, then model, reasoning, base and add-on for each tool
@@ -522,6 +596,14 @@ async function playClick(e) {
   if (state.workview !== "play") return;
   const tab = e.target.closest("[data-ptab]");
   if (tab) { P.tab = tab.dataset.ptab; remember("play:tab", P.tab); await playLoadLearned(); return renderPlay(); }
+  const cfg = e.target.closest("#psheet [data-cfg]");
+  if (cfg) { const id = "cfg:" + cfg.dataset.cfg; remember(id, remembered(id, "") === "open" ? "" : "open"); return renderPlay(); }
+  const js = e.target.closest("[data-jset]");
+  if (js) {
+    const raw = js.dataset.value;
+    const val = js.dataset.kind === "temp" ? (raw === "off" ? null : Number(raw)) : raw;
+    return playSaveJudge((j) => { j[js.dataset.jset] = val; });
+  }
   const lt = e.target.closest("[data-ltab]");
   if (lt) { P.ltab = lt.dataset.ltab; remember("play:ltab", P.ltab); return renderPlay(); }
   const el = e.target.closest("[data-p]");
@@ -577,6 +659,14 @@ async function playClick(e) {
     }
     case "tools": remember("play:tools", remembered("play:tools", "open") === "open" ? "closed" : "open"); break;
     case "stats": remember("play:stats", remembered("play:stats", "open") === "open" ? "closed" : "open"); break;
+    case "judgesheet": remember("play:judgesheet", remembered("play:judgesheet", "open") === "open" ? "closed" : "open"); break;
+    case "jversion": {
+      const r = await post(`/api/play/judges/${enc(playJudgeName())}/version`);
+      if (r.error) { alert(r.error); break; }
+      // the game judges with the new version from now on; the old one keeps its verdicts
+      P.judge = r.judge; remember("play:judge", r.judge);
+      return playSaveGame((g) => { g.judge = r.judge; });
+    }
     case "clear": {
       if (P.clearArmed !== v) {  // the first press arms it; the second, within 4 seconds, clears
         P.clearArmed = v; clearTimeout(P.clearTimer);

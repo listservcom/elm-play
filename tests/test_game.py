@@ -228,3 +228,38 @@ def test_stats_come_from_one_judges_verdicts(roots):
 def test_a_judges_answer_is_read_safely():
     marks, used, note, _ = judge.read_answer('{"needs": {"a/x": "great", "a/y": "half"}}', ["a/x", "a/y", "a/z"])
     assert marks == {"a/x": "missed", "a/y": "half", "a/z": "missed"} and used == [] and note == ""
+
+
+def test_a_judge_sends_its_temperature_and_the_verdict_records_what_went(roots):
+    games = roots / "games"
+    (games / "judges").mkdir()
+    (games / "judges" / "j-0.0.json").write_text('{"model": "gpt-6-luna", "reasoning": "none", "temperature": 0.3}')
+    (games / "judges" / "j-0.0.md").write_text("Judge it.")
+    rid = play(roots)
+    seen = []
+    answer = fake(answer='{"needs": {"holdings/holds": "met"}}')
+
+    def watched(*args, **kwargs):
+        seen.append(kwargs.get("temperature"))
+        return answer(*args, **kwargs)
+
+    judge.start(rid, "j-0.0", watched, roots / "rounds", games)
+    wait_judge(rid, "j-0.0")
+    assert seen and set(seen) == {0.3}
+    v = next(iter(round.verdicts(rid, "j-0.0", roots / "rounds").values()))
+    assert v["call"]["model"] == "gpt-6-luna" and v["call"]["asked_temperature"] == 0.3
+    assert {"input_tokens", "output_tokens", "seconds", "temperature"} <= set(v["call"])
+
+
+def test_a_judge_that_has_judged_is_versioned_not_changed(roots):
+    games = roots / "games"
+    (games / "judges").mkdir()
+    (games / "judges" / "j-0.0.json").write_text('{"model": "gpt-6-luna"}')
+    (games / "judges" / "j-0.0.md").write_text("Judge it.")
+    j = parts.judge("j-0.0", games)
+    parts.save_judge(j.model_copy(update={"reasoning": "none"}), False, games)
+    assert parts.judge("j-0.0", games).reasoning == "none" and parts.judge("j-0.0", games).prompt == "Judge it."
+    with pytest.raises(ValueError, match="new version"):
+        parts.save_judge(j, True, games)
+    new = parts.next_judge("j-0.0", games)
+    assert new == "j-0.1" and parts.judge(new, games).prompt == "Judge it."

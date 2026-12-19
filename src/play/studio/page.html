@@ -25,7 +25,7 @@
   #topbar .tabs { grid-column: 2; justify-self: center; display: flex; align-items: stretch; gap: 28px; }
   #topbar .controls { grid-column: 3; justify-self: end; display: flex; align-items: center; gap: 2px; }
   /* the fab is part of the top bar's layer and never moves; closed, it is see-through so the content under it shows */
-  #topfab { position: fixed; top: 8px; right: calc(var(--indent-r) + var(--fab-gap, 36px)); z-index: 10; width: 44px; height: 26px; padding: 0;
+  #topfab { position: fixed; top: 8px; right: calc(var(--indent-r) + var(--fab-gap, 72px)); z-index: 10; width: 44px; height: 26px; padding: 0;
             display: flex; align-items: center; justify-content: center; border-radius: 999px; outline: none;
             background: var(--card); border: 0; color: var(--soft); }
   #topfab:focus-visible { outline: none; }
@@ -234,6 +234,20 @@
   #head header .when { color: var(--soft); font-size: 12px; }
   .th-sun { display: none; }
   :root[data-theme="dark"] .th-sun { display: flex; }
+  /* the palette picker: a button in the top bar, and a small menu under it */
+  .palette-pick { position: relative; display: inline-flex; }
+  /* fixed, not absolute: the top bar clips what is inside it, so the menu is placed under its button when it opens */
+  .palette-pick .pmenu { display: none; position: fixed; min-width: 200px; z-index: 40;
+    background: var(--card); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px var(--shadow-strong); padding: 6px; }
+  .palette-pick.open .pmenu { display: block; }
+  .pmi { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none; color: var(--ink); font: inherit; font-size: 13px;
+    padding: 7px 10px; border-radius: 6px; cursor: pointer; text-align: left; white-space: nowrap; }
+  .pmi:hover { background: var(--hover); }
+  .pmi.on { background: var(--accent-soft); }
+  .pmi-sw { width: 26px; height: 16px; border-radius: 4px; border: 1px solid var(--line); flex: none; }
+  .pmi-sw[data-sw="charcoal"] { background: linear-gradient(90deg, #F7F7F5 50%, #232427 50%); }
+  .pmi-sw[data-sw="cobalt"] { background: linear-gradient(90deg, #F6F6F3 50%, #1E4FA3 50%); }
+  .pmi-sw[data-sw="indigo"] { background: linear-gradient(90deg, #F5F5F1 50%, #2F3E73 50%); }
   :root[data-theme="dark"] .th-moon { display: none; }
   /* the log in the run's rail */
   /* the messages that need attention, pinned above the log's filters */
@@ -496,7 +510,7 @@
 <header id="topbar">
   <div class="topbar-row"><div class="toptitle" id="toptitle"></div>
     <div class="tabs"><button class="tab" data-view-switch="design">design</button><button class="tab" data-view-switch="run">run</button><button class="tab" data-view-switch="play">play</button></div>
-    <div class="controls"><span data-sweep-slot></span><span data-theme-slot></span></div>
+    <div class="controls"><span data-sweep-slot></span><span data-palette-slot></span><span data-theme-slot></span></div>
   </div>
 </header>
 <button id="topfab" title="hide or show the top bar"></button>
@@ -665,6 +679,27 @@ function setTheme(theme) {
   if (cy) cy.style(graphStyle());
 }
 setTheme(remembered("theme", matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+/* the palettes: charcoal, cobalt atelier, indigo and mustard. Each sets every colour in tokens.css, in light and dark */
+const PALETTES = [["charcoal", "charcoal"], ["cobalt", "cobalt atelier"], ["indigo", "indigo and mustard"]];
+function setPalette(name, redraw = true) {
+  document.documentElement.dataset.palette = name;
+  document.querySelectorAll("[data-palette-pick]").forEach((b) => b.classList.toggle("on", b.dataset.palettePick === name));
+  if (!redraw) return;
+  remember("palette", name);
+  const cy = $("graph") && $("graph")._cy; // the drawing re-reads its colours
+  if (cy) cy.style(graphStyle());
+  $("pane")._html = null;
+  renderAll();
+}
+setPalette(remembered("palette", "charcoal"), false);
+const paletteControl = () => {
+  const now = document.documentElement.dataset.palette || "charcoal";
+  return `<span class="palette-pick"><button class="ibtn" data-palette-toggle title="palette">${icon("palette")}</button>`
+    + `<span class="pmenu">${PALETTES.map(([k, label]) => `<button class="pmi ${now === k ? "on" : ""}" data-palette-pick="${k}"><span class="pmi-sw" data-sw="${k}"></span>${label}</button>`).join("")}</span></span>`;
+};
+document.addEventListener("pointerdown", (e) => {
+  if (!e.target.closest(".palette-pick")) document.querySelectorAll(".palette-pick.open").forEach((x) => x.classList.remove("open"));
+});
 function toggleTheme() {
   const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
   remember("theme", next); setTheme(next);
@@ -680,6 +715,8 @@ function drawTop() {
   $("topbar").querySelectorAll("[data-view-switch]").forEach((b) => b.classList.toggle("on", b.dataset.viewSwitch === state.workview));
   const slot = $("topbar").querySelector("[data-theme-slot]");
   if (!slot.firstChild) slot.innerHTML = themeButton();
+  const pslot = $("topbar").querySelector("[data-palette-slot]");
+  if (!pslot.firstChild) pslot.innerHTML = paletteControl();
   // the sweep sits in the nav bar and only in the run view
   $("topbar").querySelector("[data-sweep-slot]").innerHTML = state.workview === "run" ? sweepButton() : "";
   $("sgear").classList.toggle("on", state.railConfig);
@@ -694,6 +731,12 @@ $("topbar").addEventListener("click", (e) => {
   let el;
   if ((el = hit("[data-view-switch]"))) { state.workview = el.dataset.viewSwitch; remember("workview", state.workview); return renderAll(); }
   if ((el = hit("[data-theme-toggle]"))) return toggleTheme();
+  if ((el = hit("[data-palette-toggle]"))) {
+    const box = el.parentElement, menu = box.querySelector(".pmenu"), r = el.getBoundingClientRect();
+    menu.style.top = `${r.bottom + 6}px`; menu.style.right = `${innerWidth - r.right}px`;
+    return box.classList.toggle("open");
+  }
+  if ((el = hit("[data-palette-pick]"))) { el.closest(".palette-pick").classList.remove("open"); return setPalette(el.dataset.palettePick); }
 });
 
 /* the rail can be hidden to give the run more room */
